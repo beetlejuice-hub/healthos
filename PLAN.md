@@ -4518,7 +4518,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      per 30 min; "not now" 30 min, "on purpose" 45. Day: phone time in the quiet numbers (coral past the line), phone
      minutes inside each block, and drifting takes the attention slot (Reset 10 min / On purpose / Not now). Settings →
      Phone: the key and the Shortcut steps. Tests: phone (incl. a normal day of short looks never nudged), worker band
-     (the nudge, the quiet, the push; the null day), e2e phone.
+     (the nudge, the quiet, the push; the null day), e2e phonetime.
    - **Blocks it spots (idea 6)**: lib/spotted — walks (60+ steps a minute, 10 min+, short gaps joined), runs (that at
      135+ bpm), workouts (heart 35+ over resting, at least 100, 15 min+, without a walk's steps); not what's on the day
      (blocks, Now-doing, workouts), not still going, the 3 newest. One tap adds it (a done "doing", and a done Tempo
