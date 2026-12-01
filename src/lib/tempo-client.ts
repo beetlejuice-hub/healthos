@@ -126,3 +126,17 @@ export async function tempoLog(title: string, category: string, at = new Date())
 }
 
 export const tempoConnected = () => state.status === "ok" || state.status === "error";
+
+/** Something that already happened, put in the plan as done (a block the band spotted, PLAN 231 idea 6). */
+export async function tempoAddDone(title: string, category: string, from: number, to: number): Promise<string> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const a = new Date(from), startMin = nowMinOf(a), len = Math.max(1, Math.round((to - from) / MIN));
+  const { data, error } = await tempo().from("items").insert({
+    user_id: uid, day: localDay(from), title, category, kind: "task", locked: false, state: "done",
+    plan_start_min: startMin, plan_dur_min: len, start_min: startMin, dur_min: len, estimate_min: len, priority: 2,
+    actual_start: a.toISOString(), actual_end: new Date(to).toISOString(),
+  }).select("id").single();
+  if (error) throw error;
+  await refreshTempo();
+  return String((data as { id: string }).id);
+}

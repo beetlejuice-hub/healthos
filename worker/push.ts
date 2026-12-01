@@ -19,6 +19,8 @@ export type Storage = {
   put(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<boolean>;
   setAlarm(at: number): Promise<void>;
+  /** The alarm set, if any (Durable Object storage has it; fakes may not). */
+  getAlarm?(): Promise<number | null>;
   deleteAlarm(): Promise<void>;
 };
 

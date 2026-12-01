@@ -3039,3 +3039,9 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .dv-open small { font-size: 12.5px; color: var(--c-ink-2); }
 .dv-more { font-size: 14px; color: var(--c-ink-2); text-decoration: none; padding: 12px 2px; }
 .dv-btns .pill-btn:not(.hi) { background: var(--c-card-2); color: var(--c-ink); }
+.dv-quiet .dv-over b { color: var(--hr); }
+.dv-drift { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--hr) 9%, var(--c-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hr) 30%, transparent); }
+.dv-drift > b { font-size: 16px; font-weight: 600; }
+.dv-drift ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14.5px; color: var(--c-ink); }
+.dv-drift p { margin: 0; font-size: 13.5px; color: var(--c-ink-2); }
+.dv-drift .dv-btns .pill-btn { min-height: 44px; font-size: 14px; padding: 0 10px; }

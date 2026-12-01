@@ -745,3 +745,45 @@ describe("/api/places — Overland in (PLAN 212)", () => {
     expect([...(hubs.get("u1")!.storage as ReturnType<typeof fakeStorage>).m.keys()].some((x) => x.startsWith("places:pts:"))).toBe(false);
   });
 });
+
+describe("the phone (PLAN 232)", () => {
+  const post = (h: BandHub, path: string, body: unknown, user = "u1") => h.fetch(new Request(`https://band/${path}`, { method: "POST", headers: { "x-band-user": user }, body: JSON.stringify(body) })).then((r) => r.json() as Promise<Record<string, unknown>>);
+  it("opens and closes in; a nudge in his words on a drifting open, one per 30 min; a push for a stretch still open at 20 min", async () => {
+    const st = fakeStorage(), pushed: Record<string, unknown>[] = [];
+    let now = Date.UTC(2026, 11, 1, 12, 0);
+    const PUSH = { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => { pushed.push(await r.json()); return Response.json({ devices: 1 }); } }) };
+    const h = new BandHub({ storage: st }, { ...env, PUSH }, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
+    await post(h, "phone-key", { hash: "abc" });
+    expect((await post(h, "phone-in", { hash: "nope", post: { event: "open" } }))).toHaveProperty("error");
+    await post(h, "phone-pack", { helps: ["showering makes me refresh mentally"], line: 120, tz: 1, block: "Thesis" });
+    // four quick looks in 15 min: the fourth open gets the nudge
+    const said: string[] = [];
+    for (let k = 0; k < 4; k++) {
+      said.push(String((await post(h, "phone-in", { hash: "abc", post: { event: "open", app: "Instagram" } })).nudge));
+      now += 60_000; await post(h, "phone-in", { hash: "abc", post: { event: "closed" } }); now += 2 * 60_000;
+    }
+    expect(said.slice(0, 3)).toEqual(["", "", ""]);
+    expect(said[3]).toBe('4 opens in 15 min, inside Thesis. Your words: "showering makes me refresh mentally" — 10 min?');
+    // the next open, 5 min on, is quiet (one per 30 min) — and a long stretch from it is pushed once it passes 20 min
+    now += 5 * 60_000;
+    expect((await post(h, "phone-in", { hash: "abc", post: { event: "open", app: "YouTube" } })).nudge).toBe("");
+    expect(st.alarm()).toBe(now + 20 * 60_000 + 30_000);
+    now += 30 * 60_000 + 30_000; await h.alarm();
+    expect(pushed.length).toBe(1);
+    expect(pushed[0]).toMatchObject({ title: "Reset?", tag: "phone-drift", url: "/#day" });
+    expect(String(pushed[0].body)).toMatch(/^3[01] min on YouTube, inside Thesis/);
+    // "not now": quiet until then
+    await post(h, "phone-quiet", { until: now + 45 * 60_000 }); now += 31 * 60_000; await h.alarm();
+    expect(pushed.length).toBe(1);
+    const data = await h.fetch(new Request("https://band/phone-data")).then((r) => r.json() as Promise<{ evs: unknown[]; key: boolean }>);
+    expect(data.key).toBe(true); expect(data.evs.length).toBe(9);
+  });
+  it("a normal day of short looks is never nudged (null control)", async () => {
+    const st = fakeStorage(); let now = Date.UTC(2026, 11, 1, 7, 0);
+    const h = new BandHub({ storage: st }, env, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
+    await post(h, "phone-key", { hash: "k" });
+    const said: string[] = [];
+    for (let i = 0; i < 14; i++) { said.push(String((await post(h, "phone-in", { hash: "k", post: { event: "open", app: "Instagram" } })).nudge)); now += 4 * 60_000; await post(h, "phone-in", { hash: "k", post: { event: "close" } }); now += 56 * 60_000; }
+    expect(said.every((s) => s === "")).toBe(true);
+  });
+});

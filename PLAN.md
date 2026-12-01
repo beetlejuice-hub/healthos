@@ -4508,3 +4508,23 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Phases: (1) Day tab reading + writing Tempo items, Now doing, block-end check-in with context; (2) flow + heart per
      block, You by what you do; (3) energy forecast + morning shaping; (4) phone Shortcut, drift forecast, if-then, focus
      mode; (5) evening replay. Open: retire the Tempo app, or keep both?
+
+232. [x] **The phone, blocks it spots, notes by meaning** (owner, 1 Dec: "transformers.js … yes · 1 lets do · 2 yes")
+   - **The phone (idea 7)**: lib/phone (sessions from opens/closes — a new open ends the last, a missed close ends itself at
+     2 h; minutes; usual = median of the last 14 days with data, from 5; his line usual + 30, else 2 h; drift = a 20-min
+     stretch, 4 opens in 15 min, or past the line while a feed is open; the nudge in his own "what helps" words, rotated).
+     Worker /api/phone (key / in / pack / quiet / data; events in BandHub, 60 days): the answer to an open carries the
+     nudge for the Shortcut to show; a stretch still open 20 min on gets a push (the alarm is moved up for it); one nudge
+     per 30 min; "not now" 30 min, "on purpose" 45. Day: phone time in the quiet numbers (coral past the line), phone
+     minutes inside each block, and drifting takes the attention slot (Reset 10 min / On purpose / Not now). Settings →
+     Phone: the key and the Shortcut steps. Tests: phone (incl. a normal day of short looks never nudged), worker band
+     (the nudge, the quiet, the push; the null day), e2e phone.
+   - **Blocks it spots (idea 6)**: lib/spotted — walks (60+ steps a minute, 10 min+, short gaps joined), runs (that at
+     135+ bpm), workouts (heart 35+ over resting, at least 100, 15 min+, without a walk's steps); not what's on the day
+     (blocks, Now-doing, workouts), not still going, the 3 newest. One tap adds it (a done "doing", and a done Tempo
+     block); No waves it off. Tests: spotted (incl. an ordinary desk day spots nothing), e2e spot.
+   - **Notes by meaning**: all-MiniLM-L6-v2 (8-bit) in a Web Worker, the library from the CDN (its 27 MB wasm is over
+     Cloudflare's 25 MB a file, and only a phone that searches fetches it); vectors kept on the phone; lib/semantic blends
+     words and meaning (cosine 0.42+). Without the model the word search stands alone. Tests: semantic; e2e meaning (the
+     library faked at its CDN address: the worker, the vectors, the blend). Not run against the real model here: the
+     sandbox can't reach the CDN or Hugging Face.

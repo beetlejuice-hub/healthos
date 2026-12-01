@@ -21,6 +21,8 @@ import { useAiStatus } from "../lib/ai/client";
 import { Md } from "./Md";
 import { Proposals } from "./Proposal";
 import { KIND_NAME, notesOf, searchNotes, STATE_NAME, type Note, type NoteKind } from "../lib/notes";
+import { blend } from "../lib/semantic";
+import { useMeaning } from "../lib/semantic-client";
 import { dayLabel } from "../lib/time";
 
 /** The AI couldn't be reached at all (not a refusal, a limit or a bug): the note waits and is read later (PLAN 202). */
@@ -33,7 +35,8 @@ export function NoticeBox() {
   const waiting = useStore((s) => s.ai.pendingNotes); // not `?? []` here: a new list each read loops the store
   const entries = useStore((s) => s.entries), notes = useMemo(() => notesOf(entries), [entries]);
   const [all, setAll] = useState(false);
-  const q = text.trim(), hits = useMemo(() => (q.length >= 3 ? searchNotes(q, notes) : []), [q, notes]);
+  // by words at once, and by meaning once the small model on the phone answers (lib/semantic; PLAN 230)
+  const q = text.trim(), meaning = useMeaning(q, notes), hits = useMemo(() => (q.length >= 3 ? blend(q, notes, meaning) : []), [q, notes, meaning]);
   const ask = async (t: string, again: boolean): Promise<ChatReply> => {
     const r = await askChat(`Noticed: ${t}`, ABOUT_NOTICE, again);
     act.setAi((a) => {
@@ -76,7 +79,7 @@ export function NoticeBox() {
       </div>
       {hits.length > 0 && <div className="nb-hits" aria-live="polite">
         <b>From your notes</b>
-        <ul>{hits.map((h) => <NoteRow key={h.id} n={h} why={h.shared.map((x) => STATE_NAME[x])} />)}</ul>
+        <ul>{hits.map((h) => <NoteRow key={h.id} n={h} why={h.shared.length ? h.shared.map((x) => STATE_NAME[x]) : meaning?.has(h.id) ? ["close in meaning"] : []} />)}</ul>
       </div>}
       {kept && !said && !busy && <p className="note nb-kept">Noted. The AI looks into it in its next read and connects it to the rest of your data.{on && <> <button type="button" className="linkish" onClick={() => void askNow()}>Ask now ›</button></>}</p>}
       {busy && <p className="ask-reply typing" aria-live="polite">…</p>}

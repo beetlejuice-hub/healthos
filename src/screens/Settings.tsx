@@ -11,6 +11,7 @@ import { Notifications } from "../components/Notifications";
 import { Band } from "../components/Band";
 import { AppleHealth } from "../components/AppleHealth";
 import { TempoConnect } from "../components/TempoDay";
+import { PhoneSetup } from "../components/PhoneSetup";
 import { WidgetSetup } from "../components/WidgetSetup";
 import { UsageCard } from "../components/UsageCard";
 import { bandExport } from "../lib/band-client";
@@ -57,6 +58,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
       <Band />
       <AppleHealth />
       <TempoConnect />
+      <PhoneSetup />
       <WidgetSetup />
       <UsageCard now={Date.now()} />
 

@@ -6,7 +6,7 @@
 
 import { act, getState } from "./store";
 import { openDoing } from "./dayline";
-import { tempoConnected, tempoDone, tempoLog, tempoStart } from "./tempo-client";
+import { tempoAddDone, tempoConnected, tempoDone, tempoLog, tempoStart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
 
 const closeOpen = (at: number) => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); };
@@ -37,4 +37,11 @@ export async function logDoing(what: string, cat: string, planned: TempoItem[]):
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
   if (!tempoConnected()) return null;
   try { const id = await tempoLog(what.trim(), cat, new Date(at)); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+}
+
+/** A block the band spotted, confirmed: in HealthOS's record, and in Tempo as done. */
+export async function addSpotted(what: string, from: number, to: number): Promise<string | null> {
+  const e = act.addEntry({ kind: "doing", at: from, what, cat: "health", end: to });
+  if (!tempoConnected()) return null;
+  try { const id = await tempoAddDone(what, "health", from, to); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
 }
