@@ -3144,3 +3144,67 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .cc-via { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; font-size: 14px; line-height: 1.4; }
 .cc-via input { margin-top: 3px; width: 20px; height: 20px; flex: none; }
 .crash-text { white-space: pre-wrap; font: 12px/1.4 var(--f-mono); color: var(--c-ink-2); background: var(--c-card-2); padding: 10px; border-radius: 10px; overflow-x: auto; max-height: 240px; }
+
+/* Your day (PLAN 235): the sun's path, on Today. Colour means something: what a block was, the sky's time of day. */
+:root {
+  --cat-work: #7fd1b9; --cat-train: #ffd166; --cat-outside: #68c3e0; --cat-food: #9fc2ff; --cat-social: #c7a8f0;
+  --cat-rest: #b4bccb; --cat-admin: #f0b27a; --cat-phone: #ff6b6b; --heart: #ff4d5e;
+}
+.hos-heart { color: var(--heart); vertical-align: -1px; }
+.dcard { position: relative; overflow: hidden; display: grid; gap: 12px; padding: 14px 14px 12px; border-radius: 24px; background: var(--c-card); box-shadow: none; }
+.dcard::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55; }
+.dcard[data-sky="dawn"]::before { background: radial-gradient(120% 70% at 0% 100%, #f6a86b26, transparent 60%); }
+.dcard[data-sky="day"]::before { background: radial-gradient(120% 70% at 50% 0%, #6fc3e826, transparent 60%); }
+.dcard[data-sky="dusk"]::before { background: radial-gradient(120% 70% at 100% 100%, #f08a6b26, transparent 60%); }
+.dcard[data-sky="night"]::before { background: radial-gradient(120% 80% at 100% 0%, #7b6be02e, transparent 65%); }
+.dcard > * { position: relative; }
+.yd-arch { position: relative; width: min(100%, 360px); margin: 0 auto; }
+.yd-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.yd-tick { fill: var(--c-dim); font: 600 10px var(--f-bar), var(--f-sans); letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+.yd-horizon { stroke: var(--c-track); stroke-width: 1; stroke-dasharray: 2 5; }
+.yd-arc { cursor: pointer; }
+.yd-arc.now { filter: drop-shadow(0 0 5px rgba(127, 209, 185, .6)); }
+.yd-arc.sel { stroke-width: 20px; }
+.yd-phone { pointer-events: none; opacity: .9; }
+.yd-sun circle:first-child { animation: yd-glow 4s ease-in-out infinite; }
+@keyframes yd-glow { 50% { opacity: .32; } }
+@media (prefers-reduced-motion: reduce) { .yd-sun circle:first-child { animation: none; } }
+.yd-in { position: absolute; left: 16%; right: 16%; top: 30%; bottom: 4%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: 4px; }
+.yd-in h1 { margin: 0; font: 600 22px/1.15 var(--f-bar), var(--f-sans); letter-spacing: -.01em; text-transform: none; max-width: 100%; overflow-wrap: anywhere; }
+.yd-left { font-size: 13px; color: var(--c-ink-2); }
+.yd-left b { font: 700 24px/1 var(--f-cond); color: var(--c-ink); margin-right: 2px; }
+.yd-stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--c-ink-2); margin-top: -4px; }
+.yd-stats b { color: var(--c-ink); font-weight: 600; }
+.yd-stats .dv-over b { color: var(--cat-phone); }
+.yd-bpm { color: var(--c-ink); font-weight: 600; }
+.yd-next { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; color: var(--c-ink-2); padding: 2px 2px 0; }
+.yd-next b { color: var(--c-ink); font-weight: 600; }
+.yd-next .linkish { white-space: nowrap; color: var(--cat-work); text-decoration: none; font-weight: 600; min-height: 36px; }
+.yd-dim a { color: var(--c-ink-2); }
+.dv-search { min-height: 46px; border-radius: 12px; border: 0; background: var(--c-card-2); color: var(--c-ink); padding: 0 12px; font: 500 15.5px var(--f-bar), var(--f-sans); width: 100%; box-sizing: border-box; }
+.dv-grid button { position: relative; text-align: left; padding: 0 10px 0 14px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.dv-grid button::before { content: ""; position: absolute; left: 5px; top: 12px; bottom: 12px; width: 3px; border-radius: 2px; background: var(--cat-work); }
+.dv-grid button[data-cat="health"]::before { background: var(--cat-train); }
+.dv-grid button[data-cat="admin"]::before { background: var(--cat-admin); }
+.dv-grid button[data-cat="social"]::before { background: var(--cat-social); }
+.dv-grid button[data-cat="rest"]::before { background: var(--cat-rest); }
+.dv-grid button small { font: 500 11px var(--f-bar), var(--f-sans); color: var(--c-ink-2); }
+.dv-plan button { background: color-mix(in srgb, var(--cat-work) 10%, var(--c-card-2)); }
+.dv-new { color: var(--cat-work) !important; }
+.dv-past { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--c-card-2); }
+.dv-past > input { min-height: 46px; border-radius: 12px; border: 0; background: var(--c-card); color: var(--c-ink); padding: 0 12px; font: 500 15.5px var(--f-bar), var(--f-sans); }
+.dv-past label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--c-ink-2); }
+.dv-past input[type="time"] { min-height: 42px; border-radius: 10px; border: 0; background: var(--c-card); color: var(--c-ink); padding: 0 8px; font: 500 15px var(--f-bar), var(--f-sans); }
+.dv-chips-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.dv-chips-pick button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--c-card); color: var(--c-ink); font: 500 13.5px var(--f-bar), var(--f-sans); }
+.yd-line { gap: 2px; }
+.yd-fold { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 8px; min-height: 40px; font: 600 11px var(--f-bar), var(--f-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink-2); }
+.yd-fold span { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12.5px; color: var(--c-dim); }
+.yd-fold i { font-style: normal; color: var(--c-dim); }
+.dcard .dv-ask, .dcard .dv-drift { margin: 0; background: var(--c-card-2); }
+.dcard .dv-drift { background: color-mix(in srgb, var(--cat-phone) 10%, var(--c-card-2)); }
+.dv-spot .dv-btns .pill-btn { padding: 0 10px; font-size: 14px; }
+.dcard .dv-faces button { background: var(--c-card); }
+.dcard .dv-faces button:active { background: var(--cat-work); color: var(--c-bg); }
+.suspect .sus-q { margin: 6px 0 8px; font-weight: 600; }
+.suspect .sus-off { margin: 0 0 4px; color: var(--cat-phone); font-size: 14px; line-height: 1.4; }

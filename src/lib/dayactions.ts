@@ -45,3 +45,10 @@ export async function addSpotted(what: string, from: number, to: number): Promis
   if (!tempoConnected()) return null;
   try { const id = await tempoAddDone(what, "health", from, to); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
 }
+
+/** "+ What I did": something already done, with when — in HealthOS's record, and in Tempo as done. */
+export async function addPast(what: string, cat: string, from: number, to: number): Promise<string | null> {
+  const e = act.addEntry({ kind: "doing", at: from, what, cat, end: to });
+  if (!tempoConnected()) return null;
+  try { const id = await tempoAddDone(what, cat, from, to); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+}

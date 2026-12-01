@@ -28,7 +28,7 @@ const { chromium, APP, OUT, handle, rate } = require('./harness.cjs');
   check('two taps → one check-in with exactly mood 4 and stress 7', f.length === 1 && f[0].mood === 4 && f[0].stress === 7 && f[0].energy == null);
   const vt = async (n) => pg.locator(`#feel [role=slider][data-name="${n}"]`).getAttribute('aria-valuetext');
   check('shows the words: 4 · flat, 7 · high', await vt('mood') === '4, flat' && await vt('stress') === '7, high' && /flat[\s\S]*high/.test(await pg.locator('#feel').innerText()));
-  await pg.getByRole('button', { name: 'Done' }).click(); await pg.waitForTimeout(150);
+  await pg.locator('.hownow').getByRole('button', { name: 'Done' }).click(); await pg.waitForTimeout(150);
   check('Done → one calm line', /Rated 13:00 · mood 4 · stress 7/.test(await pg.locator('#feel').innerText()) && await pg.locator('#feel [role=slider]').count() === 0);
 
   // A gym session at 15:00, logged.

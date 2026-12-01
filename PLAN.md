@@ -4563,3 +4563,30 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      answer); /mcp also takes the secret as Authorization: Bearer; Settings → Claude "Reads on my Claude plan" turns the
      app's API reads off (digest, night, reviews, dive, research); Day's "From Claude" card shows what was posted and
      takes a question for the next run. The scheduled Claude task is set up once his connector exists in the Claude app.
+
+235. [x] **One Today again, the arch, smarter questions** (owner, 1 Dec: "we need more colors in the app … lets rethink
+   this circle day stuff … the arch … from left (morning) - middle (midday) … then night … fun, creative and visual" ·
+   "add a quick custom button where i can search or add a task what i did … the heart icon make it red · why do we have
+   open tempo link · i dont like that we have 2 today pages … keep the original layout but w remade stuff … make it real
+   easy for me to start, end, and select task … the prototyped day timeline … collapsable" · "it should ask me questions
+   … like i have low recovery sleep it can ask if i was drinking, smoking … dive into things it notices … doesnt even
+   have to ask for permission")
+   - **One Today**: the Day page is gone (#day opens Today); its parts are one card at the top of Today — "Your day"
+     (components/YourDay): the sun's path (lib/arch: 06:00 left horizon, 13:00 top, midnight right; the plan outside,
+     what happened inside in its category colour, the phone in coral, the sun — the moon after 19:30 — at now; the card's
+     light follows the sky), now inside it (time left big), ♥ (red) · slept · phone · flow, Done / Switch / Focus or
+     Start <the planned block> / Something else or Start something (a search over the plan's blocks and the usual
+     things, or your own words), Next and "+ What I did" (search or type, from–till; also from a spotted block's
+     "Something else"), the one attention card, and the day as a list folded (remembered) with + Plan. No "Open Tempo".
+     Category colours (--cat-*) used on the arch, the line and the chips. "From Claude" sits under the check-in.
+   - **What it suspects**: lib/suspects — a morning off by his own numbers (last night's HRV under his band, resting
+     heart 5+ over usual, 45+ min short, 45+ min awake) and not explained by the log gets one question in "For you":
+     what's off, what he logged (told back, not asked), the likely suspects (drinks, smoked, late meal, late workout,
+     stressed, screens in bed, feeling ill, hot room, woken up). The answers are last night's tags (tested by the
+     pattern finder) and the morning goes on the app's list to look into.
+   - **Looks into things on its own**: useAutoThreads — once a day, every step a how-you-are measure took in the last 10
+     days, with what moved around it, goes on the list; the reads, the deep dive and the midday Claude run take it first.
+   - **Scheduled on his Claude plan**: four routines (morning 07:43, midday answers + research 13:37, evening 21:47,
+     Sunday week 10:13, Bucharest time) post through the connector. They need the HealthOS connector attached in the
+     claude.ai routines page (it can't be attached from here).
+   - Fixed on the way: a class-name clash (.dc-line, an old chart's, had pointer-events: none) — the new card is yd-*.

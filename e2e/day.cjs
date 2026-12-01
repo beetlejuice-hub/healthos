@@ -38,26 +38,27 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.goto(APP);
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.day-v2');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
   const KEY = 'healthos.v1:u-test', st = async () => { await pg.waitForTimeout(250); return pg.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); };
-  check('lands on Day', await pg.locator('.day-v2').count() === 1 && await pg.locator('.tabs a.on').innerText() === 'Day');
-  check('no Tempo yet: it says how, and Now asks what you\'re doing', /connect it/.test(await pg.locator('.dv-calm').innerText()) && /What are you doing\?/.test(await pg.locator('.dv-now').innerText()));
+  check('one Today: your day sits on it (no second page)', await pg.locator('.dcard').count() === 1 && await pg.locator('.tabs a.on').innerText() === 'Today' && await pg.locator('.tabs a[href="#day"]').count() === 0);
+  check('no Tempo yet: it says how, and Now asks what you\'re doing', /Connect Tempo/.test(await pg.locator('.yd-next').innerText()) && /What are you doing\?/.test(await pg.locator('.dv-now').innerText()));
+  check('no "Open Tempo" link any more', await pg.getByRole('link', { name: /Open Tempo/ }).count() === 0);
 
   // Now doing without Tempo
-  await pg.getByRole('button', { name: "Tap what's happening" }).click();
+  await pg.getByRole('button', { name: 'Start something' }).click();
   await pg.locator('.dv-grid').getByRole('button', { name: 'Rest', exact: true }).click();
   let s = await st(); let d = s.entries.filter((e) => e.kind === 'doing');
   check(`Rest logged as what you're doing (${d.map((x) => x.what).join()})`, d.length === 1 && d[0].what === 'Rest' && !d[0].end && !d[0].tempoId);
-  check('Now: Rest, with Done', /Rest/.test(await pg.locator('.dv-now h1').innerText()) && await pg.locator('.dv-now').getByRole('button', { name: 'Done' }).count() === 1);
-  await pg.locator('.dv-now').getByRole('button', { name: 'Done' }).click();
+  check('Now: Rest, with Done', /Rest/.test(await pg.locator('.dv-now h1').innerText()) && await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).count() === 1);
+  await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).click();
   s = await st(); check('Done ends it', !!s.entries.find((e) => e.kind === 'doing').end);
-  check('…and a slip that short isn\'t drawn on the line', !/Rest/.test(await pg.locator('.day-v2').innerText().catch(() => '')) || await pg.locator('.dv-line').count() === 0);
+  check('…and a slip that short isn\'t drawn on the line', !/Rest/.test(await pg.locator('.yd-in').innerText().catch(() => '')) || await pg.locator('.dv-line').count() === 0);
 
   // connect Tempo
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
   await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
-  await pg.goto(APP + '#day'); await pg.waitForSelector('.dv-now');
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.dv-now');
   await pg.waitForTimeout(300);
   const habit = items.filter((x) => x.recurrence_id === 'r1');
   check(`today's habit made in Tempo from here, once (${habit.length}: ${habit[0] && habit[0].title} ${habit[0] && habit[0].start_min})`, habit.length === 1 && habit[0].start_min === 1140 && habit[0].day === '2026-12-01' && !items.some((x) => x.recurrence_id === 'r2'));
@@ -96,13 +97,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // 11:05 Done
   await pg.clock.setFixedTime(new Date('2026-12-01T11:05:00')); await pg.waitForTimeout(100);
-  await pg.locator('.dv-now').getByRole('button', { name: 'Done' }).click(); await pg.waitForTimeout(400);
+  await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
+  if ((await pg.locator('.yd-fold').getAttribute('aria-expanded')) !== 'true') await pg.locator('.yd-fold').click();
   const line = await pg.locator('.dv-line').innerText();
   check('the day line: gym, deep work with "focus 7 after", walk, lunch and the habit to come', /Gym/.test(line) && /Deep work[\s\S]*focus 7 after/.test(line) && /Walk/.test(line) && /Lunch/.test(line) && /Evening walk/.test(line));
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
   await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
-  check(`nothing needs you, next is lunch (${await pg.locator('.dv-calm').innerText().catch(() => '—')})`, /Nothing needs you\. Next: Lunch 12:00/.test(await pg.locator('.dv-calm').innerText().catch(() => '')));
+  check(`nothing needs you: no card, next is lunch (${await pg.locator('.yd-next').innerText().catch(() => '—')})`, await pg.locator('.dcard .dv-ask, .dcard .dv-drift').count() === 0 && /Next\s*Lunch\s*12:00/.test(await pg.locator('.yd-next').innerText().catch(() => '')));
   await pg.screenshot({ path: OUT + 'day-line.png', fullPage: true }); await pg.evaluate(() => window.scrollTo(0, 0)); await pg.screenshot({ path: OUT + 'day-top.png' });
   // planning, here (Tempo inside): + Plan, move, delete
   await pg.locator('.dv-line').getByRole('button', { name: '+ Plan' }).click();
@@ -128,8 +130,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`focus: just the block and its time (${fv.replace(/\n/g, ' / ').slice(0, 80)})`, /Lunch/.test(fv) && /left|so far/.test(fv) && await pg.locator('.tabs').isVisible() === false || /Lunch/.test(fv));
   await pg.screenshot({ path: OUT + 'day-focus.png' });
   await pg.getByRole('button', { name: 'Leave focus' }).click(); await pg.waitForTimeout(150);
-  check('…and back', await pg.locator('.dv-focus').count() === 0 && await pg.locator('.dv-dial').count() === 1);
-  check('Today\'s full page is one tap away', await pg.getByRole('link', { name: /Today's full page/ }).count() === 1);
+  check('…and back', await pg.locator('.dv-focus').count() === 0 && await pg.locator('.yd-arch').count() === 1);
+  // + What I did: something already done, searched or typed, with when
+  await pg.getByRole('button', { name: '+ What I did' }).click();
+  await pg.getByLabel('What you did').fill('Outside'); await pg.getByLabel('From', { exact: true }).fill('09:00'); await pg.getByLabel('Till', { exact: true }).fill('09:05');
+  await pg.locator('.dv-past').getByRole('button', { name: 'Add to the day' }).click(); await pg.waitForTimeout(400);
+  const out = (await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).entries)).find((e) => e.kind === 'doing' && e.what === 'Outside');
+  check(`+ What I did: "Outside" 09:00–09:05 in his record and as done in Tempo (${out && out.tempoId})`, out && out.at === new Date('2026-12-01T09:00:00').getTime() && out.end === new Date('2026-12-01T09:05:00').getTime() && items.some((x) => x.title === 'Outside' && x.state === 'done'));
+  await pg.locator('.dcard').screenshot({ path: OUT + 'yourday.png' });
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);
 

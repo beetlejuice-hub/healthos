@@ -25,8 +25,8 @@ describe("the dial", () => {
     const arcs = dialArcs({ blocks: [blk("gym", at(7), at(8), "done", "Gym", "health"), blk("t", at(13, 35), null, "running", "Thesis"), blk("e", at(15, 30), at(16), "plan", "Emails")],
       phone: [{ app: "Instagram", from: at(12, 40), to: at(13, 14) }], sleep: [{ start: at(0) - 20 * MIN, end: at(7, 10) }], dayStart: D0, now: at(14, 20) });
     expect(arcs.map((a) => a.kind)).toEqual(["sleep", "real", "now", "plan", "phone"]);
-    expect(colorOf({ cat: "health", title: "Gym", state: "done" })).toBe("var(--gym)");
-    expect(colorOf({ cat: "health", title: "Walk", state: "done" })).toBe("var(--mood)");
+    expect(colorOf({ cat: "health", title: "Gym", state: "done" })).toBe("var(--cat-train)");
+    expect(colorOf({ cat: "health", title: "Walk", state: "done" })).toBe("var(--cat-outside)");
   });
 });
 

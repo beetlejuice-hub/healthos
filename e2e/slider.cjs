@@ -18,6 +18,8 @@ const { chromium, APP, OUT, handle, rate } = require('./harness.cjs');
     const feels = async () => (await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}'))).entries?.filter((e) => e.kind === 'feel') ?? [];
     const sl = (n) => pg.locator(`#feel [role=slider][data-name="${n}"]`);
     const at = async (n, v) => { const bb = await sl(n).boundingBox(); return [bb.x + ((v - 1) / 9) * bb.width, bb.y + bb.height / 2]; };
+    // the card is lower since "Your day" leads Today (PLAN 235): bring it on screen before dragging
+    await pg.locator('#feel').evaluate((el) => el.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(100);
     const card = await pg.locator('#feel').boundingBox();
     // ~291 px until 13 Oct; +46 for the one-line "+ Add a note" (PLAN 89: the owner couldn't find where to leave a note)
     if (w === 390) check(`compact: the card is ${Math.round(card.height)} px tall with sleep (grid was ~430)`, card.height < 345);

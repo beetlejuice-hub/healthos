@@ -40,7 +40,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('#claude').getByLabel(/Reads on my Claude plan/).check(); await pg.waitForTimeout(200);
   const via = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).settings.readsVia);
   check(`the switch: reads on his Claude plan (${via})`, via === 'claude');
-  await pg.goto(APP + '#day'); await pg.waitForSelector('.dv-claude', { timeout: 8000 }).catch(() => {});
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.dv-claude', { timeout: 8000 }).catch(() => {});
   check('Day: the morning read Claude posted, folded to its title', /Morning read · 07:35[\s\S]*Slept 7:32 — a thinking day/.test(await pg.locator('.dv-claude').innerText().catch(() => '')));
   await pg.locator('.dv-claude li button').first().click();
   check('…opened: the read itself', /Deep work first/.test(await pg.locator('.dv-claude-body').innerText().catch(() => '')));

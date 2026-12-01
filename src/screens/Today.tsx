@@ -5,7 +5,10 @@ import { SettleAsk } from "../components/SettleAsk";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
-import { TempoDay } from "../components/TempoDay";
+import { YourDay } from "../components/YourDay";
+import { SuspectAsk } from "../components/SuspectAsk";
+import { useAutoThreads } from "../components/useAutoThreads";
+import { FromClaude } from "../components/FromClaude";
 import { HeartAsk } from "../components/HeartAsk";
 import { FoodGapAsk } from "../components/FoodGapAsk";
 import { SmokeAsk } from "../components/SmokeAsk";
@@ -186,6 +189,8 @@ export function Today() {
     ...(s.ai.watches ?? []).filter((w) => !w.stopped).map((w) => ({ key: `watch:${w.id}`, name: w.what.toLowerCase(), node: <WatchAsk w={w} now={now} /> })),
     // a finished one: what it showed (a read: Done puts it away for today; "Done" on the card for good)
     ...(s.ai.watches ?? []).filter((w) => !w.stopped && !w.closed).map((w) => ({ key: `watchdone:${w.id}`, name: `what ${w.what.toLowerCase()} showed`, node: <WatchDoneAsk w={w} now={now} />, read: true })),
+    // PLAN 235: a rough morning by his own numbers → what it suspects about last night
+    { key: "suspect", name: "last night", node: <SuspectAsk now={now} /> },
     { key: "heart", name: "your heart", node: <HeartAsk now={now} /> },
     { key: "catchup", name: "yesterday", node: <CatchUp now={now} /> },
     { key: "foodgap", name: "how you ate", node: <FoodGapAsk now={now} /> },
@@ -197,6 +202,7 @@ export function Today() {
     { key: "experiment", name: "your experiment", node: <ExperimentStrip now={now} /> },
     { key: "stackcheck", name: "stack check", node: <StackAlert /> },
   ];
+  useAutoThreads(now);
   const tile = (t: string) => setOpened((o) => (o === t ? null : t));
   const close = () => setOpened(null);
   const story = useWeekStory(now);
@@ -212,8 +218,8 @@ export function Today() {
         <a href="#settings">Settings</a>
       </div>
       <BandAlarm now={now} />
-      {/* PLAN 230: what you're doing now and what's next, from Tempo */}
-      <TempoDay now={now} />
+      {/* PLAN 235: your day — the sun's path, what you're doing, Start / Done / Switch, the plan (Tempo inside) */}
+      <YourDay now={now} />
       {/* renovation (canvas A, "the morning brief"): last night, one thing to watch, what to do now */}
       <Brief now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
@@ -237,6 +243,8 @@ export function Today() {
         {moment === "evening" && <EveningRead cafBed={cafBed} bed={bed} tier={tierOf(cafBed)} day={dayNumbers(s.entries, now)} rest={restDay(s.templates, s.workouts, now)} />}
         {moment === "evening" && <Tonight now={now} />}
       </NowCard>
+      {/* PLAN 234: what Claude wrote on his plan, and a question for its next run */}
+      <FromClaude now={now} />
       {/* PLAN 210: when the five look like a body working on something — before the asks, not in their queue */}
       <BodyWatch now={now} />
       <ForYou asks={asks} day={day} />

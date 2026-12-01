@@ -16,10 +16,14 @@ export type Arc = { id: string; d: string; color: string; title?: string; kind: 
 /** A colour for what a block is (colour only means something). */
 export function colorOf(b: Pick<Block, "cat" | "title" | "state">): string {
   const t = `${b.cat} ${b.title}`.toLowerCase();
-  if (/health|gym|workout|run|lift|train|walk|cardio|swim|bike/.test(t)) return /walk/.test(t) ? "var(--mood)" : "var(--gym)";
-  if (/rest|eat|lunch|dinner|breakfast|cook|meal/.test(t)) return "var(--kcal)";
-  if (/social|friend|call|family/.test(t)) return "var(--supp)";
-  return "var(--ok)";
+  if (/walk|outside|hike/.test(t)) return "var(--cat-outside)";
+  if (/health|gym|workout|run|lift|train|cardio|swim|bike/.test(t)) return "var(--cat-train)";
+  if (/eat|lunch|dinner|breakfast|cook|meal/.test(t)) return "var(--cat-food)";
+  if (/social|friend|call|family|date/.test(t)) return "var(--cat-social)";
+  if (/phone|scroll|instagram|tiktok|youtube/.test(t)) return "var(--cat-phone)";
+  if (/rest|nap|chill|game|tv|reset/.test(t)) return "var(--cat-rest)";
+  if (/admin|email|errand|chore|clean|bank|commute/.test(t)) return "var(--cat-admin)";
+  return "var(--cat-work)";
 }
 
 const C = DIAL.size / 2;

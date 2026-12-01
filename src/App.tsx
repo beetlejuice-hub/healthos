@@ -2,7 +2,6 @@ import { NowScreen } from "./components/NowScreen";
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type React from "react";
 import { Today } from "./screens/Today";
-import { Day } from "./screens/Day";
 import { useClaudeSnap } from "./lib/claude-client";
 import { readRoute, type Route } from "./lib/nav";
 import { Auth, NewPassword } from "./components/Auth";
@@ -113,11 +112,10 @@ export function App() {
   if (location.pathname.replace(/\/$/, "") === "/now") return <NowScreen />;
 
   return (
-    <div className={`app r-${route === "dev" ? "settings" : route === "day" ? "today r-day" : route}`}>
+    <div className={`app r-${route === "dev" ? "settings" : route === "day" ? "today" : route}`}>
       <main className="screen">
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
-        {route === "day" && <Day />}
-        {route === "today" && <Today />}
+        {(route === "today" || route === "day") && <Today />}
         {route === "log" && <Log />}
         {route === "workout" && <WorkoutScreen />}
         {route === "insights" && <Insights />}
@@ -128,9 +126,9 @@ export function App() {
       </main>
       <UndoToast />
       <nav className="tabs" aria-label="Screens">
-        {/* PLAN 231: Day is the first screen; Today's full page hangs off it (and keeps its own links: #today) */}
-        {(["day", "log", "workout", "insights", "ai"] as const).map((r) => (
-          <a key={r} href={`#${r}`} className={route === r || (r === "day" && route === "today") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
+        {/* PLAN 235 (owner: "i dont like that we have 2 today pages"): one Today again, Day's parts inside it */}
+        {(["today", "log", "workout", "insights", "ai"] as const).map((r) => (
+          <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
             <i />
             {r === "ai" ? "AI" : r[0].toUpperCase() + r.slice(1)}
             {r === "insights" && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}

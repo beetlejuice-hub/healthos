@@ -28,14 +28,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.goto(APP);
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.day-v2');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
   await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
     s.entries = [{ id: 'n1', kind: 'notice', at: new Date('2026-11-03T09:00:00').getTime(), text: 'showering makes me refresh mentally' }, { id: 'n2', kind: 'notice', at: new Date('2026-11-20T09:00:00').getTime(), text: 'my knee hurts after squats' }];
     localStorage.setItem(k, JSON.stringify(s)); });
   await pg.reload(); await pg.waitForSelector('.dv-drift', { timeout: 8000 }).catch(() => {});
 
-  const quietStrip = await pg.locator('.dv-tiles').innerText();
-  check(`phone time in its tile (${quietStrip.replace(/\n/g, ' ')})`, /Phone\s*0:43/i.test(quietStrip));
+  const quietStrip = await pg.locator('.yd-stats').innerText();
+  check(`phone time on the day card (${quietStrip.replace(/\n/g, ' ')})`, /phone\s*0:43/i.test(quietStrip));
   const card = pg.locator('.dv-drift');
   check(`drifting takes the slot: 23 min on Instagram (${(await card.innerText().catch(() => '')).split('\n')[0]})`, /23 min on Instagram/.test(await card.innerText().catch(() => '')));
   check('…in his own words, the help — not the knee', /showering makes me refresh mentally/.test(await card.innerText()) && !/knee/.test(await card.innerText()));
