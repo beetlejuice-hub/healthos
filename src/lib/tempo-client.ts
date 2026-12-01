@@ -140,3 +140,28 @@ export async function tempoAddDone(title: string, category: string, from: number
   await refreshTempo();
   return String((data as { id: string }).id);
 }
+
+/** Planning from HealthOS (PLAN 233: "completely transfer to healthos … a simplified version"): new block, move, skip,
+ *  delete — Tempo's own writes (a hand edit moves the plan too, as Tempo's `reschedule` does). */
+export async function tempoPlan(title: string, category: string, startMin: number, durMin: number, day = localDay(Date.now())): Promise<void> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const { error } = await tempo().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
+    plan_start_min: startMin, plan_dur_min: durMin, start_min: startMin, dur_min: durMin, estimate_min: durMin, priority: 2 });
+  if (error) throw error;
+  await refreshTempo();
+}
+export async function tempoMove(id: string, startMin: number, durMin?: number): Promise<void> {
+  const { error } = await tempo().from("items").update({ start_min: startMin, plan_start_min: startMin, ...(durMin ? { dur_min: durMin, plan_dur_min: durMin } : {}) }).eq("id", id);
+  if (error) throw error;
+  await refreshTempo();
+}
+export async function tempoSkip(id: string): Promise<void> {
+  const { error } = await tempo().from("items").update({ state: "skipped" }).eq("id", id);
+  if (error) throw error;
+  await refreshTempo();
+}
+export async function tempoDelete(id: string): Promise<void> {
+  const { error } = await tempo().from("items").delete().eq("id", id);
+  if (error) throw error;
+  await refreshTempo();
+}

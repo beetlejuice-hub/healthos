@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ComponentType, typ
 import type React from "react";
 import { Today } from "./screens/Today";
 import { Day } from "./screens/Day";
+import { useClaudeSnap } from "./lib/claude-client";
 import { readRoute, type Route } from "./lib/nav";
 import { Auth, NewPassword } from "./components/Auth";
 import { useAuth } from "./lib/session";
@@ -93,6 +94,7 @@ export function App() {
 
   // The band's heart rate and sleep: pulled on open and every 15 minutes (lib/band-client).
   const signedIn = !!auth.session;
+  useClaudeSnap(signedIn);
   useEffect(() => { if (signedIn) { startBand(); startHealth(); startUsage(); } }, [signedIn]);
 
   // Forgotten workouts close themselves: on open, when the app comes back, and every few minutes.

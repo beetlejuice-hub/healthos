@@ -414,7 +414,7 @@ function UsualDrink() {
 }
 
 /** The daily stack as three short lists — morning, midday, evening — each ✓ took / ✗ skipped. */
-function Stack({ now, onClose }: { now: number; onClose: () => void }) {
+export function Stack({ now, onClose }: { now: number; onClose: () => void }) {
   const all = useStore((s) => s.supplements);
   const entries = useStore((s) => s.entries);
   const day = localDay(now);

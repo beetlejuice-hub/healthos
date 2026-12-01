@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askOf, atMin, contextOf, dayBlocks, doingChoices, openDoing, pendingCheck } from "./dayline";
+import { askOf, atMin, catOf, nextFree, contextOf, dayBlocks, doingChoices, openDoing, pendingCheck } from "./dayline";
 import type { HrMinute } from "./band";
 import type { TempoItem } from "./tempoday";
 import type { Entry } from "./types";
@@ -97,4 +97,16 @@ describe("doingChoices", () => {
     expect(c.length).toBe(12);
   });
   it("atMin", () => { expect(atMin(DAY, 90)).toBe(t("01:30")); });
+});
+
+describe("planning helpers", () => {
+  it("a category from the name", () => {
+    expect(["Gym", "Walk the dog", "Emails", "Dinner with Anna", "Cook lunch", "Thesis ch. 4"].map(catOf)).toEqual(["health", "health", "admin", "social", "rest", "work"]);
+  });
+  it("the next free quarter hour", () => {
+    const d0 = atMin(DAY, 0);
+    const bs = dayBlocks([ti("a", 600, 60), ti("b", 660, 30)], [], DAY, t("09:50"));
+    expect(nextFree(bs, d0, t("09:50"))).toBe(690);
+    expect(nextFree([], d0, t("09:50"))).toBe(600);
+  });
 });

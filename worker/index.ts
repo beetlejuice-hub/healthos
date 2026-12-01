@@ -175,6 +175,46 @@ export async function handleHealth(req: Request, env: Env, f: typeof fetch = fet
 }
 
 /**
+ * HealthOS in Claude (PLAN 233): a custom connector in the Claude app talks MCP to /mcp/<account>.<secret>; the app leaves
+ * a snapshot (the AI's context + his notes) for it whenever it's open. Each account's key hash and snapshot live in its
+ * BandHub:
+ *   POST /api/claude/key   → { url } (signed in; a new link replaces the old — only its hash is kept)
+ *   POST /api/claude/snap  ← { context, notes } (signed in)
+ *   GET  /api/claude/status → { key, at } (signed in)
+ *   POST /mcp/<account>.<secret> ← JSON-RPC (Streamable HTTP, JSON answers)
+ */
+export async function handleClaude(req: Request, env: Env, f: typeof fetch = fetch): Promise<Response> {
+  if (!env.BAND) return json({ error: "Claude's connector isn't set up on this server" }, 503);
+  const url = new URL(req.url), hub = (id: string) => env.BAND!.get(env.BAND!.idFromName(id));
+  const to = (path: string, body: unknown) => new Request(`https://band/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  if (url.pathname.startsWith("/mcp/")) {
+    const [id, secret] = url.pathname.slice(5).replace(/\/$/, "").split(".");
+    if (!id || !secret || !/^[\w-]{2,64}$/.test(id) || !/^[0-9a-f]{48}$/.test(secret)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link" } }, 401);
+    if (req.method === "GET" || req.method === "DELETE") return new Response(null, { status: 405, headers: { allow: "POST" } });
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    const raw = await req.text();
+    if (raw.length > 65_536) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "too big" } }, 413);
+    let msg: unknown;
+    try { msg = JSON.parse(raw); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "not JSON" } }, 400); }
+    return hub(id).fetch(to("claude-mcp", { hash: await sha256(secret), msg }));
+  }
+  const op = url.pathname.replace(/^\/api\/claude\/?/, "");
+  if (!["key", "snap", "status"].includes(op)) return json({ error: "not found" }, 404);
+  const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
+  if (!user) return json({ error: "sign in first" }, 401);
+  if (op === "status") return hub(user.id).fetch(to("claude-status", {}));
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (op === "key") {
+    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await hub(user.id).fetch(to("claude-key", { hash: await sha256(secret) }));
+    return json({ url: `${url.origin}/mcp/${user.id}.${secret}` });
+  }
+  const raw = await req.text();
+  if (raw.length > 400_000) return json({ error: "too big" }, 413);
+  return hub(user.id).fetch(new Request("https://band/claude-snap", { method: "POST", headers: { "content-type": "application/json" }, body: raw }));
+}
+
+/**
  * The phone (PLAN 232). An iPhone Shortcut automation ("when Instagram… is opened / is closed") posts here; the answer to
  * an open carries a nudge in his own words when he's drifting, for the Shortcut to show. Each account's events, pack and
  * key hash live in its BandHub:
@@ -182,6 +222,7 @@ export async function handleHealth(req: Request, env: Env, f: typeof fetch = fet
  *   POST /api/phone/in    (Authorization: Bearer <account>.<secret>) ← { event: "open" | "close", app? } → { ok, nudge }
  *   POST /api/phone/pack  ← { helps, line, tz, block } (signed in: what a nudge may say)
  *   POST /api/phone/quiet ← { until } (signed in: "not now", "on purpose")
+ *   POST /api/phone/focus ← { until } (signed in: focus mode — a feed opened before then gets a nudge at once)
  *   GET  /api/phone/data  → { evs, key, quiet, last } (signed in)
  */
 export async function handlePhone(req: Request, env: Env, f: typeof fetch = fetch): Promise<Response> {
@@ -200,7 +241,7 @@ export async function handlePhone(req: Request, env: Env, f: typeof fetch = fetc
     if (post == null && /form/i.test(type)) { try { post = Object.fromEntries([...(await new Response(raw, { headers: { "content-type": type } }).formData()).entries()].map(([k, v]) => [k, String(v)])); } catch { post = null; } }
     return hub(id).fetch(to("phone-in", { hash: await sha256(secret), post: post ?? {} }));
   }
-  if (!["key", "pack", "quiet", "data"].includes(op)) return json({ error: "not found" }, 404);
+  if (!["key", "pack", "quiet", "focus", "data"].includes(op)) return json({ error: "not found" }, 404);
   const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
   if (!user) return json({ error: "sign in first" }, 401);
   if (op === "data") return hub(user.id).fetch(new Request("https://band/phone-data"));
@@ -306,6 +347,7 @@ export default {
     if (url.pathname.startsWith("/api/health/")) return handleHealth(req, env);
     if (url.pathname.startsWith("/api/places/")) return handlePlaces(req, env);
     if (url.pathname.startsWith("/api/phone/")) return handlePhone(req, env);
+    if (url.pathname.startsWith("/api/claude/") || url.pathname.startsWith("/mcp/")) return handleClaude(req, env);
     if (url.pathname === "/api/widget" || url.pathname.startsWith("/api/widget/")) return handleWidget(req, env);
     if (url.pathname === "/now" || url.pathname === "/now/") {
       const page = await env.ASSETS.fetch(new Request(new URL("/", req.url)));

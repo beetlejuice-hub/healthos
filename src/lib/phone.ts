@@ -91,3 +91,9 @@ export function nudgeText(d: Drift, helps: string[], seed = 0, block?: string): 
   const h = helps.length ? helps[Math.abs(seed) % helps.length] : null;
   return h ? `${what} Your words: "${h}" — 10 min?` : `${what} Phone down for 10 min?`;
 }
+
+/** In focus mode (idea 9): any feed opened gets this at once — at most one per 5 minutes. */
+export const FOCUS_GAP_MIN = 5;
+export function focusText(app: string | undefined, block: string | null, leftMin: number): string {
+  return `In focus${block ? `: ${block}` : ""} — ${leftMin} min left. ${app && app !== "phone" ? `Still want ${app}?` : "Still want the phone?"}`;
+}

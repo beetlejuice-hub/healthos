@@ -3045,3 +3045,59 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .dv-drift ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14.5px; color: var(--c-ink); }
 .dv-drift p { margin: 0; font-size: 13.5px; color: var(--c-ink-2); }
 .dv-drift .dv-btns .pill-btn { min-height: 44px; font-size: 14px; padding: 0 10px; }
+
+/* Home A + C (PLAN 233): the day as a clock with now inside; four tiles; the pad; focus */
+.dv-now { gap: 14px; padding: 14px 14px 16px; }
+.dv-dial { position: relative; width: min(100%, 330px); aspect-ratio: 1; margin: 0 auto; }
+.dv-dial-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dv-tick { fill: var(--c-dim); font: 500 11px var(--f-bar), var(--f-sans); pointer-events: none; }
+.dv-arc { cursor: pointer; transition: opacity .2s; }
+.dv-arc.k-plan { opacity: .75; }
+.dv-arc.k-now { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ok) 60%, transparent)); }
+.dv-arc.sel { stroke-width: 22px; }
+.dv-dial-in { position: absolute; inset: 22%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+.dv-dial-in h1 { font-size: 21px; line-height: 1.15; margin: 2px 0 0; max-width: 100%; overflow-wrap: anywhere; }
+.dv-left { font: 700 46px/1 var(--f-cond); letter-spacing: .01em; }
+.dv-dial-in small { font-size: 12.5px; color: var(--c-ink-2); }
+.dv-sel { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dv-sel b { font-size: 19px; font-weight: 600; }
+.dv-sel small { font-size: 12.5px; color: var(--c-ink-2); line-height: 1.35; }
+.dv-focus-btn { flex: 0 0 46px !important; padding: 0; }
+.dv-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dv-tile { display: grid; gap: 5px; align-content: start; padding: 12px; border-radius: 18px; background: var(--c-card); color: var(--c-ink); text-decoration: none; min-height: 96px; box-sizing: border-box; }
+.dv-tile b { font: 600 20px/1.05 var(--f-bar), var(--f-sans); }
+.dv-tile b em { font-style: normal; font-size: 13px; font-weight: 400; color: var(--c-ink-2); }
+.dv-tile b.dv-over { color: var(--hr); }
+.dv-tile small { font-size: 12px; color: var(--c-ink-2); line-height: 1.3; }
+.dv-mini { display: flex; gap: 2px; height: 7px; }
+.dv-mini i { border-radius: 2px; min-width: 3px; }
+.dv-bar { height: 6px; border-radius: 3px; background: var(--c-track); overflow: hidden; display: block; }
+.dv-bar i { display: block; height: 100%; border-radius: 3px; }
+.day-v2 .t2-pad { margin: 0; }
+.dv-focus { position: fixed; inset: 0; z-index: 50; background: #0a0b0c; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: max(28px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom)); box-sizing: border-box; text-align: center; }
+.dv-focus > .dv-lab { align-self: flex-start; }
+.dv-focus-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.dv-focus-title { font-size: 18px; color: var(--c-ink-2); }
+.dv-focus-ring { position: relative; width: 220px; height: 220px; }
+.dv-focus-ring svg { width: 100%; height: 100%; }
+.dv-focus-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 700 64px/1 var(--f-cond); }
+.dv-focus .dv-btns { width: 100%; max-width: 420px; }
+.dv-focus-note { font-size: 12.5px; color: var(--c-dim); }
+.dv-dial { width: min(100%, 300px); }
+.dv-dial-in { inset: 20%; }
+.dv-line-head { display: flex; justify-content: space-between; align-items: center; }
+.dv-line-head .pill-btn { min-height: 38px; padding: 0 14px; font-size: 14px; }
+.dv-line-connect { font-size: 13px; color: var(--c-ink-2); }
+.dv-planform { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--c-card); margin: 6px 0 10px; }
+.dv-planform input { min-height: 46px; border-radius: 12px; border: 0; background: var(--c-card-2); color: var(--c-ink); padding: 0 12px; font: 500 16px var(--f-bar), var(--f-sans); }
+.dv-planrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dv-planrow input[type="time"] { flex: 0 0 112px; }
+.dv-lens { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.dv-lens button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: var(--c-card-2); color: var(--c-ink-2); font: 600 13.5px var(--f-bar), var(--f-sans); padding: 0; }
+.dv-lens button[aria-checked="true"] { background: var(--c-ink); color: var(--c-bg); }
+.dv-planact { grid-column: 3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 0 12px; }
+.dv-planact .pill-btn { min-height: 40px; padding: 0 12px; font-size: 13.5px; }
+.dv-planact .pill-btn:not(.hi) { background: var(--c-card-2); color: var(--c-ink); }
+.dv-planact .dv-del { color: var(--hr) !important; }
+.dv-move { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-ink-2); }
+.dv-move input { min-height: 40px; border-radius: 10px; border: 0; background: var(--c-card-2); color: var(--c-ink); padding: 0 8px; font: 500 14px var(--f-bar), var(--f-sans); }

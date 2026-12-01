@@ -127,3 +127,21 @@ export function doingChoices(entries: Entry[], limit = 12): { what: string; cat:
   const seen = new Set(mine.map((m) => m.what.toLowerCase()));
   return [...mine, ...DOING_DEFAULTS.filter((d) => !seen.has(d.what.toLowerCase()))].slice(0, limit);
 }
+
+/** A Tempo category for a block typed in by name (health, work, admin, social, rest). */
+export function catOf(title: string): string {
+  const t = title.toLowerCase();
+  if (/\b(gym|workout|run|walk|lift|train|cardio|swim|bike|yoga|stretch|sauna|doctor|physio)/.test(t)) return "health";
+  if (/\b(email|admin|bank|tax|errand|shop|clean|chore|laundry|call|bills)/.test(t)) return "admin";
+  if (/\b(friend|family|mum|mom|dad|date|party|dinner with|drinks)/.test(t)) return "social";
+  if (/\b(rest|nap|read|lunch|dinner|breakfast|cook|eat|tv|game|chill|wind)/.test(t)) return "rest";
+  return "work";
+}
+
+/** Where a new block goes by default: the first quarter hour from now that no planned block covers. */
+export function nextFree(blocks: Block[], dayStart: number, now: number): number {
+  let m = Math.ceil(((now - dayStart) / MIN) / 15) * 15;
+  const busy = blocks.filter((b) => b.state === "plan" || b.state === "running").map((b) => [Math.round((b.from - dayStart) / MIN), Math.round(((b.to ?? now) - dayStart) / MIN)] as const);
+  for (let k = 0; k < 96; k++) { const hit = busy.find(([a, z]) => m >= a && m < z); if (!hit) return Math.min(m, 23 * 60 + 45); m = Math.ceil(hit[1] / 15) * 15; }
+  return m;
+}

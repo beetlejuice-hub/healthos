@@ -49,3 +49,9 @@ export function usePhone(): State {
   }, []);
   return s;
 }
+
+/** Focus mode (PLAN 233, idea 9): until when a feed opened gets the nudge at once ("you're in focus"). null: off. */
+export async function setPhoneFocus(until: number | null): Promise<void> {
+  if (!state.key) return;
+  await api("focus", { until }).catch(() => null);
+}

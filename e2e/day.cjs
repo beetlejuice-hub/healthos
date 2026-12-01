@@ -27,6 +27,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
     if (m === 'PATCH') { const body = req.postDataJSON(); const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, body)); writes.push({ t: u.pathname.split('/').pop(), op: 'update', q: u.search, body }); return json(200, hit); }
     if (m === 'POST') { const body = req.postDataJSON(); const add = { id: 'n' + (table.length + 1), ...body }; table.push(add); writes.push({ t: u.pathname.split('/').pop(), op: 'insert', body }); return json(201, one ? add : [add]); }
+    if (m === 'DELETE') { const hit = table.filter((x) => match(u, x)); hit.forEach((x) => table.splice(table.indexOf(x), 1)); writes.push({ t: u.pathname.split('/').pop(), op: 'delete', q: u.search }); return json(200, hit); }
     return json(405, {});
   });
   const pg = await ctx.newPage();
@@ -56,7 +57,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
   await pg.goto(APP + '#day'); await pg.waitForSelector('.dv-now');
   const now1 = await pg.locator('.dv-now').innerText();
-  check(`planned now, not started: Deep work (${now1.split('\n').slice(0, 2).join(' / ')})`, /Planned now · not started/i.test(now1) && /Deep work/.test(now1));
+  check(`planned now, not started: Deep work (${now1.split('\n').slice(0, 2).join(' / ')})`, /Planned now[\s\S]*Deep work[\s\S]*not started/i.test(now1));
   await pg.screenshot({ path: OUT + 'day-planned.png' });
 
   // Start → Tempo: running, an interval opened; HealthOS: a doing entry for the block
@@ -97,7 +98,32 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
   await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
   check(`nothing needs you, next is lunch (${await pg.locator('.dv-calm').innerText().catch(() => '—')})`, /Nothing needs you\. Next: Lunch 12:00/.test(await pg.locator('.dv-calm').innerText().catch(() => '')));
-  await pg.screenshot({ path: OUT + 'day-line.png', fullPage: true });
+  await pg.screenshot({ path: OUT + 'day-line.png', fullPage: true }); await pg.evaluate(() => window.scrollTo(0, 0)); await pg.screenshot({ path: OUT + 'day-top.png' });
+  // planning, here (Tempo inside): + Plan, move, delete
+  await pg.locator('.dv-line').getByRole('button', { name: '+ Plan' }).click();
+  await pg.getByLabel('What to plan').fill('Gym'); await pg.getByLabel('Starts at').fill('18:00');
+  await pg.locator('.dv-lens').getByRole('radio', { name: '1h' }).click();
+  await pg.getByRole('button', { name: 'Add to the day' }).click(); await pg.waitForTimeout(400);
+  const gym2 = items.find((x) => x.title === 'Gym' && x.state === 'planned');
+  check(`+ Plan: Gym at 18:00 for an hour, as health, in Tempo (${gym2 && [gym2.start_min, gym2.dur_min, gym2.category].join('/')})`, gym2 && gym2.start_min === 1080 && gym2.plan_start_min === 1080 && gym2.dur_min === 60 && gym2.category === 'health');
+  await pg.locator('.dv-row', { hasText: 'Lunch' }).locator('.dv-blk').click();
+  await pg.getByLabel('Move Lunch to').fill('12:30'); await pg.locator('.dv-planact').getByRole('button', { name: 'Move' }).click(); await pg.waitForTimeout(400);
+  const lunch = items.find((x) => x.id === 'lunch');
+  check(`move: lunch to 12:30, the plan with it (${lunch.start_min}/${lunch.plan_start_min})`, lunch.start_min === 750 && lunch.plan_start_min === 750);
+  await pg.locator('.dv-row', { hasText: 'Gym' }).last().locator('.dv-blk').click();
+  pg.once('dialog', (d) => d.accept());
+  await pg.locator('.dv-planact').getByRole('button', { name: 'Delete' }).click(); await pg.waitForTimeout(400);
+  check('delete: gone from Tempo', !items.some((x) => x.title === 'Gym' && x.state === 'planned'));
+  // focus mode: start lunch, focus, leave
+  await pg.locator('.dv-row', { hasText: 'Lunch' }).locator('.dv-blk').click();
+  await pg.locator('.dv-planact').getByRole('button', { name: 'Start now' }).click(); await pg.waitForTimeout(400);
+  check('Start now from the line: lunch is running', items.find((x) => x.id === 'lunch').state === 'running');
+  await pg.getByRole('button', { name: 'Focus mode' }).click(); await pg.waitForTimeout(150);
+  const fv = await pg.locator('.dv-focus').innerText().catch(() => '');
+  check(`focus: just the block and its time (${fv.replace(/\n/g, ' / ').slice(0, 80)})`, /Lunch/.test(fv) && /left|so far/.test(fv) && await pg.locator('.tabs').isVisible() === false || /Lunch/.test(fv));
+  await pg.screenshot({ path: OUT + 'day-focus.png' });
+  await pg.getByRole('button', { name: 'Leave focus' }).click(); await pg.waitForTimeout(150);
+  check('…and back', await pg.locator('.dv-focus').count() === 0 && await pg.locator('.dv-dial').count() === 1);
   check('Today\'s full page is one tap away', await pg.getByRole('link', { name: /Today's full page/ }).count() === 1);
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

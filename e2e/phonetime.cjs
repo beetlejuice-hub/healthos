@@ -34,8 +34,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     localStorage.setItem(k, JSON.stringify(s)); });
   await pg.reload(); await pg.waitForSelector('.dv-drift', { timeout: 8000 }).catch(() => {});
 
-  const quietStrip = await pg.locator('.dv-quiet').innerText();
-  check(`phone time, small, at the top (${quietStrip.replace(/\n/g, ' ')})`, /Phone\s*0:43/.test(quietStrip));
+  const quietStrip = await pg.locator('.dv-tiles').innerText();
+  check(`phone time in its tile (${quietStrip.replace(/\n/g, ' ')})`, /Phone\s*0:43/i.test(quietStrip));
   const card = pg.locator('.dv-drift');
   check(`drifting takes the slot: 23 min on Instagram (${(await card.innerText().catch(() => '')).split('\n')[0]})`, /23 min on Instagram/.test(await card.innerText().catch(() => '')));
   check('…in his own words, the help — not the knee', /showering makes me refresh mentally/.test(await card.innerText()) && !/knee/.test(await card.innerText()));

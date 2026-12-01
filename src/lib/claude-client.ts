@@ -1,0 +1,54 @@
+/**
+ * HealthOS in Claude, the app's side (PLAN 233): the connector link (made in Settings → Claude), and the snapshot it
+ * serves — the same context the in-app AI gets, and his notes — left on the server when the app opens and every
+ * 10 minutes while it's open (only once a link exists).
+ */
+
+import { useEffect, useSyncExternalStore } from "react";
+import { supabase } from "./supabase";
+import { getState } from "./store";
+
+type State = { key: boolean | null; at: number | null; off: boolean };
+let state: State = { key: null, at: null, off: false };
+const subs = new Set<() => void>();
+const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+
+async function api<T>(op: string, body?: unknown): Promise<T> {
+  const { data } = await supabase.auth.getSession();
+  const r = await fetch(`/api/claude/${op}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", ...(data.session ? { authorization: `Bearer ${data.session.access_token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (r.status === 503) { set({ off: true }); throw new Error(j.error ?? "not set up on the server"); }
+  if (!r.ok) throw new Error(j.error ?? `server answered ${r.status}`);
+  return j;
+}
+
+/** A link was made from this phone: only then does the app keep the snapshot fresh (no calls for anyone else). */
+const FLAG = "healthos.claude";
+const flag = (on: boolean) => { try { if (on) localStorage.setItem(FLAG, "1"); else localStorage.removeItem(FLAG); } catch { /* private */ } };
+const flagged = () => { try { return localStorage.getItem(FLAG) === "1"; } catch { return false; } };
+
+export async function refreshClaude(): Promise<void> { try { const s = await api<{ key: boolean; at: number | null }>("status"); set({ key: !!s.key, at: s.at ?? null }); flag(!!s.key); } catch { /* offline */ } }
+export async function newClaudeLink(): Promise<string> { const r = await api<{ url: string }>("key", {}); set({ key: true }); flag(true); await sendClaudeSnap(); return r.url; }
+
+export async function sendClaudeSnap(): Promise<void> {
+  const st = getState();
+  const notes = st.entries.flatMap((e) => (e.kind === "notice" ? [{ at: e.at, text: e.text }] : e.kind === "feel" && e.note ? [{ at: e.at, text: e.note }] : [])).sort((a, b) => b.at - a.at).slice(0, 300);
+  const { contextNow } = await import("./ai/client"); // the AI's context code, only when there's something to send
+  await api("snap", { context: contextNow(st, Date.now(), { slim: false, todaySoFar: true }), notes });
+  set({ at: Date.now() });
+}
+
+export function useClaude(): State { return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state); }
+
+/** In the App: once a link exists, keep the snapshot fresh while the app is open. */
+export function useClaudeSnap(signedIn: boolean): void {
+  useEffect(() => {
+    if (!signedIn || !flagged()) return;
+    let live = true;
+    const go = () => { if (live && state.key && document.visibilityState === "visible") void sendClaudeSnap().catch(() => null); };
+    void refreshClaude().then(() => setTimeout(go, 20_000));
+    const t = setInterval(go, 10 * 60_000);
+    document.addEventListener("visibilitychange", go);
+    return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", go); };
+  }, [signedIn]);
+}

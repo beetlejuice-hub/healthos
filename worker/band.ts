@@ -21,7 +21,8 @@ import { cadencePairs, recoveryOf, type CadPair } from "../src/lib/cadence";
 import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthimport";
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
-import { driftOf, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
+import { mcpAnswer, type McpSnap } from "../src/lib/mcp";
+import { driftOf, FOCUS_GAP_MIN, focusText, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
 import type { Places } from "../src/lib/timeline";
 
 export type BandEnv = {
@@ -359,6 +360,24 @@ export class BandHub {
     if (path === "health-key") { await this.storage.put("health:key", String(body.hash ?? "")); return json({ ok: true }); }
     // The phone (PLAN 232): the Shortcut's opens and closes, the app's pack (his "what helps" words, his line, the day's
     // start), quiet times; a nudge in the answer to an open (the Shortcut shows it), and a push for a long stretch.
+    // Claude's connector (PLAN 233): the key's hash, the app's snapshot (the AI's context + notes), and the MCP answers
+    if (path === "claude-key") { await this.storage.put("claude:key", String(body.hash ?? "")); return json({ ok: true }); }
+    if (path === "claude-snap") {
+      const ctx = typeof body.context === "string" ? body.context.slice(0, 120_000) : "", notes = (Array.isArray(body.notes) ? body.notes : []).filter((n): n is { at: number; text: string } => typeof n?.at === "number" && typeof n?.text === "string").slice(0, 300).map((n) => ({ at: n.at, text: n.text.slice(0, 300) }));
+      await this.storage.put("claude:ctx", ctx); await this.storage.put("claude:notes", notes); await this.storage.put("claude:at", this.now());
+      return json({ ok: true });
+    }
+    if (path === "claude-status") return json({ key: !!(await this.storage.get<string>("claude:key")), at: (await this.storage.get<number>("claude:at")) ?? null });
+    if (path === "claude-mcp") {
+      const hash = await this.storage.get<string>("claude:key"), given = String(body.hash ?? "");
+      if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link — make a new one in HealthOS → Settings → Claude" } }, 401);
+      const at = await this.storage.get<number>("claude:at");
+      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [] } : null;
+      const msgs = Array.isArray(body.msg) ? body.msg : [body.msg];
+      const out = msgs.map((m) => mcpAnswer((m ?? {}) as Record<string, unknown>, snap, this.now())).filter((a) => a != null);
+      if (!out.length) return new Response(null, { status: 202 });
+      return json(Array.isArray(body.msg) ? out : out[0]);
+    }
     if (path === "phone-key") { await this.storage.put("phone:key", String(body.hash ?? "")); return json({ ok: true }); }
     if (path === "phone-in") {
       const hash = await this.storage.get<string>("phone:key"), given = String(body.hash ?? "");
@@ -370,6 +389,13 @@ export class BandHub {
       const evs = [...((await this.storage.get<PhoneEv[]>("phone:evs")) ?? []).filter((e) => e.t >= now - PHONE.keepDays * DAY), { t: now, ev, ...(app ? { app } : {}) }].slice(-PHONE.maxEvents);
       await this.storage.put("phone:evs", evs);
       if (ev === "close") return json({ ok: true, nudge: "" });
+      // focus mode: a feed opened gets the nudge at once (one per 5 min)
+      const focus = (await this.storage.get<number>("phone:focus")) ?? 0, lastF = (await this.storage.get<number>("phone:lastFocus")) ?? 0;
+      if (focus > now && now - lastF >= FOCUS_GAP_MIN * 60_000) {
+        const pack = (await this.storage.get<{ block: string | null }>("phone:pack")) ?? { block: null };
+        await this.storage.put("phone:lastFocus", now);
+        return json({ ok: true, nudge: focusText(app, pack.block, Math.max(1, Math.round((focus - now) / 60_000))) });
+      }
       const nudge = await this.phoneNudge(evs, now);
       // a long stretch gets a push if it's still open in 20 minutes (the band's alarm is moved up for it)
       const cur = (await this.storage.getAlarm?.()) ?? null, check = now + PHONE.longMin * 60_000 + 30_000;
@@ -381,6 +407,7 @@ export class BandHub {
       await this.storage.put("phone:pack", { helps, line: Number(body.line) || PHONE.defaultLineMin, tz: Number(body.tz) || 0, block: typeof body.block === "string" ? body.block.slice(0, 60) : null });
       return json({ ok: true });
     }
+    if (path === "phone-focus") { const until = Number(body.until); await this.storage.put("phone:focus", Number.isFinite(until) ? until : 0); return json({ ok: true }); }
     if (path === "phone-quiet") { const until = Number(body.until); await this.storage.put("phone:quiet", Number.isFinite(until) ? until : 0); return json({ ok: true }); }
     if (path === "phone-data") return json({ evs: (await this.storage.get<PhoneEv[]>("phone:evs")) ?? [], key: !!(await this.storage.get<string>("phone:key")), quiet: (await this.storage.get<number>("phone:quiet")) ?? null, last: (await this.storage.get("phone:lastNudge")) ?? null });
     if (path === "health-in") {

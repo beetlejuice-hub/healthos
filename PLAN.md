@@ -4528,3 +4528,22 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      words and meaning (cosine 0.42+). Without the model the word search stands alone. Tests: semantic; e2e meaning (the
      library faked at its CDN address: the worker, the vectors, the blend). Not run against the real model here: the
      sandbox can't reach the CDN or Hugging Face.
+
+233. [x] **Home: A + C, planning in Day, focus, flow, Claude** (owner, 1 Dec: "i want it to be easily visible
+   understandable but keep data and logging options on there. i like A and C. Come up w something creative fun and
+   efficient. lets do all these")
+   - **Home (Day)**: A's dial with C's now inside it — the 24 h clock (plan outside, what happened inside: sleep, each
+     block in its colour, phone in coral; now as the hand; tap an arc to see what it was: ♥, flow, phone, how he felt) and
+     in its middle the running block, its time left big, ♥ and phone in it; Done / Switch / Focus. Then the one attention
+     slot, C's four tiles (the day, body, phone, fuel — each a tap from more), Today's six log buttons (Stack and Feel open
+     right there), and the day line. lib/dial (tests: the clock's geometry, arcs).
+   - **Planning in Day (Tempo, simplified)**: + Plan (name, time — the next free quarter hour — and length; the category
+     from the name), and a planned block opens into Start now / Move / Skip / Delete — Tempo's own writes.
+   - **Focus (idea 9)**: the block and its time left as a ring, nothing else; a feed opened meanwhile gets the Shortcut's
+     nudge at once ("In focus: Thesis — 40 min left. Still want Instagram?", one per 5 min). **Flow (idea 4)**: per work
+     block, the share not on the phone minus 5 a pick-up, on the line and in the dial (lib/flow; tests).
+   - **Claude**: an MCP server on the Worker (/mcp/<account>.<secret>; lib/mcp: initialize, tools/list, tools/call —
+     healthos_today (the AI's context, or one section) and healthos_notes); the app leaves its snapshot while open.
+     Settings → Claude: the link and the 3 steps. Tests: mcp, worker (wrong link, the snapshot served, notifications
+     202, batches), e2e claude. Not tried from the real Claude app here.
+   - e2e: day (+ plan, move, delete, start from the line, focus), phonetime, spot, claude.

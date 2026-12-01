@@ -12,6 +12,7 @@ import { Band } from "../components/Band";
 import { AppleHealth } from "../components/AppleHealth";
 import { TempoConnect } from "../components/TempoDay";
 import { PhoneSetup } from "../components/PhoneSetup";
+import { ClaudeConnect } from "../components/ClaudeConnect";
 import { WidgetSetup } from "../components/WidgetSetup";
 import { UsageCard } from "../components/UsageCard";
 import { bandExport } from "../lib/band-client";
@@ -59,6 +60,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
       <AppleHealth />
       <TempoConnect />
       <PhoneSetup />
+      <ClaudeConnect />
       <WidgetSetup />
       <UsageCard now={Date.now()} />
 
