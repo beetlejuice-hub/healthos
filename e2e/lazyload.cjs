@@ -13,7 +13,7 @@ async function open(b, misses) {
   const pg = await ctx.newPage();
   pg.on('load', () => loads++);
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const before = loads;
@@ -38,7 +38,7 @@ async function open(b, misses) {
   const msg = await pg.locator('.screen-failed').innerText().catch(() => '');
   check(`gone every time (offline): one reload at most, then a line and Try again — not a blank page (${reloads} reloads, ${failed} misses: ${msg.replace(/\s+/g, ' ')})`,
     reloads <= 1 && /This page didn't load/.test(msg) && await pg.getByRole('button', { name: 'Try again' }).count() === 1);
-  check('…and the tabs still work: Today opens', await (async () => { await pg.locator('nav.tabs a[href="#today"]').click(); await pg.waitForTimeout(400); return (await pg.locator('.screen-failed').count()) === 0; })());
+  check('…and the tabs still work: Day opens', await (async () => { await pg.locator('nav.tabs a[href="#day"]').click(); await pg.waitForTimeout(400); return (await pg.locator('.screen-failed').count()) === 0; })());
   errs = errs.filter((e) => !/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(e));
   console.log('errors: ' + JSON.stringify(errs)); check('no other page errors', errs.length === 0);
   await ctx.close();

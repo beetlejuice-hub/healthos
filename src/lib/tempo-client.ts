@@ -1,7 +1,12 @@
 /**
  * Tempo, read from HealthOS (PLAN 230). Tempo is its own Supabase project, so HealthOS keeps a second client with its own
  * sign-in (Settings → Tempo), stored apart from HealthOS's. Its key is Tempo's public one (in Tempo's own bundle); his
- * rows stay his through Tempo's row level security. Read-only: today's blocks, refreshed every 2 minutes while open.
+ * rows stay his through Tempo's row level security. Today's blocks, refreshed every 2 minutes while open.
+ *
+ * Since PLAN 231 (the Day tab, "so i can just use one app") it writes too, the way Tempo's own buttons do (Tempo's
+ * lib/store `edits` + intervals): Start (the running one stops first, one timer at a time; a block started 5+ min off its
+ * slot moves to now, its plan kept), Done (actual end, worked length, its interval closed), and a new block for something
+ * unplanned, started now. Tempo's re-flow of the rest of the day isn't here yet: Tempo does it when it next opens.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -27,7 +32,7 @@ const set = (s: TempoDayState) => { state = s; subs.forEach((f) => f(s)); };
 export async function refreshTempo(now = Date.now()): Promise<void> {
   const { data: { session } } = await tempo().auth.getSession();
   if (!session) { set({ status: "off", items: [] }); return; }
-  const { data, error } = await tempo().from("items").select("id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start").eq("day", localDay(now));
+  const { data, error } = await tempo().from("items").select("id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end").eq("day", localDay(now));
   if (error) { set({ ...state, status: "error", email: session.user.email, error: error.message }); return; }
   set({ status: "ok", email: session.user.email, items: (data ?? []).map((r) => fromRow(r as Record<string, unknown>)), at: now });
 }
@@ -54,3 +59,70 @@ export function useTempoDay(): TempoDayState {
   }, []);
   return s;
 }
+
+/* ------------------------------------------------------------------ writes (PLAN 231) */
+
+const MIN = 60_000;
+const nowMinOf = (at: Date) => at.getHours() * 60 + at.getMinutes();
+const userId = async () => (await tempo().auth.getSession()).data.session?.user.id ?? null;
+
+/** Stop whatever is running: done, with its worked length, and the open interval closed. */
+async function stopRunning(at: Date, exceptId?: string): Promise<void> {
+  const running = state.items.filter((i) => i.state === "running" && i.id !== exceptId);
+  for (const r of running) {
+    const worked = r.actualStart ? Math.max(1, Math.round((at.getTime() - Date.parse(r.actualStart)) / MIN)) : r.dur;
+    const { error } = await tempo().from("items").update({ state: "done", actual_end: at.toISOString(), dur_min: worked }).eq("id", r.id);
+    if (error) throw error;
+  }
+  const { error } = await tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null);
+  if (error) throw error;
+}
+
+async function openWork(itemId: string, at: Date, uid: string): Promise<void> {
+  const { error } = await tempo().from("intervals").insert({ item_id: itemId, kind: "work", user_id: uid, started_at: at.toISOString(), planned_min: null });
+  if (error) throw error;
+}
+
+/** Start a Tempo block now. */
+export async function tempoStart(item: TempoItem, at = new Date()): Promise<void> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  await stopRunning(at, item.id);
+  const nowMin = nowMinOf(at), moved = item.start == null || nowMin < item.start || nowMin - item.start >= 5;
+  const patch: Record<string, unknown> = { state: "running", actual_start: at.toISOString(), actual_end: null };
+  if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur });
+  else if (moved) patch.start_min = nowMin;
+  const { error } = await tempo().from("items").update(patch).eq("id", item.id);
+  if (error) throw error;
+  await openWork(item.id, at, uid);
+  await refreshTempo(at.getTime());
+}
+
+/** Done with a Tempo block now (one that never ran is just marked done, its actuals left empty, as Tempo does). */
+export async function tempoDone(item: TempoItem, at = new Date()): Promise<void> {
+  const patch: Record<string, unknown> = item.actualStart
+    ? { state: "done", actual_end: at.toISOString(), dur_min: Math.max(1, Math.round((at.getTime() - Date.parse(item.actualStart)) / MIN)) }
+    : { state: "done" };
+  const { error } = await tempo().from("items").update(patch).eq("id", item.id);
+  if (error) throw error;
+  const c = await tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null).eq("item_id", item.id);
+  if (c.error) throw c.error;
+  await refreshTempo(at.getTime());
+}
+
+/** Something not in the plan, started now: a new Tempo block (30 min to start with) that's running. Returns its id. */
+export async function tempoLog(title: string, category: string, at = new Date()): Promise<string> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  await stopRunning(at);
+  const nowMin = nowMinOf(at);
+  const { data, error } = await tempo().from("items").insert({
+    user_id: uid, day: localDay(at.getTime()), title, category, kind: "task", locked: false, state: "running",
+    plan_start_min: nowMin, plan_dur_min: 30, start_min: nowMin, dur_min: 30, estimate_min: 30, priority: 2, actual_start: at.toISOString(),
+  }).select("id").single();
+  if (error) throw error;
+  const id = String((data as { id: string }).id);
+  await openWork(id, at, uid);
+  await refreshTempo(at.getTime());
+  return id;
+}
+
+export const tempoConnected = () => state.status === "ok" || state.status === "error";

@@ -37,7 +37,7 @@ const ENTRIES = [
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
   const stored = async (f, ok) => { let v; for (let i = 0; i < 30; i++) { v = f(await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)); if (ok(v)) break; await pg.waitForTimeout(100); } return v; };
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(([k, es]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = es; s.workouts = []; s.ai = { ...(s.ai || {}), chat: [] }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, ENTRIES]);

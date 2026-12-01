@@ -4494,6 +4494,17 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      (sleep, body clock, caffeine, his check-ins) · 6 blocks it spots (band + steps + places + phone → "a walk 17:40?")
      · 7 drift forecast + if-then rules ("in Thesis, a feed waits 2 minutes") · 8 morning: the plan shaped by his body
      · 9 focus mode · 10 evening replay → tomorrow in 60 s.
+   - **His picks (1 Dec)**: 1 good · 2 good · 3 yes · 4 nice · 5 not now · 6 YES · 7 YES · 8 maybe · 9 yes · 10 no.
+   - **Phase 1 built (1 Dec)**: screens/Day — the first screen (route `day`, the first tab; Today's full page at `#today`,
+     one tap away, its links and pushes unchanged). Quiet numbers (eaten, caffeine, stack, live ♥); NOW: the running block
+     (Done / Switch), the planned one (Start / Something else) or "What are you doing?"; one attention slot (the check-in
+     when a block ends, else "Nothing needs you. Next: …"); the day line (Tempo's blocks + unplanned Now-doing ones, each
+     with ♥, feel after, kcal, caffeine; tap → its heart-rate line). lib/dayline (blocks, the ask, context; tests),
+     lib/dayactions + lib/tempo-client writes (Start: the running one stops, one interval; 5+ min off its slot → moved to
+     now, plan kept; Done: actual end, worked length, interval closed; something unplanned → a new running block) — Tempo's
+     own edits, without its re-flow (Tempo does that when it opens). Entries kind "doing" (what, from, till, the Tempo
+     block): the AI's day context reads them. e2e day (fake Tempo that keeps its rows); every other suite now opens
+     `#today` explicitly.
    - Phases: (1) Day tab reading + writing Tempo items, Now doing, block-end check-in with context; (2) flow + heart per
      block, You by what you do; (3) energy forecast + morning shaping; (4) phone Shortcut, drift forecast, if-then, focus
      mode; (5) evening replay. Open: retire the Tempo app, or keep both?

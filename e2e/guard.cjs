@@ -12,7 +12,7 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   const T = new Date('2026-10-20T08:00:00').getTime(), D = 864e5;
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const KEY = 'healthos.v1:u-test', st = async () => { await pg.waitForTimeout(300); return pg.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); };

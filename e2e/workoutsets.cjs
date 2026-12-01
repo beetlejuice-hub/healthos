@@ -14,7 +14,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.clock.install({ time: t });
   const tick = async (ms = 1200) => { t += ms; await pg.clock.setFixedTime(t); };
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const st = async () => { await pg.waitForTimeout(500); return pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}')); };

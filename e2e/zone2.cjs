@@ -21,7 +21,7 @@ for (let t = MON + D + 9 * 3600e3; t < T; t += MIN) hr.push([t, 64, 62, 66]);
   const pg = await ctx.newPage();
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const seed = (age) => pg.evaluate(([T, D, age]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');

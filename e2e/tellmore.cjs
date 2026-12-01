@@ -43,7 +43,7 @@ function world() {
   await pg.clock.install({ time: new Date('2026-10-12T07:30:00') });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(() => localStorage.setItem('healthos.ui.smore', '1') || localStorage.setItem('healthos.ui.sscore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // Sleep's \"over time\", open
@@ -105,7 +105,7 @@ function world() {
   check('Log: the row shows it', /“head hurts, parents made me mad, slept badly”/.test(await pg.locator('.li', { hasText: 'Feeling' }).innerText()));
 
   // ---- 00:30: still last night — no sleep question; 07:20 the next morning: asked, your word remembered
-  await pg.goto(APP); await pg.clock.setSystemTime(new Date('2026-10-13T00:30:00')); await pg.reload(); await pg.waitForSelector('#feel');
+  await pg.goto(APP + '#today'); await pg.clock.setSystemTime(new Date('2026-10-13T00:30:00')); await pg.reload(); await pg.waitForSelector('#feel');
   if (await pg.getByRole('button', { name: /Rate (again|sleep)/ }).count()) await pg.getByRole('button', { name: /Rate (again|sleep)/ }).click();
   check('00:30: no sleep question, no "Last night" chips (the night isn\'t over)', await sl('sleep').count() === 0 && await pg.getByRole('group', { name: 'Last night' }).count() === 0);
   await pg.clock.setSystemTime(new Date('2026-10-13T07:20:00')); await pg.reload(); await pg.waitForSelector('#feel');
@@ -129,7 +129,7 @@ function world() {
   const p2 = await ctx2.newPage();
   await p2.clock.install({ time: NOW2 });
   p2.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await p2.goto(APP);
+  await p2.goto(APP + '#today');
   await p2.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await p2.fill('input[type=password]', 'secret123');
   await p2.getByRole('button', { name: 'Sign in' }).click(); await p2.waitForSelector('text=Settings');
   // through the harness's seed: a raw write can be saved over by the app's first sync (item 18: flaky)

@@ -20,7 +20,7 @@ const SH = { name: 'Shilajit', what: 'Mineral resin from mountain rock', usualDo
     const pg = await ctx.newPage();
     await pg.clock.install({ time: NOW });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([k, lt]) => { const s = JSON.parse(localStorage.getItem(k) || '{}');

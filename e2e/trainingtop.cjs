@@ -63,7 +63,7 @@ const templates = [{ id: 't1', name: 'Pull', exercises: [{ name: 'Barbell row', 
   const pg = await ctx.newPage();
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(([ws, es, ts]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.workouts = ws; s.entries = es; s.templates = ts; localStorage.setItem(k, JSON.stringify(s)); }, [workouts, [...sets, ...weights], templates]);

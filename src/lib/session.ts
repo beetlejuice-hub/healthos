@@ -68,7 +68,7 @@ export function useAuth(): Auth & { doneRecovering: () => void } {
   useEffect(() => {
     let live = true;
     const link = readEmailLink(location.hash);
-    if (link) history.replaceState(null, "", location.pathname + "#today");
+    if (link) history.replaceState(null, "", location.pathname + "#day"); // the first screen (PLAN 231)
     const boot = link?.kind === "recovery"
       ? supabase.auth.setSession({ access_token: link.access_token, refresh_token: link.refresh_token }).then(() => { if (live) setRecovering(true); })
       : Promise.resolve();

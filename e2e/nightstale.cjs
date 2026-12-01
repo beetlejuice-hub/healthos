@@ -32,7 +32,7 @@ const read = (summary) => ({ summary, happened: [], notes: '', change: [], remem
     const pg = await ctx.newPage();
     await pg.clock.install({ time: at });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([k, setup]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); Object.assign(s, setup.state); s.ai = { ...(s.ai || {}), ...setup.ai }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, setup]);

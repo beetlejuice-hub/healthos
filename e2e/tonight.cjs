@@ -46,7 +46,7 @@ function world() {
   await pg.clock.install({ time: new Date('2026-10-09T21:30:00') });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const T = (h, m = 0) => new Date(2026, 9, 9, h, m).getTime();

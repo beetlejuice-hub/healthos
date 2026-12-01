@@ -31,7 +31,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.clock.install({ time: new Date('2026-12-01T10:00:00') });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.goto(APP + '#today'); await pg.waitForTimeout(600);

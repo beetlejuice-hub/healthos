@@ -23,7 +23,7 @@ const READ = { greeting: 'Morning.', items: [{ type: 'pattern', title: 'A steady
     const pg = await ctx.newPage();
     await pg.clock.install({ time: NOW });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     // the phone claimed this morning's read 5 minutes ago (planted after signing in: a sign-in clears claims in the fake)

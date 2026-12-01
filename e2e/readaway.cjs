@@ -18,7 +18,7 @@ const READ = (at) => ({ day: '2026-10-29', at, greeting: 'Morning! 7 h last nigh
     const pg = await ctx.newPage();
     await pg.clock.install({ time: T(time) });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([k, d]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = [{ id: 'sl', kind: 'sleep', at: d.at - 60_000, rating: 7 }]; s.ai = { ...(s.ai || {}), digest: d, night: null, chat: [] }; localStorage.setItem(k, JSON.stringify(s)); localStorage.removeItem('healthos.foryou'); }, [KEY, READ(T(written))]);

@@ -12,7 +12,7 @@ const T = new Date('2026-10-21T08:00:00').getTime(), D = 864e5;
   const pg = await ctx.newPage();
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   await pg.clock.install({ time: T });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.goto(APP + '#dev'); await pg.getByRole('button', { name: '60 days of sample' }).click(); await pg.waitForTimeout(400);

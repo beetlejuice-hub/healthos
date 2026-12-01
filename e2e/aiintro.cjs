@@ -10,7 +10,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
     await ctx.route('**/api/ai**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not in this test"}' }));
     const pg = await ctx.newPage(); pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP); await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
+    await pg.goto(APP + '#today'); await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.ai = { ...(s.ai || {}), chat: [], inbox: [] }; localStorage.setItem(k, JSON.stringify(s)); });
     await pg.goto(APP + '#ai'); await pg.reload(); await pg.waitForSelector('.ai-intro');

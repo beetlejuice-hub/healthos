@@ -27,7 +27,7 @@ const SAMPLES = ['2026-10-27', '2026-10-28', '2026-10-29'].flatMap((d, i) => [
     await pg.clock.install({ time: T('2026-10-29T10:30:00') });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
     pg.on('dialog', (d) => d.accept());
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([k, t]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = [{ id: 'typed28', kind: 'weight', at: t, kg: 82.5 }]; s.settings = { ...(s.settings || {}), healthUntil: undefined }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, T('2026-10-28T07:45:00')]);

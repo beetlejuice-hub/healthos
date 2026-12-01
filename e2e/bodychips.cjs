@@ -20,7 +20,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
     await pg.clock.install({ time: NOW });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
     pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([k, now, D, seed]) => {
@@ -93,7 +93,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   await pg.getByRole('button', { name: 'What the AI sees about me' }).click();
   const seen = await pg.locator('.ctx').innerText().catch(() => '');
   check('the AI sees it in words', /body: tired \(a bit\), weak \(a lot\), knee pain \(a bit\), cramps \(a bit\)/.test(seen));
-  await pg.clock.setSystemTime(NOW + D); await pg.goto(APP); await pg.reload(); await pg.waitForSelector('#feel');
+  await pg.clock.setSystemTime(NOW + D); await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
   await pg.getByRole('slider', { name: 'Energy' }).click();
   const tomorrow = (await pg.getByRole('group', { name: "How's your body" }).getByRole('button').allInnerTexts()).map((t) => t.trim());
   check(`tomorrow: knee pain is its own chip, nothing picked (${tomorrow.join(' | ')})`, tomorrow.includes('knee pain') && await pg.locator('.hn-bchips [aria-pressed="true"]').count() === 0);

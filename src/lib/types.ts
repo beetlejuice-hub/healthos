@@ -131,7 +131,10 @@ export type Entry =
   /** An answer to one of the AI's questions; repeated ones (same key) become a daily signal. */
   | { id: string; kind: "answer"; at: number; key: string; question: string; answer: string }
   /** Something you noticed about yourself, in your words (PLAN 135): "went downstairs, forgot why". The AI looks for what goes with them. */
-  | { id: string; kind: "notice"; at: number; text: string };
+  | { id: string; kind: "notice"; at: number; text: string }
+  /** What you're doing, from now (PLAN 231: the Day line, "Now doing"): one tap starts it, the next one or Done ends it.
+   *  `cat` a Tempo category (work, health, admin, social, rest…); `tempoId` the Tempo block it is, when it is one. */
+  | { id: string; kind: "doing"; at: number; what: string; cat?: string; end?: number; tempoId?: string };
 
 export type EntryKind = Entry["kind"];
 export type EntryOf<K extends EntryKind> = Extract<Entry, { kind: K }>;

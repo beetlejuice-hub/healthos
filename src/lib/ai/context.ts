@@ -81,6 +81,8 @@ export function timeline(state: Pick<State, "entries" | "workouts"> & { foods?: 
     else if (e.kind === "weight") push(e.at, `${t} weighed ${e.kg} kg`);
     else if (e.kind === "supp" && e.status === "skipped") push(e.at, `${t} skipped a supplement`);
     else if (e.kind === "notice") push(e.at, `${t} noticed about myself: "${e.text}"`);
+    // PLAN 231: what he was doing, from the Day tab's Now doing / Tempo blocks
+    else if (e.kind === "doing") push(e.at, `${t} doing: ${e.what}${e.end ? ` until ${clock(e.end)} (${Math.round((e.end - e.at) / 60_000)} min)` : " (still going)"}`);
   }
   id = "";
   for (const w of state.workouts ?? []) if (w.startedAt >= from && w.startedAt < to) push(w.startedAt, w.kind === "cardio"

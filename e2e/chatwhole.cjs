@@ -25,7 +25,7 @@ const rounds = { hrv: [{ text: ANSWER, calls: [chart] }, { reply: 'The chart is 
   const pg = await ctx.newPage();
   await pg.clock.install({ time: NOW });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   for (let k = 0; k < 3; k++) {

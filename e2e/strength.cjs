@@ -14,7 +14,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const T = new Date('2026-10-20T18:00:00').getTime(), D = 864e5;
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(() => localStorage.setItem('healthos.ui.wmore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // the Workout home's fold, open

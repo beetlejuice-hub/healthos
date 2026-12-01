@@ -9,7 +9,7 @@
 export type TempoItem = {
   id: string; title: string; category: string; kind: "task" | "buffer" | "break";
   start: number | null; dur: number; state: "planned" | "running" | "done" | "skipped";
-  alongside?: boolean; openEnded?: boolean; actualStart?: string | null;
+  alongside?: boolean; openEnded?: boolean; actualStart?: string | null; actualEnd?: string | null;
 };
 
 export type TempoNow = {
@@ -28,6 +28,7 @@ export const fromRow = (r: Record<string, unknown>): TempoItem => ({
   id: String(r.id), title: String(r.title ?? ""), category: String(r.category ?? ""), kind: (r.kind as TempoItem["kind"]) ?? "task",
   start: typeof r.start_min === "number" ? r.start_min : null, dur: typeof r.dur_min === "number" ? r.dur_min : 30,
   state: (r.state as TempoItem["state"]) ?? "planned", alongside: !!r.alongside, openEnded: !!r.open_ended, actualStart: (r.actual_start as string | null) ?? null,
+  actualEnd: (r.actual_end as string | null) ?? null,
 });
 
 export function tempoNow(items: TempoItem[], nowMin: number, nowMs?: number): TempoNow {

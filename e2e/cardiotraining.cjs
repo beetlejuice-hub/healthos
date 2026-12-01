@@ -22,7 +22,7 @@ for (let t = last - 30 * MIN; t < last + 70 * MIN; t += MIN) { const v = t >= la
   const pg = await ctx.newPage();
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const cardio = (id, what, start, min) => ({ id, template: 'Cardio', kind: 'cardio', startedAt: start, endedAt: start + min * MIN, cardio: { what, startedAt: start, done: true, at: start + min * MIN } });

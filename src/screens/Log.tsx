@@ -1015,6 +1015,7 @@ const describe = (e: Entry, supps: Supplement[]): [string, string] => {
     // the night's cigarettes (PLAN 177) and a day not logged (PLAN 174) in words, not keys
     case "answer": return e.key.startsWith("smoke:") ? ["Cigarettes", SMOKE_LABEL[e.answer as SmokeBand] ?? e.answer] : e.key.startsWith("ate:") ? ["A day not logged", ATE[e.answer as Ate]?.said ?? e.answer] : [e.question, e.answer];
     case "notice": return ["Noticed", `“${e.text}”`];
+    case "doing": return ["Doing", `${e.what}${e.end ? ` · till ${new Date(e.end).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}`];
     case "sleep": return ["Last night's sleep", `${e.rating != null ? `${e.rating} / 10` : "not rated"}${e.slow ? " · slow to fall asleep" : ""}${e.tags?.length ? ` · ${e.tags.map(nightLabel).join(", ")}` : ""}${e.phoneMin != null ? ` · ${phoneLabel(e.phoneMin)}` : ""}`];
   }
 };

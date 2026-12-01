@@ -29,7 +29,7 @@ const CALL = { id: 'w2', name: 'propose', input: { change: 'watch', why: 'two we
   const pg = await ctx.newPage();
   await pg.clock.install({ time: T('2026-10-29', '12:00') });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   // two weeks: 6 walks with check-ins around them; creatine every morning for 5 days, answered "Very" each evening

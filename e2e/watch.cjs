@@ -32,7 +32,7 @@ const CALL = { id: 'w1', name: 'propose', input: { change: 'watch', why: 'you no
     const pg = await ctx.newPage();
     await pg.clock.install({ time: T('2026-10-28', '20:12') });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
-    await pg.goto(APP);
+    await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = []; s.ai = { ...(s.ai || {}), chat: [], watches: [], digest: null, night: null }; localStorage.setItem(k, JSON.stringify(s)); }, KEY);

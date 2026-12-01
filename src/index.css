@@ -2986,3 +2986,56 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .tempo-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; color: var(--c-ink-2); padding: 4px 2px; }
 .tempo-hint button { background: none; border: 0; color: var(--c-dim); min-width: 44px; min-height: 44px; font-size: 15px; }
 .tc-form { display: grid; gap: 8px; }
+
+/* Day — the first screen (PLAN 231, canvas v2 A–C): calm; one thing in the middle */
+.day-v2 { display: grid; gap: 16px; padding-bottom: 24px; }
+.dv-head { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; color: var(--c-ink-2); }
+.dv-head a { color: var(--c-ink-2); text-decoration: none; padding: 12px 0 12px 12px; }
+.dv-quiet { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--c-ink-2); margin-top: -10px; }
+.dv-quiet a, .dv-quiet span { color: var(--c-ink-2); text-decoration: none; }
+.dv-quiet b { color: var(--c-ink); font-weight: 600; }
+.dv-quiet small { font-size: 12px; color: var(--c-dim); }
+.dv-lab { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink-2); font-weight: 600; }
+.dv-lab.dv-on { color: var(--ok); }
+.dv-now { display: grid; gap: 12px; padding: 20px 18px; border-radius: 24px; background: color-mix(in srgb, var(--ok) 5%, var(--c-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 22%, transparent); }
+.dv-now h1 { margin: 0; font-family: var(--f-bar), var(--f-sans); font-size: 28px; line-height: 1.12; font-weight: 600; letter-spacing: -.01em; text-transform: none; }
+.dv-now-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--c-ink-2); }
+.dv-prog { height: 6px; border-radius: 3px; background: var(--c-track); overflow: hidden; }
+.dv-prog span { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
+.dv-btns { display: flex; gap: 8px; }
+.dv-btns .pill-btn { flex: 1; min-height: 46px; }
+.pill-btn.hi { background: var(--c-ink); color: var(--c-bg); }
+.dv-sheet { display: grid; gap: 10px; }
+.dv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dv-grid button { min-height: 52px; border-radius: 14px; border: 0; background: var(--c-card-2); color: var(--c-ink); font: 600 14.5px var(--f-bar), var(--f-sans); padding: 0 8px; }
+.dv-calm { margin: -2px 2px 0; font-size: 14px; color: var(--c-ink-2); line-height: 1.4; }
+.dv-calm b { color: var(--c-ink); font-weight: 600; }
+.dv-ask { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--c-card); }
+.dv-ask-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 15px; }
+.dv-faces { display: flex; gap: 6px; }
+.dv-faces button { flex: 1; min-height: 58px; border-radius: 14px; border: 0; background: var(--c-card-2); color: var(--c-ink); font: 500 12.5px var(--f-bar), var(--f-sans); display: grid; place-items: center; gap: 2px; padding: 6px 0; }
+.dv-faces button b { font: 700 20px/1 var(--f-cond); }
+.dv-ask small { color: var(--c-dim); font-size: 12px; }
+.dv-line { display: grid; gap: 4px; }
+.dv-line ol { list-style: none; margin: 0; padding: 0; }
+.dv-row { display: grid; grid-template-columns: 44px 6px 1fr; gap: 0 12px; }
+.dv-time { font-size: 13px; color: var(--c-dim); padding-top: 11px; text-align: right; font-variant-numeric: tabular-nums; }
+.dv-rail { border-radius: 3px; background: var(--c-track); margin: 4px 0; }
+.dv-row[data-state="done"] .dv-rail { background: color-mix(in srgb, var(--ok) 55%, var(--c-track)); }
+.dv-row[data-state="running"] .dv-rail { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
+.dv-row[data-cat="health"][data-state="done"] .dv-rail { background: var(--gym); }
+.dv-row[data-state="skipped"] .dv-title { text-decoration: line-through; color: var(--c-dim); }
+.dv-blk { width: 100%; text-align: left; border: 0; background: none; color: var(--c-ink); padding: 9px 0 11px; display: grid; gap: 4px; font-family: var(--f-bar), var(--f-sans); }
+.dv-blk:disabled { cursor: default; opacity: 1; }
+.dv-blk-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.dv-title { font-size: 16px; font-weight: 500; }
+.dv-row[data-state="plan"] .dv-title { color: var(--c-ink-2); font-weight: 400; }
+.dv-row[data-state="running"] .dv-title { font-weight: 700; }
+.dv-row[data-state="running"] .dv-time { color: var(--ok); }
+.dv-len { font-size: 12.5px; color: var(--c-dim); white-space: nowrap; }
+.dv-chips { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--c-ink-2); }
+.dv-open { display: grid; gap: 6px; margin-top: 6px; padding: 10px 12px; border-radius: 14px; background: var(--c-card); }
+.dv-open svg { width: 100%; height: 40px; }
+.dv-open small { font-size: 12.5px; color: var(--c-ink-2); }
+.dv-more { font-size: 14px; color: var(--c-ink-2); text-decoration: none; padding: 12px 2px; }
+.dv-btns .pill-btn:not(.hi) { background: var(--c-card-2); color: var(--c-ink); }

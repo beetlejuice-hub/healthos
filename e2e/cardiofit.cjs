@@ -53,7 +53,7 @@ const recFor = (a) => { const f = 1 - (T - a) / (84 * D), drop = Math.round(26 +
   await pg.clock.install({ time: T });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(([ws]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.workouts = ws; s.entries = [{ id: 'kg', kind: 'weight', at: Date.now() - 864e5, kg: 81 }]; localStorage.setItem(k, JSON.stringify(s)); }, [workouts]);

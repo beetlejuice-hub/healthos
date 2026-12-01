@@ -30,7 +30,7 @@ const set = (id, wid, at, exercise, kg, reps) => ({ id, kind: 'set', at, workout
   await pg.clock.install({ time: NOW });
   pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
-  await pg.goto(APP);
+  await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const seed = (workouts, entries, age) => pg.evaluate(([k, w, e, a]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.workouts = w; s.entries = e; s.settings = { ...s.settings, age: a ?? undefined }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, workouts, entries, age]);

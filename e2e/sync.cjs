@@ -10,14 +10,14 @@ const { chromium, APP, OUT, handle, tables, users, openCard } = require('./harne
     return pg;
   };
   const login = async (pg, email) => {
-    await pg.goto(APP); await pg.fill('input[type=email]', email); await pg.fill('input[type=password]', 'secret123');
+    await pg.goto(APP + '#today'); await pg.fill('input[type=email]', email); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings', { timeout: 5000 });
   };
   const syncNow = async (pg) => { await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: 'Sync', exact: true }).click(); await pg.waitForTimeout(1000); };
   const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
 
   const phone = await device('phone');
-  await phone.goto(APP); await phone.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await phone.fill('input[type=password]', 'wrong-pass');
+  await phone.goto(APP + '#today'); await phone.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await phone.fill('input[type=password]', 'wrong-pass');
   await phone.getByRole('button', { name: 'Sign in' }).click(); await phone.waitForSelector('.err', { timeout: 4000 }).catch(() => {});
   check('wrong password shows an error', await phone.locator('.err').count() === 1);
 
