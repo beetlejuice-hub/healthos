@@ -10,7 +10,7 @@ const CHAT_CALLS = [
   { id: 'tu3', name: 'remember', input: { text: 'Usual coffee is a long coffee, big cup' } },
 ];
 const ANSWERS = {
-  describe: (b) => /pityoka/i.test(b.text || '') ? { items: [{ kind: 'food', name: 'Pityókaleves', amount: '1 bowl', per100: { kcal: 62, p: 1.6, c: 7.5, f: 2.8 }, unit: { name: 'bowl', g: 350 }, count: 1, confidence: 'medium', note: 'typical home recipe · ciorbă de cartofi' }], dropped: [] }
+  describe: (b) => /pityoka/i.test(b.text || '') ? { items: [{ kind: 'food', name: 'Pityókaleves', amount: '1 bowl', per100: { kcal: 62, p: 1.6, c: 7.5, f: 2.8 }, nutri: { sugar: 1, satFat: 1.2, salt: 0.7, fiber: 1.3, fvl: 55, redMeat: false, cheese: false }, micro: { sodium: 280, potassium: 260, magnesium: 14, calcium: 18, iron: 0.5, zinc: 0.3, vitC: 6, vitD: 0, b12: 0, folate: 10, omega3: 0.02 }, unit: { name: 'bowl', g: 350 }, count: 1, confidence: 'medium', note: 'typical home recipe · ciorbă de cartofi' }], dropped: [] }
     : /gogos/i.test(b.text || '') ? { items: [{ kind: 'food', name: 'Gogoașă cu cremă, Lidl', amount: '1 piece', per100: { kcal: 380, p: 6, c: 45, f: 19 }, unit: { name: 'piece', g: 80 }, count: 1, confidence: 'medium', note: 'Lidl bakery label' }], dropped: [] }
     : /mystery/i.test(b.text || '') ? { items: [{ kind: 'food', name: 'Mystery stew', amount: '1 bowl', per100: { kcal: 120, p: 8, c: 10, f: 5 }, unit: { name: 'bowl', g: 350 }, count: 1, confidence: 'medium', note: 'assumed a beef and potato stew' }], dropped: [] }
     : { items: [{ kind: 'drink', name: 'Long coffee, large', amount: '1 big cup', drink: { ml: 300, caffeineMg: 150, alcoholG: 0, kcal: 3 }, confidence: 'medium', note: 'assumed a double shot' }], dropped: [] },
@@ -118,6 +118,9 @@ const GOGOSI = [['Gogosi', 330, 6, 48, 13], ['Gogosi', 350, 7, 50, 14]].map(([na
     await pg.locator('.basket .x').first().click();
     await pg.getByLabel('Search food').fill('pityó'); await pg.waitForTimeout(400);
     check('next time it\'s in Your foods, no AI call', /Pityókaleves/.test(await pg.locator('.list').first().innerText()) && calls.length === before + 1);
+    // PLAN 236: the AI's estimate keeps fibre and the micronutrients with the food, for What's in it
+    const kept = await pg.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('healthos.v1:')) { const f = (JSON.parse(localStorage.getItem(k)).foods || []).find((x) => x.name === 'Pityókaleves'); if (f) return f; } return null; });
+    check(`the saved food keeps fibre and micronutrients (${JSON.stringify(kept && { fiber: kept.nutri?.fiber ?? kept.fiber, micro: kept.micro })})`, kept && kept.micro && kept.micro.magnesium === 14 && kept.micro.potassium === 260 && JSON.stringify(kept).includes('"fiber":1.3'));
     await pg.getByLabel('Search food').fill('');
     // the database's guess for a typed name can be swapped for the AI's
     await pg.getByLabel('Type what you ate').fill('2 gogosi'); await pg.getByRole('button', { name: 'Add', exact: true }).click();

@@ -51,12 +51,12 @@ export function TempoConnect() {
   const { signInTempo, signOutTempo } = TempoActions;
   return (
     <div className="card tempo-connect" id="tempo">
-      <h3>Tempo <span>your day plan, read here</span></h3>
+      <h3>Tempo <span>your day plan and habits, here</span></h3>
       {t.status === "ok" || t.status === "error" ? <>
-        <p className="note">Connected as {t.email}. Today shows what you're doing now and what's next. HealthOS only reads it.</p>
+        <p className="note">Connected as {t.email}. Plan, start and finish blocks on Today; your habits and the day's settings are below. Tempo shows the same.</p>
         <button type="button" className="pill-btn" onClick={() => void signOutTempo()}>Disconnect</button>
       </> : <form className="tc-form" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(await signInTempo(email.trim(), pw)); setBusy(false); setPw(""); }}>
-        <p className="note">Sign in with your Tempo account once. It stays on this phone; HealthOS only reads today's blocks.</p>
+        <p className="note">Sign in with your Tempo account once. It stays on this phone. Then your plan, habits and day settings live here too — no need to open Tempo.</p>
         <input type="email" autoComplete="username" placeholder="Tempo email" aria-label="Tempo email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input type="password" autoComplete="current-password" placeholder="Tempo password" aria-label="Tempo password" value={pw} onChange={(e) => setPw(e.target.value)} />
         <button type="submit" className="pill-btn" disabled={busy || !email.trim() || !pw}>{busy ? "…" : "Connect Tempo"}</button>

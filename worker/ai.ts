@@ -18,6 +18,7 @@ import {
 import { checkFoundLinks, checkReadLinks, checkSupplementLinks } from "./links";
 import { ledgerAsOf, mineIn, type Ledger } from "./ledger";
 import { unpinned } from "../src/lib/ai/pin";
+import { bridgeAnswer, bridgedRound, bridgeJob } from "../src/lib/ai/bridge";
 
 type Hubs = { idFromName: (n: string) => unknown; get: (id: unknown) => { fetch: (r: Request) => Promise<Response> } };
 export type AiEnv = GeminiEnv & { ANTHROPIC_API_KEY?: string; SUPABASE_URL?: string; SUPABASE_KEY?: string; AI_DAILY_CAP?: string; AI_MONTHLY_USD?: string;
@@ -291,14 +292,21 @@ export async function handleAi(req: Request, env: AiEnv, deps: Deps = { fetch: (
   const today = dayIn(deps.now(), tz);
 
   const budget = Number(env.AI_MONTHLY_USD) || MONTHLY_USD;
-  if (req.method === "GET" && url.pathname === "/api/ai/usage") return json({ usage: await readUsage(user, env, deps, today), cap, budget, on: !!env.ANTHROPIC_API_KEY, gemini: { free: !!env.GEMINI_FREE_KEY, paid: !!env.GEMINI_API_KEY } });
+  if (req.method === "GET" && url.pathname === "/api/ai/usage") {
+    const mac = await bridgeAlive(env, user.id);
+    return json({ usage: await readUsage(user, env, deps, today), cap, budget, on: !!env.ANTHROPIC_API_KEY || mac, bridge: mac, gemini: { free: !!env.GEMINI_FREE_KEY, paid: !!env.GEMINI_API_KEY } });
+  }
   if (req.method !== "POST" || url.pathname !== "/api/ai") return json({ error: "not found" }, 404);
-  if (!env.ANTHROPIC_API_KEY) return fail("no-key", 503);
 
   let body: AiRequest & { models?: { everyday?: ModelChoice; research?: ModelChoice } };
   try { body = await req.json(); } catch { return json({ error: "bad json" }, 400); }
   const problem = validate(body);
   if (problem) return json({ error: problem }, 400);
+
+  // PLAN 236: his Mac answers food logging and chat on his Claude plan while it's there; otherwise on as before
+  const mac = await viaBridge(body, env, user.id, today, deps.now());
+  if (mac) return json({ answer: mac, costUsd: 0, model: "plan", via: "bridge" });
+  if (!env.ANTHROPIC_API_KEY) return fail("no-key", 503);
 
   // the account's own doc is what Settings shows, but it's a row the account can write: the cap, the budget and the
   // ceiling for every account together are checked against the server's ledger too (security review, 17 Nov)
@@ -356,6 +364,24 @@ export async function handleAi(req: Request, env: AiEnv, deps: Deps = { fetch: (
   }
   const [code, status, detail] = whyFailed(e);
   return fail(code, status, { usage: next, costUsd: cost, ...web }, detail);
+}
+
+const hubOf = (env: AiEnv, id: string) => env.BAND!.get(env.BAND!.idFromName(id));
+async function bridgeAlive(env: AiEnv, id: string): Promise<boolean> {
+  if (!env.BAND) return false;
+  try { return !!((await (await hubOf(env, id).fetch(new Request("https://band/bridge-status", { method: "POST", body: "{}" }))).json()) as { alive?: boolean }).alive; } catch { return false; }
+}
+/** The Mac's answer in the API's shape, or null (not a job it takes, the Mac not there, it failed or took too long). */
+export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: string, now: number): Promise<unknown | null> {
+  if (!env.BAND) return null;
+  const round = bridgedRound(b);
+  if (round) return round;
+  const job = bridgeJob(b, today);
+  if (!job) return null;
+  try {
+    const r = (await (await hubOf(env, id).fetch(new Request("https://band/bridge-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job }) }))).json()) as { text?: string };
+    return typeof r.text === "string" ? bridgeAnswer(job, r.text, now) : null;
+  } catch { return null; } // its answer in the wrong shape: the API tries
 }
 
 /**

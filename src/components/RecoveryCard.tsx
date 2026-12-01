@@ -4,6 +4,7 @@
  * faster, and how your lifts went the day after. Until 20:00; nothing on other days. Numbers from lib/recovery.
  */
 
+import { Fold } from "./Folds";
 import { useEffect, useMemo } from "react";
 import { loadBandBefore, useBand } from "../lib/band-client";
 import type { HrMinute } from "../lib/band";
@@ -46,7 +47,9 @@ export function RecoveryCard({ now }: { now: number }) {
   // a night out: your past ones are needed, not just the band's usual week
   useEffect(() => { if (r) void loadBandBefore(now - BACK_DAYS * DAY); }, [r != null, band]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r || !band) return null;
-  return <Card r={r} ns={ns} hr={band.hr} now={now} />;
+  const pct = r.done != null ? Math.round(r.done * 100) : null;
+  const summary = r.shrugged ? "back already" : r.backAt != null && r.backAt <= now ? "not back yet" : r.backAt != null && pct != null ? `${pct}% back · usual ${when(r.backAt, now)}` : "how you're coming back";
+  return <Fold id="recovery" title="After last night" summary={summary} version={r.night.id} tone={r.shrugged ? "good" : "warn"}><Card r={r} ns={ns} hr={band.hr} now={now} /></Fold>;
 }
 
 function Card({ r, ns, hr, now }: { r: Recovery; ns: Night[]; hr: HrMinute[]; now: number }) {

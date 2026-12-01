@@ -357,6 +357,12 @@ export const act = {
     // The newest 500, plus every food saved with a barcode (a scan of it must keep finding it).
     commit({ ...state, foods: [f, ...state.foods.filter((x) => x.id !== f.id)].filter((x, i) => i < 500 || !!x.barcode) });
   },
+  /** Fill in saved foods in place (PLAN 236: usual foods' micronutrients) — their place in the list stays. */
+  patchFoods(ps: { id: string; patch: Partial<Food> }[]) {
+    if (!ps.length) return;
+    const by = new Map(ps.map((p) => [p.id, p.patch]));
+    commit({ ...state, foods: state.foods.map((f) => (by.has(f.id) ? { ...f, ...by.get(f.id) } : f)) });
+  },
   saveDrink(d: Drink) {
     commit({ ...state, drinks: [d, ...state.drinks.filter((x) => x.id !== d.id)] });
   },

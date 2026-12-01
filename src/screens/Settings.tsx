@@ -11,6 +11,7 @@ import { Notifications } from "../components/Notifications";
 import { Band } from "../components/Band";
 import { AppleHealth } from "../components/AppleHealth";
 import { TempoConnect } from "../components/TempoDay";
+import { TempoHabits } from "../components/TempoHabits";
 import { PhoneSetup } from "../components/PhoneSetup";
 import { ClaudeConnect } from "../components/ClaudeConnect";
 import { WidgetSetup } from "../components/WidgetSetup";
@@ -59,6 +60,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
       <Band />
       <AppleHealth />
       <TempoConnect />
+      <TempoHabits />
       <PhoneSetup />
       <ClaudeConnect />
       <WidgetSetup />

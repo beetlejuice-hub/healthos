@@ -23,6 +23,7 @@ import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
 import { mcpAnswer, mcpPost, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
 import { driftOf, FOCUS_GAP_MIN, focusText, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
+import { BRIDGE } from "../src/lib/ai/bridge";
 import type { Places } from "../src/lib/timeline";
 
 export type BandEnv = {
@@ -115,11 +116,19 @@ const MAX_PAGES = 20;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+/** Two hashes the same, in constant time (an empty one never matches). */
+const same = (a: string | undefined, b: string) => !!a && a.length === b.length && [...a].reduce((d, c, i) => d | (c.charCodeAt(0) ^ b.charCodeAt(i)), 0) === 0;
+
 export class BandHub {
   storage: Storage;
   env: BandEnv;
   f: typeof fetch;
   now: () => number;
+  /** The bridge (PLAN 236): jobs waiting for his Mac, pollers waiting for a job, and when the Mac last asked. In memory —
+   *  a job lost to a restart times out and the API answers it. */
+  private bridgeJobs: { id: string; job: unknown; taken: boolean; done: (r: { text?: string; error?: string }) => void }[] = [];
+  private bridgeWaiters: (() => void)[] = [];
+  private bridgeAt = 0;
   constructor(state: { storage: Storage }, env?: BandEnv, deps?: { fetch?: typeof fetch; now?: () => number }) {
     this.storage = state.storage;
     this.env = env ?? {};
@@ -324,6 +333,19 @@ export class BandHub {
     await this.storage.put(`cad:${day}`, cadencePairs(hr, steps));
   }
 
+  /** A job from /api/ai: handed to the Mac when it asked lately; the answer, or why not (off, timeout, its error). */
+  private async bridgeAsk(job: unknown): Promise<Response> {
+    const at = this.bridgeAt || ((await this.storage.get<number>("bridge:at")) ?? 0);
+    if (!at || this.now() - at > BRIDGE.aliveMs) return json({ off: true });
+    const id = `j${this.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    const out = await new Promise<{ text?: string; error?: string; timeout?: true }>((res) => {
+      const t = setTimeout(() => { this.bridgeJobs = this.bridgeJobs.filter((x) => x.id !== id); res({ timeout: true }); }, BRIDGE.waitMs);
+      this.bridgeJobs.push({ id, job, taken: false, done: (r) => { clearTimeout(t); res(r); } });
+      const w = this.bridgeWaiters; this.bridgeWaiters = []; w.forEach((f) => f());
+    });
+    return json(out);
+  }
+
   private async status() {
     const a = await this.auth(), s = await this.sync();
     return { connected: !!a && !a.broken, needsReconnect: !!a?.broken, connectedAt: a?.connectedAt ?? null, lastSync: s.lastOk ?? null, latest: s.latest ?? null, error: s.error ?? null, gapSec: s.gapSec ?? null,
@@ -392,6 +414,27 @@ export class BandHub {
       const out = msgs.map((m) => mcpAnswer((m ?? {}) as Record<string, unknown>, snap, this.now())).filter((a) => a != null);
       if (!out.length) return new Response(null, { status: 202 });
       return json(Array.isArray(body.msg) ? out : out[0]);
+    }
+    // The bridge (PLAN 236): the app's food logging and chat, answered by Claude Code on his Mac while it's there
+    if (path === "bridge-ask") return this.bridgeAsk(body.job);
+    if (path === "bridge-key") { await this.storage.put("bridge:key", String(body.hash ?? "")); return json({ ok: true }); }
+    if (path === "bridge-status") { const at = this.bridgeAt || ((await this.storage.get<number>("bridge:at")) ?? 0); return json({ at: at || null, alive: !!at && this.now() - at < BRIDGE.aliveMs }); }
+    if (path === "bridge-next" || path === "bridge-done") {
+      const given = String(body.hash ?? "");
+      if (!same(await this.storage.get<string>("bridge:key"), given) && !same(await this.storage.get<string>("claude:key"), given)) return json({ error: "wrong link — set your Mac up again in HealthOS → Settings → Claude" }, 401);
+      const now = this.now();
+      if (now - ((await this.storage.get<number>("bridge:at")) ?? 0) > 60_000) await this.storage.put("bridge:at", now); // for after a restart
+      this.bridgeAt = now;
+      if (path === "bridge-done") {
+        const j = this.bridgeJobs.find((x) => x.id === body.id);
+        if (j) { this.bridgeJobs = this.bridgeJobs.filter((x) => x !== j); j.done({ ...(typeof body.text === "string" ? { text: body.text.slice(0, 200_000) } : {}), ...(typeof body.error === "string" ? { error: body.error.slice(0, 300) } : {}) }); }
+        return json({ ok: !!j });
+      }
+      const take = () => { const j = this.bridgeJobs.find((x) => !x.taken); if (j) j.taken = true; return j; };
+      let j = take();
+      // nothing yet: with wait, hold the ask a while for one (the Mac's script asks quickly instead — a held request is billed)
+      if (!j && Number(body.wait ?? 0) > 0) { await new Promise<void>((res) => { const t = setTimeout(res, BRIDGE.pollMs); this.bridgeWaiters.push(() => { clearTimeout(t); res(); }); }); j = take(); }
+      return json(j ? { id: j.id, job: j.job } : { none: true });
     }
     if (path === "phone-key") { await this.storage.put("phone:key", String(body.hash ?? "")); return json({ ok: true }); }
     if (path === "phone-in") {

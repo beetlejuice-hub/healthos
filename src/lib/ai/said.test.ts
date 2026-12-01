@@ -176,3 +176,12 @@ describe("never the same paper", () => {
     expect(dropCited(items, [])).toHaveLength(3);
   });
 });
+
+describe("a thread about a passing state ends (PLAN 236)", () => {
+  it("dropped from the reads once its time is up", () => {
+    const t = addThreads([], ["You said: \"feeling ill\" — what today holds"], 0, () => "a1", 72 * 3_600_000);
+    expect(threadLines(t, 24 * 3_600_000).length).toBe(1);
+    expect(threadLines(t, 5 * 24 * 3_600_000).length).toBe(0);
+    expect(addThreads(t, ["Something else to look into"], 5 * 24 * 3_600_000, () => "b2").map((x) => x.id)).toEqual(["b2"]);
+  });
+});

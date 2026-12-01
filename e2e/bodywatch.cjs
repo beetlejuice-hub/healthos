@@ -78,6 +78,18 @@ const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(
   check(`changed to ill: one answer, now "ill" (${said2})`, said2.join() === 'ill');
   check(`not a diagnosis, nothing to do`, /Not a diagnosis/.test(t) && !/you should|take it easy|rest today/i.test(t));
   await bw.screenshot({ path: OUT + 'bodywatch-1280.png' });
+  // PLAN 236: seen once (a few seconds on screen), it comes back folded to one line; ✕ puts it away until tomorrow
+  await pg.waitForTimeout(4600); await pg.reload(); await pg.waitForSelector('#feel'); await pg.waitForTimeout(1500);
+  const line = pg.locator('.fold-line[data-fold=bodywatch]');
+  const lt = flat(await line.innerText().catch(() => ''));
+  check(`seen: back folded to one line (${lt})`, /Body watch/.test(lt) && /3 of 5 off · you said ill/.test(lt) && await pg.getByRole('region', { name: 'Body watch' }).count() === 0);
+  await line.screenshot({ path: OUT + 'bodywatch-folded.png' }).catch(() => {});
+  await line.locator('.fold-head').click(); await pg.waitForTimeout(200);
+  check(`a tap opens it again`, await pg.getByRole('region', { name: 'Body watch' }).count() === 1);
+  await pg.getByRole('button', { name: 'Put Body watch away until tomorrow' }).click(); await pg.waitForTimeout(200);
+  check(`✕: gone`, await pg.locator('[data-fold=bodywatch]').count() === 0);
+  await pg.reload(); await pg.waitForSelector('#feel'); await pg.waitForTimeout(1500);
+  check(`✕: still gone after a reload`, await pg.locator('[data-fold=bodywatch]').count() === 0);
   await ctx.close();
 
   ({ ctx, pg } = await open(1280, false));

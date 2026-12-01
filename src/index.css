@@ -3208,3 +3208,56 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .dcard .dv-faces button:active { background: var(--cat-work); color: var(--c-bg); }
 .suspect .sus-q { margin: 6px 0 8px; font-weight: 600; }
 .suspect .sus-off { margin: 0 0 4px; color: var(--cat-phone); font-size: 14px; line-height: 1.4; }
+
+/* PLAN 236: cards that fold to one line once seen today; ✕ puts them away until tomorrow */
+.fold-open { position: relative; display: grid; min-width: 0; }
+.fold-open > .card > h3:first-child { padding-right: 58px; }
+.fold-ctl { position: absolute; top: 9px; right: 10px; display: flex; gap: 2px; z-index: 1; }
+.fold-ctl button, .fold-x { width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: var(--c-dim); font-size: 12px; cursor: pointer; display: grid; place-items: center; }
+.fold-ctl button:hover, .fold-x:hover { background: var(--c-track); color: var(--c-ink); }
+.fold-line { padding: 4px 6px 4px 16px; grid-template-columns: 1fr auto; gap: 4px; align-items: center; }
+.fold-line .fold-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; background: none; border: 0; padding: 8px 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fold-line .fold-head b { font-size: 13px; font-weight: 600; color: var(--c-ink-2); white-space: nowrap; }
+.fold-line .fold-head span { font-size: 12.5px; color: var(--c-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.fold-line .fold-head i { font-style: normal; font-size: 11px; color: var(--c-dim); }
+.fold-line[data-tone="warn"] { box-shadow: inset 3px 0 0 var(--warn, #f0b27a); }
+.fold-line[data-tone="good"] { box-shadow: inset 3px 0 0 var(--ok); }
+.fold-open > .fc > :first-child { padding-right: 52px; }
+.nb-note[data-now="then"] .nb-text { color: var(--c-ink-2); }
+.nb-now { font-style: normal; font-weight: 600; color: var(--warn); margin-right: 6px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .04em; }
+
+/* PLAN 236: Tempo's habits and the day's settings, in Settings */
+.th-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.th-row { width: 100%; display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 10px; align-items: center; text-align: left; background: var(--c-card-2); border: 0; border-radius: 14px; padding: 10px 12px; color: var(--c-ink); font: inherit; cursor: pointer; }
+.th-row i { width: 10px; height: 10px; border-radius: 50%; grid-row: span 2; }
+.th-row b { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-row span { grid-column: 2; font-size: 12.5px; color: var(--c-ink-2); }
+.th-row small { grid-column: 3; grid-row: 1 / span 2; font-size: 11.5px; color: var(--ok); text-align: right; }
+.th-form { display: grid; gap: 10px; background: var(--c-card-2); border-radius: 14px; padding: 12px; }
+.th-form input:not([type=checkbox]), .th-form select, .th-day input, .th-day textarea { background: var(--c-bg); color: var(--c-ink); border: 1px solid var(--c-track); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14px; min-width: 0; }
+.th-line { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--c-ink-2); }
+.th-line label { display: inline-flex; align-items: center; gap: 6px; }
+.th-seg { display: flex; gap: 4px; background: var(--c-bg); border-radius: 999px; padding: 3px; }
+.th-seg button { flex: 1; border: 0; background: transparent; color: var(--c-ink-2); border-radius: 999px; padding: 7px 4px; font: inherit; font-size: 12.5px; font-weight: 600; }
+.th-days, .th-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.th-days button, .th-cats button { border: 1px solid var(--c-track); background: transparent; color: var(--c-ink-2); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12.5px; }
+.th-days button { width: 38px; padding: 6px 0; }
+.th-days button[aria-pressed="true"], .th-cats button[aria-pressed="true"] { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); font-weight: 600; }
+.th-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.th-end { background: color-mix(in srgb, var(--cat-phone) 22%, var(--c-card-2)); color: var(--cat-phone); }
+.th-end-ask { margin-left: auto; color: var(--c-dim); }
+.th-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.th-grid label { display: grid; gap: 4px; font-size: 12.5px; color: var(--c-ink-2); }
+.th-grid input[type=number] { width: 72px; }
+.th-n { display: flex; align-items: center; gap: 6px; color: var(--c-dim); }
+.th-rules { display: grid; gap: 4px; font-size: 12.5px; color: var(--c-ink-2); }
+.th-rules small { color: var(--c-dim); }
+.pattern-ask .pa-lead { margin: 0; font-size: 15px; font-weight: 600; color: var(--c-ink); }
+.pattern-ask .pa-also { margin: 0; font-size: 13.5px; color: var(--c-ink-2); }
+.nu-fill { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: 14px; background: var(--c-card-2); }
+.nu-fill .note { margin: 0; }
+.cc-mac { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--c-card-2); }
+.cc-mac > b { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cc-mac .note { margin: 0; }
+.cc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-dim); }
+.cc-dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }

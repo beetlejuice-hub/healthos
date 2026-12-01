@@ -6,6 +6,7 @@ import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
 import { YourDay } from "../components/YourDay";
+import { PatternAsk } from "../components/PatternAsk";
 import { SuspectAsk } from "../components/SuspectAsk";
 import { useAutoThreads } from "../components/useAutoThreads";
 import { FromClaude } from "../components/FromClaude";
@@ -191,6 +192,8 @@ export function Today() {
     ...(s.ai.watches ?? []).filter((w) => !w.stopped && !w.closed).map((w) => ({ key: `watchdone:${w.id}`, name: `what ${w.what.toLowerCase()} showed`, node: <WatchDoneAsk w={w} now={now} />, read: true })),
     // PLAN 235: a rough morning by his own numbers → what it suspects about last night
     { key: "suspect", name: "last night", node: <SuspectAsk now={now} /> },
+    // PLAN 236: a run of low days and the one thing out of the usual on each of them — "notice that?"
+    { key: "pattern", name: "a pattern", node: <PatternAsk now={now} /> },
     { key: "heart", name: "your heart", node: <HeartAsk now={now} /> },
     { key: "catchup", name: "yesterday", node: <CatchUp now={now} /> },
     { key: "foodgap", name: "how you ate", node: <FoodGapAsk now={now} /> },

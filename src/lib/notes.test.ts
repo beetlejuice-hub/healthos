@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feltStates, helpsFor, notesOf, readNote, searchNotes, stem } from "./notes";
+import { feltStates, helpsFor, lastsOf, notesOf, nowUntil, passed, readNote, searchNotes, stem } from "./notes";
 import type { Entry } from "./types";
 
 const DAY = 86_400_000;
@@ -94,5 +94,29 @@ describe("a low check-in → what helped before", () => {
     expect(helpsFor(["stress"], notes)[0].id).toBe("n1");
     expect(helpsFor(["sleep"], notes)).toEqual([]); // the coffee note and the magnesium idea aren't helps
     expect(helpsFor([], notes)).toEqual([]);
+  });
+});
+
+describe("how long a note is now (PLAN 236)", () => {
+  const H = 3_600_000;
+  it("being ill: three days; a hangover: a day; a passing feeling: about a day", () => {
+    expect(lastsOf("feeling ill")).toMatchObject({ lasts: "now", hours: 72, why: "ill" });
+    expect(lastsOf("sore throat and a bit of a cold")).toMatchObject({ lasts: "now", why: "ill" });
+    expect(lastsOf("so hungover")).toMatchObject({ lasts: "now", hours: 24 });
+    expect(lastsOf("not good mentally")).toMatchObject({ lasts: "now", hours: 30, why: "feeling" });
+    expect(lastsOf("foggy")).toMatchObject({ lasts: "now" });
+    expect(lastsOf("felt ill when I woke up today")).toMatchObject({ lasts: "now", why: "ill" });
+    expect(lastsOf("really stressed today, parents made me mad")).toMatchObject({ lasts: "now" });
+  });
+  it("what helps, ideas and what's true of him in general last", () => {
+    for (const t of ["showering refreshes me mentally", "maybe try reading before bed", "coffee after 2 always wrecks my sleep", "I'm lactose intolerant",
+      "whenever I scroll in bed I feel like shit the next day", "started a new job at the bank", "my left knee hurts after squats"]) expect(lastsOf(t).lasts, t).toBe("lasting");
+  });
+  it("five days later, 'feeling ill' is history; a day later, still now", () => {
+    const n = { at: 0, text: "feeling ill" };
+    expect(passed(n, 24 * H)).toBe(false);
+    expect(passed(n, 5 * 24 * H)).toBe(true);
+    expect(nowUntil({ at: 0, text: "showering refreshes me" })).toBeNull();
+    expect(passed({ at: 0, text: "showering refreshes me" }, 1e12)).toBe(false);
   });
 });

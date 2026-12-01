@@ -29,3 +29,15 @@ describe("mcpAnswer", () => {
     expect((mcpAnswer({ jsonrpc: "2.0", id: 8, method: "resources/list" }, snap, 0) as { error: { code: number } }).error.code).toBe(-32601);
   });
 });
+
+describe("notes say whether they're still true (PLAN 236)", () => {
+  it("'feeling ill' 5 days ago is marked passed; what helps isn't marked", () => {
+    const D = 864e5, now = 10 * D;
+    const snap = { at: now - 60_000, context: "", notes: [{ at: now - 5 * D, text: "feeling ill" }, { at: now - 3_600_000, text: "so tired today" }, { at: now - 9 * D, text: "showering refreshes me" }] };
+    const r = mcpAnswer({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "healthos_notes", arguments: {} } }, snap, now) as { result: { content: { text: string }[] } };
+    const t = r.result.content[0].text;
+    expect(t).toMatch(/feeling ill \[how they felt then — passed, not now\]/);
+    expect(t).toMatch(/so tired today \[how they are now\]/);
+    expect(t).toMatch(/showering refreshes me$/m);
+  });
+});

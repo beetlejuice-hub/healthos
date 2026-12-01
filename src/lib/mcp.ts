@@ -6,6 +6,8 @@
  * JSON-RPC message and the snapshot in, the answer out.
  */
 
+import { nowUntil } from "./notes";
+
 export type McpSnap = { at: number; context: string; notes: { at: number; text: string }[]; asks?: Ask[] };
 /** What Claude posts back (PLAN 234: the reads on his plan): shown on Day. */
 export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer"; title: string; text: string; askId?: string };
@@ -58,7 +60,7 @@ export function mcpAnswer(m: Rpc, snap: McpSnap | null, now: number): unknown | 
       if (name === "healthos_notes") {
         const q = typeof args.query === "string" ? args.query.toLowerCase().split(/\W+/).filter((w) => w.length > 2) : [];
         const ns = snap.notes.filter((n) => !q.length || q.some((w) => n.text.toLowerCase().includes(w))).slice(0, 60);
-        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${ns.length ? ns.map((n) => `- ${new Date(n.at).toISOString().slice(0, 10)}: ${n.text}`).join("\n") : "No notes match."}` }] });
+        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${ns.length ? ns.map((n) => { const u = nowUntil(n); return `- ${new Date(n.at).toISOString().slice(0, 10)}: ${n.text}${u == null ? "" : now < u ? " [how they are now]" : " [how they felt then — passed, not now]"}`; }).join("\n") : "No notes match."}` }] });
       }
       return err(m.id, -32602, `no tool "${name}"`);
     }

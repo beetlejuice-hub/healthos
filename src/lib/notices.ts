@@ -12,6 +12,7 @@
 
 import type { Entry } from "./types";
 import { clock, dayLabel, localDay } from "./time";
+import { nowUntil } from "./notes";
 
 export const NOTICE_DAYS = 30;
 
@@ -25,6 +26,8 @@ export function noticeLines(entries: Entry[], now: number, days = NOTICE_DAYS): 
     const feel = [...before].reverse().find((e): e is Extract<Entry, { kind: "feel" }> => e.kind === "feel" && e.at < n.at);
     const rated = feel ? (["mood", "energy", "focus", "stress"] as const).filter((k) => feel[k] != null).map((k) => `${k} ${feel[k]}`).join(", ") : "";
     const with_ = [sleep ? `last night rated ${sleep.rating}/10` : "", `${caf} mg caffeine so far`, rated ? `last check-in ${clock(feel!.at)}: ${rated}` : ""].filter(Boolean).join("; ");
-    return `${dayLabel(n.at)} ${clock(n.at)}: "${n.text}" (${with_})`;
+    // PLAN 236: how he was then, not now — a passing feeling stops being acted on once it's past
+    const u = nowUntil(n), tag = u == null ? "" : now < u ? " [NOW — how I am at the moment]" : " [passed — how I felt then, not now; don't act on it]";
+    return `${dayLabel(n.at)} ${clock(n.at)}: "${n.text}"${tag} (${with_})`;
   });
 }

@@ -11,6 +11,7 @@
  * under it. Maths in lib/forecast; the nights and their evenings as the Sleep page reads them.
  */
 
+import { Fold } from "./Folds";
 import { useMemo, useState } from "react";
 import { useBand } from "../lib/band-client";
 import { clockH, evenings, nights, type Night } from "../lib/sleep";
@@ -72,6 +73,7 @@ export function ForecastCard({ now }: { now: number }) {
     const t = tonight, m = mostly({ ...t.bet, pushes: t.set }), ph = Math.round(Math.abs(t.perHour));
     const sign = (v: number) => `${v > 0 ? "+" : "−"}${Math.abs(v)}`;
     return (
+      <Fold id="forecast-eve" title="Tonight's bet" summary={t.flat ? `about ${t.bet.bet}, whenever you go` : `about ${t.bet.bet} in bed by ${hhmm(t.bedH)}`} version={today}>
       <section className="card fc" aria-label="Tonight's bet">
         {t.flat ? <>
           <div className="fc-row">
@@ -100,11 +102,13 @@ export function ForecastCard({ now }: { now: number }) {
         <button type="button" className="linkish" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? "Less" : "How sure, and how it's done ›"}</button>
         {why && <p className="note fc-why">8 in 10 of the nights it hadn't seen came within {sign(Math.round(t.band[0]))} / {sign(Math.round(t.band[1]))} of what it said. From your own {t.n} nights — what each has gone with, not a rule. The caffeine still in you and the time since your last meal are counted at each bedtime.</p>}
       </section>
+      </Fold>
     );
   }
   if (morning) {
     const hit = Math.abs(morning.off) <= FORECAST.hit, n = morning.week.filter((c) => c.hit).length;
     return (
+      <Fold id="forecast-am" title="Last night's bet" summary={`slept ${morning.real} · ${hit ? "called it" : `bet ${morning.bet}`}`} version={today} tone={hit ? undefined : "warn"}>
       <section className="card fc" aria-label="Last night's bet">
         <div className="fc-row fc-morning">
           <span className="fc-big">{morning.real}</span>
@@ -136,6 +140,7 @@ export function ForecastCard({ now }: { now: number }) {
               <button type="button" className="pill-btn pri" disabled={!own.trim()} onClick={() => { for (const t of tagsOf(own)) tagMorning(today, t); setTold(own.trim()); }}>Save</button>
             </div>}</div>)}
       </section>
+      </Fold>
     );
   }
   return null;

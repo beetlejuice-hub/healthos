@@ -9,7 +9,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
   await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
-  const snaps = [], asks = []; let key = false;
+  const snaps = [], asks = []; let key = false; const bridge = { at: null, alive: false };
   const posts = [{ id: 'p1', at: new Date('2026-12-01T07:35:00').getTime(), kind: 'morning', title: 'Slept 7:32 — a thinking day', text: 'HRV a little under your band. **Deep work first**, legs another day.' }];
   await ctx.route('**/api/claude/**', (r) => {
     const op = new URL(r.request().url()).pathname.split('/').pop(), json = (o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
@@ -17,6 +17,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     if (op === 'key') { key = true; return json({ url: 'https://healthos.example/mcp/u-test.' + 'b'.repeat(48) }); }
     if (op === 'snap') { snaps.push(r.request().postDataJSON()); return json({ ok: true }); }
     if (op === 'posts') return json({ posts, asks });
+    if (op === 'bridge') return json(bridge);
+    if (op === 'bridgekey') { bridge.at = Date.now(); return json({ link: 'https://healthos.example/bridge/u-test.' + 'c'.repeat(48), cmd: "curl -fsSL https://healthos.example/mac/install.sh | sh -s -- 'https://healthos.example/bridge/u-test." + 'c'.repeat(48) + "'" }); }
     if (op === 'ask') { const t = r.request().postDataJSON().text; asks.push({ id: 'a1', at: Date.now(), text: t }); return json({ ok: true, asks }); }
     return json({});
   });
@@ -36,6 +38,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const s = snaps.at(-1);
   console.log((s && s.context.slice(0, 160)) || ''); check(`the snapshot: the AI's context and his notes (${s ? s.context.length : 0} chars)`, s && s.context.length > 500 && s.notes.some((n) => /showering/.test(n.text)));
   await pg.locator('#claude').screenshot({ path: OUT + 'claude.png' });
+  // PLAN 236: your Mac — the command to paste, then "Answering" once it asks
+  const mac = pg.getByLabel('Your Mac');
+  check('your Mac: off, and what it would do', /on your Claude plan instead of the API/.test(await mac.innerText()));
+  await mac.getByRole('button', { name: 'Set up on my Mac' }).click(); await pg.waitForTimeout(300);
+  check(`the one command to paste (${(await mac.locator('code.ah-key').innerText().catch(() => '')).slice(0, 70)}…)`, /^curl -fsSL https:\/\/healthos\.example\/mac\/install\.sh \| sh -s -- 'https:\/\/healthos\.example\/bridge\/u-test\.c{48}'$/.test(await mac.locator('code.ah-key').innerText()));
+  await mac.screenshot({ path: OUT + 'claude-mac.png' });
+  bridge.alive = true; await pg.clock.runFor(21000); await pg.waitForTimeout(300);
+  check('once it asks: Answering', /^Answering/.test(await mac.locator('.note').first().innerText()));
   // reads on his plan: the switch, then Day shows what Claude posted, and a question goes to its next run
   await pg.locator('#claude').getByLabel(/Reads on my Claude plan/).check(); await pg.waitForTimeout(200);
   const via = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).settings.readsVia);

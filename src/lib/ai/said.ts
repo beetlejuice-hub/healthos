@@ -17,7 +17,7 @@ import { dayLabel } from "../time";
 
 export type SaidFrom = "morning" | "evening";
 export type Said = { topic: string; text: string; at: number; from: SaidFrom };
-export type Thread = { id: string; text: string; at: number };
+export type Thread = { id: string; text: string; at: number; /** PLAN 236: about a passing state ("feeling ill") — dropped after this. */ until?: number };
 /**
  * rest: a topic said lately rests 5 days; worn: said in 3 reads within 30 days, it rests 30 (PLAN 194; owner, 4 Nov: "im
  * bored of the advice of adding skyr to my breakfast for protein, we talked ab this"). The log keeps 60 days, so a worn
@@ -181,11 +181,12 @@ export const saidLines = (said: Said[], now: number): string[] => saidTopics(sai
   `${t.topic} — ${t.n}× since ${dayLabel(t.first)}, last ${dayLabel(t.last.at)} (${t.last.from}): "${t.last.text.slice(0, 120)}"${t.restUntil ? ` — ${t.worn ? "worn out, " : ""}resting until ${dayLabel(t.restUntil)}` : ""}`);
 
 /** The to-look-into list with a read's new ones (no doubles, at most 10, a month each). */
-export function addThreads(threads: Thread[], texts: unknown, now: number, id: () => string): Thread[] {
-  const live = threads.filter((t) => now - t.at < SAID.threadDays * DAY);
+const liveAt = (t: Thread, now: number) => now - t.at < SAID.threadDays * DAY && (t.until == null || now < t.until);
+export function addThreads(threads: Thread[], texts: unknown, now: number, id: () => string, until?: number): Thread[] {
+  const live = threads.filter((t) => liveAt(t, now));
   const add = (Array.isArray(texts) ? texts : []).filter((t): t is string => typeof t === "string" && t.trim().length > 8).map((t) => t.trim().slice(0, 200))
     .filter((t, i, all) => all.indexOf(t) === i && !live.some((x) => x.text.toLowerCase() === t.toLowerCase())).slice(0, 2);
-  return [...live, ...add.map((text) => ({ id: id(), text, at: now }))].slice(-SAID.threads);
+  return [...live, ...add.map((text) => ({ id: id(), text, at: now, ...(until != null ? { until } : {}) }))].slice(-SAID.threads);
 }
 /** …without the ones a read or the deep dive says it covered. */
 export const closeThreads = (threads: Thread[], ids: unknown): Thread[] => {
@@ -193,4 +194,4 @@ export const closeThreads = (threads: Thread[], ids: unknown): Thread[] => {
   return done.size ? threads.filter((t) => !done.has(t.id)) : threads;
 };
 export const threadLines = (threads: Thread[], now: number): string[] =>
-  threads.filter((t) => now - t.at < SAID.threadDays * DAY).map((t) => `[t:${t.id}] ${t.text} (since ${dayLabel(t.at)})`);
+  threads.filter((t) => liveAt(t, now)).map((t) => `[t:${t.id}] ${t.text} (since ${dayLabel(t.at)})`);

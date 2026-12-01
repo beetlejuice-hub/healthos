@@ -24,6 +24,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
       { id: 'n-knee', kind: 'notice', at: d('2026-11-22T09:00:00'), text: 'my left knee hurts after squats' },
       { id: 'n-walk', kind: 'notice', at: d('2026-11-25T09:00:00'), text: 'a walk outside calms me down when stressed' },
       { id: 'n-idea', kind: 'notice', at: d('2026-11-26T09:00:00'), text: 'idea: try magnesium before bed?' },
+      { id: 'n-ill', kind: 'notice', at: d('2026-11-26T08:00:00'), text: 'feeling ill' },
+      { id: 'n-tired', kind: 'notice', at: d('2026-12-01T11:00:00'), text: 'so tired today' },
       { id: 'f-low', kind: 'feel', at: d('2026-12-01T15:15:00'), energy: 3, mood: 4 },
     ];
     localStorage.setItem(k, JSON.stringify(s)); }, KEY);
@@ -55,9 +57,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('nothing typed, nothing listed', await pg.locator('.nb-hits').count() === 0);
 
   // all notes, by what they are
-  await pg.getByRole('button', { name: /All notes \(5\)/ }).click();
+  await pg.getByRole('button', { name: /All notes \(7\)/ }).click();
   const all = await pg.locator('.nb-all').innerText();
-  check('All notes: What helps 2, About me 2, Ideas 1', /What helps\s*2/i.test(all) && /About me\s*2/i.test(all) && /Ideas\s*1/i.test(all));
+  check(`All notes: What helps 2, About me 2, Ideas 1, How you felt 2 (${all.replace(/\s+/g, ' ').slice(0, 200)})`, /What helps\s*2/i.test(all) && /About me\s*2/i.test(all) && /Ideas\s*1/i.test(all) && /How you felt\s*2/i.test(all));
+  // PLAN 236: "feeling ill" 5 days ago is how he felt then; "so tired today" is now
+  check('feeling ill, 5 days ago: then, not now', await pg.locator('.nb-all [data-id=n-ill]').getAttribute('data-now') === 'then');
+  check('so tired today: now', await pg.locator('.nb-all [data-id=n-tired]').getAttribute('data-now') === 'now' && /NOW/i.test(await pg.locator('.nb-all [data-id=n-tired] small').innerText()));
   await pg.locator('.notice-box').screenshot({ path: OUT + 'notes-all.png' });
 
   // saved as before: still a notice

@@ -133,3 +133,35 @@ export function helpsFor(states: State[], notes: Note[], limit = 3): Hit[] {
 }
 
 export const KIND_NAME: Record<NoteKind, string> = { helps: "What helps", about: "About me", idea: "Ideas" };
+
+/**
+ * How long a note is "now" (PLAN 236; owner, 1 Dec: "a note like "feeling ill", should be stored and acted on for not that
+ * long, or like processed and not processing 5 days later aswell when i feel differennt iykwim"). A note that says how he
+ * is right now — ill, tired, foggy, stressed, a headache — is acted on while it's true: a passing feeling for a day, being
+ * ill or hurt for three, a hangover until the next morning. After that it's history: how he felt then, still searchable,
+ * still part of the record the statistics read, never again a thing to act on. What lasts: what helps, ideas, and what's
+ * true of him in general ("coffee after 2 always wrecks my sleep", "I'm lactose intolerant").
+ */
+export type Lasts = { lasts: "now" | "lasting"; hours: number; why: "ill" | "hangover" | "feeling" | "lasting" };
+const GENERAL = /\b(after \w+(ing|s)|when|always|usually|whenever|every ?time|everytime|often|tend to|in general|generally|never|each time|makes me|gives me|i'?m (a|an)|i am (a|an)|allergic|intoleran|i hate|i love|i like|i don'?t like|my (usual|goal))\b/;
+const ILL = /\b(ill|sick|cold|flu|fever|covid|sore throat|cough|runny nose|blocked nose|stuffed|infection|migraine|vomit|threw up|diarrh|stomach (bug|ache)|food poison|injur|sprain|pulled (a|my)|tweaked)\b/;
+const SAID_NOW = /\b(right now|rn|today|tonight|this (morning|afternoon|evening)|atm|at the moment|currently|since (i woke|this morning|yesterday))\b/;
+const HANGOVER = /\b(hung ?over|hangover)\b/;
+const NOWISH = /\b(right now|rn|today|tonight|this (morning|afternoon|evening)|atm|at the moment|currently|feeling|i feel|i'?m|im|so|kinda|bit|a bit)\b/;
+const FEELING_STATES: State[] = ["head", "mood", "energy", "focus", "stress", "anxious", "restless", "body", "craving"];
+
+export function lastsOf(text: string, r: Read = readNote(text)): Lasts {
+  const t = ` ${text.toLowerCase().replace(/[’]/g, "'")} `;
+  if (r.kind !== "about" || (GENERAL.test(t) && !SAID_NOW.test(t))) return { lasts: "lasting", hours: 0, why: "lasting" };
+  if (HANGOVER.test(t)) return { lasts: "now", hours: 24, why: "hangover" };
+  if (ILL.test(t)) return { lasts: "now", hours: 72, why: "ill" };
+  // a feeling, said as now (or short enough to be: "foggy", "so tired"), is now; a longer story about himself lasts
+  const short = r.words.length <= 6;
+  if (r.states.some((s) => FEELING_STATES.includes(s)) && (short || NOWISH.test(t))) return { lasts: "now", hours: 30, why: "feeling" };
+  return { lasts: "lasting", hours: 0, why: "lasting" };
+}
+
+/** Until when a note is acted on (epoch ms); null: it lasts. */
+export const nowUntil = (n: { at: number; text: string }): number | null => { const l = lastsOf(n.text); return l.lasts === "now" ? n.at + l.hours * 3_600_000 : null; };
+/** A note that said how he was, and isn't current any more. */
+export const passed = (n: { at: number; text: string }, now: number): boolean => { const u = nowUntil(n); return u != null && now >= u; };

@@ -7,6 +7,7 @@
 
 import { act, getState } from "../lib/store";
 import { useBodyWatch, watchKey } from "./useBodyWatch";
+import { Fold } from "./Folds";
 
 const STEP = { rhr: 3, hrv: 10, skin: 0.5, breath: 1, spo2: 1.5 } as const;
 
@@ -25,7 +26,9 @@ export function BodyWatch({ now }: { now: number }) {
   };
   const names = w.off.map((s) => (s.id === "rhr" ? "resting heart rate" : s.id === "hrv" ? "HRV" : s.name.toLowerCase()));
   const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  const summary = `${w.off.length} of ${w.signals.length} off${w.answer ? ` · ${w.answer === "ill" ? "you said ill" : "you said fine"}` : " · feeling ill?"}`;
   return (
+    <Fold id="bodywatch" title="Body watch" summary={summary} version={`${day}:${w.off.map((s) => s.id).join(",")}`} tone="warn">
     <section className="card bodywatch" aria-label="Body watch" data-off={w.off.length} data-running={w.running}>
       <h3>Body watch <span className="bw-count">{w.off.length} of {w.signals.length} off{w.running > 1 ? ` · ${w.running === 2 ? "2nd" : w.running === 3 ? "3rd" : `${w.running}th`} morning` : ""}</span></h3>
       <p className="bw-say">Your body looks like it's working on something — {list} {w.off.length > 1 ? "are" : "is"} off your usual{w.running > 1 ? `, ${w.running} mornings running` : ""}.</p>
@@ -51,5 +54,6 @@ export function BodyWatch({ now }: { now: number }) {
       {(w.record ?? w.track) && <p className="bw-track"><b>Its record on you:</b> {w.record ?? w.track}</p>}
       <small className="note">Not a diagnosis. In band studies, resting heart rate and skin temperature often rose 1–3 days before cold or flu symptoms — but most such mornings followed drinks, a hard day or a short night (only about 1 in 10 alerts came before an infection).</small>
     </section>
+    </Fold>
   );
 }

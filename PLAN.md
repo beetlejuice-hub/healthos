@@ -4590,3 +4590,42 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      Sunday week 10:13, Bucharest time) post through the connector. They need the HealthOS connector attached in the
      claude.ai routines page (it can't be attached from here).
    - Fixed on the way: a class-name clash (.dc-line, an old chart's, had pointer-events: none) — the new card is yd-*.
+
+236. [x] **A simpler Today, notes that pass, habits here, questions from patterns, the bridge** (owner, 1 Dec: "i should be
+   able to close things like these or like default to collapsed after watching it so today page becomes simpler. make the
+   page dynamic · notes should know when i sent a note (a note like "feeling ill", should be stored and acted on for not
+   that long … not processing 5 days later aswell when i feel differennt) · make sure food logging will work, and ai knows
+   roughly micronutrients too · pls move all the habits and setting from it to here · 2 is good. 3 can do the usual foods.
+   4 … U CAN JUST CHECK ALSO THE FLIPBOT DOES THE SAME THING, U SET THEM UP")
+   - [x] **Cards that get out of the way** (components/Folds): Body watch, After last night, Tonight's / Last night's bet
+     show open the first time today; once on screen ~4 s they come back folded to one line (title + summary, a tint for
+     warn/good); ▴ folds, ✕ puts it away until tomorrow; a card whose content changes opens again. Per card, per day,
+     this phone.
+   - [x] **Notes that pass** (lib/notes lastsOf): a note that says how he is now is "now" for a while — ill or hurt 3
+     days, a hangover 1, a passing feeling ~30 h — then history ("how you felt then"). What helps, ideas and what's true
+     of him in general ("always", "whenever", "after squats", "I'm lactose intolerant") last. The AI context tags each
+     note [NOW] or [passed — don't act on it]; a thread for a passing note ends with it; an undelivered note isn't sent
+     after it passed; the connector marks them; All notes has "How you felt" apart from "About me".
+   - [x] **Food logging checked** end to end (e2e ai): the AI's estimate keeps fibre and the micronutrients on the saved
+     food. Production AI depends on his key/quota as before — not checked from here.
+   - [x] **Usual foods filled in** (lib/microfill): on What's in it, the foods eaten 2+ times in 30 days without minerals
+     or fibre (up to 12) go to the AI in one call as 100 g each; only what's missing is filled, never his kcal/macros.
+   - [x] **Habits and the day, in Settings** (components/TempoHabits, lib/tempohabits): Tempo's habits listed (time,
+     length, how often, done this week), added (starts today, today's block made at once), changed (the habit and its
+     still-planned copies from today), ended (until yesterday; today's planned copy goes; the past stays); the day's
+     settings (day start, plan end, free time, breaks, focus lengths, rules) saved to Tempo's settings row.
+   - [x] **Questions from patterns** (lib/patternask, components/PatternAsk in For you): focus, mood, energy or the sleep
+     rating low (his bottom 30 %, a point under his middle) 3+ days running up to today, and one thing past his middle
+     on every one of them (short nights, bedtimes, drinks, late caffeine, protein, steps, training, HRV, phone) that's
+     rare on his other days (p^k < 1 %): "notice that?" — Yes / Not that / Something else (→ a note). Kept as an answer;
+     never the same run twice. Planted: found 99.9 %; noise: asks ~3 % of histories.
+   - [x] **The bridge** (like flipperbot; lib/ai/bridge, worker band.ts bridge-*, public/mac): Settings → Claude → Your
+     Mac makes a link of its own (apart from the connector's) and one Terminal command; install.sh puts
+     public/mac/healthos-bridge.py in ~/.healthos-bridge, uv if missing, and a launchd agent (caffeinate -i, KeepAlive).
+     The script asks POST /bridge/<id>.<secret>/next every 3 s after a job, 8 s otherwise (quick asks: a held request
+     keeps the Durable Object billed), runs `claude -p --output-format json --model sonnet` with flipperbot's lean,
+     locked-down flags (Read + WebSearch only; the photo saved as a file in a temp folder) and posts /done. The Worker's
+     /api/ai hands describe and chat to it while it asked in the last 75 s and waits up to 110 s; its answer is checked
+     like the API's (checkDescribe; a chat's proposals come back as propose/remember calls with the reply in the turn,
+     the round after answered without a job). Mac away, its error, its plan limit (the script pauses until the reset),
+     a wrong shape: the API answers. Reads, research and the rest stay as they were.

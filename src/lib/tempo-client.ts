@@ -12,8 +12,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { fromRow, type TempoItem } from "./tempoday";
-import { dueOn, recOf, rowFor } from "./tempohabits";
-import { localDay } from "./time";
+import { dueOn, habitPatch, newHabitRow, recOf, rowFor, settingsOf, settingsRow, type HabitDraft, type Rec, type TempoSettings } from "./tempohabits";
+import { addDays, localDay } from "./time";
 
 export const TEMPO = {
   url: import.meta.env.VITE_TEMPO_URL || "https://kimgduafvfmyrgxskqiu.supabase.co",
@@ -182,4 +182,66 @@ export async function tempoDelete(id: string): Promise<void> {
   const { error } = await tempo().from("items").delete().eq("id", id);
   if (error) throw error;
   await refreshTempo();
+}
+
+/* ---- habits and the day's settings, from HealthOS (PLAN 236: "move all the habits and setting from it to here") ---- */
+
+export type TempoCat = { key: string; label: string; color: string };
+export type HabitsData = { habits: Rec[]; cats: TempoCat[]; settings: TempoSettings; done: Record<string, string[]> };
+
+/** His habits still running (not ended before today), his categories, the settings row, and each habit's Done days this week. */
+export async function loadHabits(now = Date.now()): Promise<HabitsData> {
+  const today = localDay(now), from = addDays(today, -6);
+  const [recs, cats, st, done] = await Promise.all([
+    tempo().from("recurrences").select("*").eq("active", true),
+    tempo().from("categories").select("key,label,color,sort").order("sort"),
+    tempo().from("settings").select("*").maybeSingle(),
+    tempo().from("items").select("recurrence_id,day").not("recurrence_id", "is", null).eq("state", "done").gte("day", from).lte("day", today),
+  ]);
+  if (recs.error) throw recs.error;
+  const habits = (recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)).filter((r) => !r.untilDay || r.untilDay >= today)
+    .sort((a, b) => (a.atMin ?? 9999) - (b.atMin ?? 9999) || a.title.localeCompare(b.title));
+  const d: Record<string, string[]> = {};
+  for (const r of (done.data ?? []) as { recurrence_id: string; day: string }[]) (d[r.recurrence_id] ??= []).push(r.day);
+  return { habits, cats: ((cats.data ?? []) as TempoCat[]).map(({ key, label, color }) => ({ key, label, color })), settings: settingsOf((st.data ?? null) as Record<string, unknown> | null), done: d };
+}
+
+const again = async () => { madeFor = ""; await refreshTempo(); };
+
+export async function addHabit(d: HabitDraft, now = Date.now()): Promise<void> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const { error } = await tempo().from("recurrences").insert(newHabitRow(d, uid, localDay(now)));
+  if (error) throw error;
+  await again(); // today's copy, if it's due today
+}
+
+/** The habit, and its copies from today on that are still only planned (what's started or done stays as it happened). */
+export async function changeHabit(id: string, p: Partial<HabitDraft>, now = Date.now()): Promise<void> {
+  const { rec, item } = habitPatch(p);
+  if (Object.keys(rec).length) {
+    const r = await tempo().from("recurrences").update(rec).eq("id", id).select("id");
+    if (r.error) throw r.error;
+    if (!r.data?.length) throw new Error("Couldn't change the habit — nothing was updated. Try again.");
+  }
+  if (Object.keys(item).length) {
+    const r = await tempo().from("items").update(item).eq("recurrence_id", id).gte("day", localDay(now)).eq("state", "planned");
+    if (r.error) throw r.error;
+  }
+  await again();
+}
+
+/** Ends it from today: every day before stays; today's and later copies go unless already started or done. */
+export async function endHabit(id: string, now = Date.now()): Promise<void> {
+  const today = localDay(now);
+  const r = await tempo().from("recurrences").update({ until_day: addDays(today, -1) }).eq("id", id);
+  if (r.error) throw r.error;
+  const it = await tempo().from("items").delete().eq("recurrence_id", id).gte("day", today).eq("state", "planned");
+  if (it.error) throw it.error;
+  await refreshTempo();
+}
+
+export async function saveTempoSettings(p: Partial<TempoSettings>): Promise<void> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const { error } = await tempo().from("settings").upsert({ user_id: uid, ...settingsRow(p), updated_at: new Date().toISOString() });
+  if (error) throw error;
 }

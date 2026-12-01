@@ -201,14 +201,33 @@ export async function handleClaude(req: Request, env: Env, f: typeof fetch = fet
     try { msg = JSON.parse(raw); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "not JSON" } }, 400); }
     return hub(id).fetch(to("claude-mcp", { hash: await sha256(secret), msg }));
   }
+  // the bridge (PLAN 236): his Mac asks for the app's jobs and posts the answers, with the connector link's secret
+  if (url.pathname.startsWith("/bridge/")) {
+    const m = /^\/bridge\/([\w-]{2,64})\.([0-9a-f]{48})\/(next|done)$/.exec(url.pathname);
+    if (!m) return json({ error: "wrong link" }, 401);
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    const raw = await req.text();
+    if (raw.length > 300_000) return json({ error: "too big" }, 413);
+    let b: Record<string, unknown> = {};
+    try { b = raw ? JSON.parse(raw) : {}; } catch { return json({ error: "not JSON" }, 400); }
+    return hub(m[1]).fetch(to(`bridge-${m[3]}`, { ...b, hash: await sha256(m[2]) }));
+  }
   const op = url.pathname.replace(/^\/api\/claude\/?/, "");
-  if (!["key", "snap", "status", "ask", "posts"].includes(op)) return json({ error: "not found" }, 404);
+  if (!["key", "snap", "status", "ask", "posts", "bridge", "bridgekey"].includes(op)) return json({ error: "not found" }, 404);
   const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
   if (!user) return json({ error: "sign in first" }, 401);
   if (op === "status") return hub(user.id).fetch(to("claude-status", {}));
   if (op === "posts") return hub(user.id).fetch(to("claude-posts", {}));
+  if (op === "bridge") return hub(user.id).fetch(to("bridge-status", {}));
   if (op === "ask") { if (req.method !== "POST") return json({ error: "POST only" }, 405); return hub(user.id).fetch(new Request("https://band/claude-ask", { method: "POST", headers: { "content-type": "application/json" }, body: (await req.text()).slice(0, 4000) })); }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (op === "bridgekey") {
+    // the Mac's own link (PLAN 236): apart from the connector's, so making it doesn't break Claude's connector
+    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    await hub(user.id).fetch(to("bridge-key", { hash: await sha256(secret) }));
+    const link = `${url.origin}/bridge/${user.id}.${secret}`;
+    return json({ link, cmd: `curl -fsSL ${url.origin}/mac/install.sh | sh -s -- '${link}'` });
+  }
   if (op === "key") {
     const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
     await hub(user.id).fetch(to("claude-key", { hash: await sha256(secret) }));
@@ -352,7 +371,7 @@ export default {
     if (url.pathname.startsWith("/api/health/")) return handleHealth(req, env);
     if (url.pathname.startsWith("/api/places/")) return handlePlaces(req, env);
     if (url.pathname.startsWith("/api/phone/")) return handlePhone(req, env);
-    if (url.pathname.startsWith("/api/claude/") || url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) return handleClaude(req, env);
+    if (url.pathname.startsWith("/api/claude/") || url.pathname === "/mcp" || url.pathname.startsWith("/mcp/") || url.pathname.startsWith("/bridge/")) return handleClaude(req, env);
     if (url.pathname === "/api/widget" || url.pathname.startsWith("/api/widget/")) return handleWidget(req, env);
     if (url.pathname === "/now" || url.pathname === "/now/") {
       const page = await env.ASSETS.fetch(new Request(new URL("/", req.url)));

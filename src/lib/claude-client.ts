@@ -77,3 +77,7 @@ export function useClaudePosts(): Posts {
   return s;
 }
 export const claudeLinked = () => flagged();
+
+/** The bridge (PLAN 236): is his Mac answering, and its install command (a new link replaces the old). */
+export async function bridgeStatus(): Promise<{ at: number | null; alive: boolean }> { return api("bridge"); }
+export async function newBridgeLink(): Promise<{ link: string; cmd: string }> { return api("bridgekey", {}); }

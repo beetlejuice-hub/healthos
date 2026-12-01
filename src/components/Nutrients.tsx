@@ -4,9 +4,11 @@
  * ones low on most days of the last fortnight (lib/micros). Not a diagnosis: what the logs add up to.
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { askAi, useAiStatus } from "../lib/ai/client";
+import { fillPatches, fillText, usualMissing } from "../lib/microfill";
 import { dayNutrients, lowMost, NUTRIENTS } from "../lib/micros";
-import { useStore } from "../lib/store";
+import { act, useStore } from "../lib/store";
 import { addDays, localDay } from "../lib/time";
 
 const fmt = (v: number, u: string) => (u === "g" ? (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) : Math.round(v)).toLocaleString("en-GB") + ` ${u}`;
@@ -32,7 +34,33 @@ export function Nutrients({ now }: { now: number }) {
           </li>); })}</ul>
         <p className="note">{cover < 100 ? `${cover}% of today's calories have this data (labels and AI estimates); the rest aren't counted, so a short bar can just be a gap in the data.` : "All of today's food has this data."} The white line is 100%.</p>
       </>}
+      <FillUsual now={now} />
       {low.length > 0 && <p className="nu-low">Low most days: {low.map((l) => <b key={l.key}>{NUTRIENTS.find((n) => n.key === l.key)!.name.toLowerCase()} <small>({l.low} of {l.of})</small></b>)}</p>}
     </section>
+  );
+}
+
+/** PLAN 236 ("3 can do the usual foods"): the foods eaten most that have no minerals or fibre yet, filled in by one AI call. */
+function FillUsual({ now }: { now: number }) {
+  const entries = useStore((s) => s.entries), foods = useStore((s) => s.foods), { on } = useAiStatus();
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
+  const missing = useMemo(() => usualMissing(entries, foods, now), [entries, foods, now]);
+  if (!missing.length) return msg ? <p className="note nu-fill-msg">{msg}</p> : null;
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    const list = missing.map((m) => m.food);
+    const r = await askAi({ task: "describe", text: fillText(list) });
+    if (!r.ok) { setMsg(r.message); setBusy(false); return; }
+    const ps = fillPatches(list, r.answer.items);
+    act.patchFoods(ps);
+    setMsg(ps.length ? `Filled in ${ps.length} of your usual foods — AI estimates, typical values; a label you scan later wins.` : "The AI didn't give usable numbers this time — nothing changed.");
+    setBusy(false);
+  };
+  return (
+    <div className="nu-fill">
+      <p className="note">{missing.length} food{missing.length === 1 ? "" : "s"} you eat often {missing.length === 1 ? "has" : "have"} no minerals or fibre yet: {missing.slice(0, 4).map((m) => m.food.name).join(", ")}{missing.length > 4 ? "…" : ""}</p>
+      <button type="button" className="pill-btn" disabled={busy || on === false} onClick={() => void go()}>{busy ? "Filling in…" : on === false ? "Needs the AI on" : "Fill them in"}</button>
+      {msg && <p className="note nu-fill-msg">{msg}</p>}
+    </div>
   );
 }

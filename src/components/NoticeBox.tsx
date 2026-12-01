@@ -20,7 +20,7 @@ import { addThreads } from "../lib/ai/said";
 import { useAiStatus } from "../lib/ai/client";
 import { Md } from "./Md";
 import { Proposals } from "./Proposal";
-import { KIND_NAME, notesOf, searchNotes, STATE_NAME, type Note, type NoteKind } from "../lib/notes";
+import { KIND_NAME, notesOf, nowUntil, passed, searchNotes, STATE_NAME, type Note, type NoteKind } from "../lib/notes";
 import { blend } from "../lib/semantic";
 import { useMeaning } from "../lib/semantic-client";
 import { dayLabel } from "../lib/time";
@@ -50,7 +50,9 @@ export function NoticeBox() {
     const t = text.trim(); if (!t || busy) return;
     const now = Date.now(), e = act.addEntry({ kind: "notice", at: now, text: t }); setText(""); setSaid(null); setKept(t);
     // on the list the reads and the deep dive take first: looked into later, against everything else
-    act.setAi((a) => ({ threads: addThreads(a.threads ?? [], [`You noticed: "${t.slice(0, 150)}" — what it goes with in your data, and what's known about it`], now, () => newId().slice(0, 6)) }));
+    // a passing state ("feeling ill") is looked into while it's true, then it's history (PLAN 236)
+    const until = nowUntil({ at: now, text: t }) ?? undefined;
+    act.setAi((a) => ({ threads: addThreads(a.threads ?? [], [until ? `You said: "${t.slice(0, 150)}" — what today and the last days hold that goes with it` : `You noticed: "${t.slice(0, 150)}" — what it goes with in your data, and what's known about it`], now, () => newId().slice(0, 6), until) }));
     offerUndo([e.id], "Noted");
   };
   const askNow = async () => {
@@ -63,7 +65,10 @@ export function NoticeBox() {
   useEffect(() => {
     if (!on) return;
     const t = setInterval(() => {
-      const next = (getState().ai.pendingNotes ?? [])[0];
+      // one that said how you were, and isn't true any more, isn't sent days later (PLAN 236)
+      const stale = (getState().ai.pendingNotes ?? []).filter((n) => passed(n, Date.now()));
+      if (stale.length) act.setAi((a) => ({ pendingNotes: (a.pendingNotes ?? []).filter((n) => !passed(n, Date.now())) }));
+      const next = (getState().ai.pendingNotes ?? []).find((n) => !passed(n, Date.now()));
       if (!next || busy || document.visibilityState !== "visible" || navigator.onLine === false) return;
       setBusy(true);
       void ask(next.text, true).then((r) => { setSaid(r); setBusy(false); });
@@ -97,10 +102,11 @@ export function NoticeBox() {
 const ago = (at: number) => dayLabel(at);
 
 function NoteRow({ n, why }: { n: Note; why?: string[] }) {
+  const u = n.checkin ? null : nowUntil(n), now = Date.now(), live = u != null && now < u;
   return (
-    <li className="nb-note" data-kind={n.kind} data-id={n.id}>
+    <li className="nb-note" data-kind={n.kind} data-id={n.id} data-now={u == null ? undefined : live ? "now" : "then"}>
       <span className="nb-text">{n.text}</span>
-      <small>{n.kind === "helps" ? "helps" : n.checkin ? "on a check-in" : KIND_NAME[n.kind].toLowerCase()} · {ago(n.at)}{why?.length ? ` · ${why.join(", ")}` : ""}</small>
+      <small>{live ? <em className="nb-now">now</em> : null}{n.kind === "helps" ? "helps" : n.checkin ? "on a check-in" : u != null ? "how you felt" : KIND_NAME[n.kind].toLowerCase()} · {ago(n.at)}{why?.length ? ` · ${why.join(", ")}` : ""}</small>
     </li>
   );
 }
@@ -108,12 +114,14 @@ function NoteRow({ n, why }: { n: Note; why?: string[] }) {
 /** Every note, by what it is; what's typed in the box narrows it (the same search). */
 function AllNotes({ notes, q }: { notes: Note[]; q: string }) {
   const shown = q.length >= 3 ? searchNotes(q, notes, { limit: 50 }) : notes;
-  const order: NoteKind[] = ["helps", "about", "idea"];
+  // how you felt (a passing state, a check-in's words) is its own list, so "About me" stays what's true of you (PLAN 236)
+  const order: (NoteKind | "felt")[] = ["helps", "about", "idea", "felt"];
+  const felt = (n: Note) => n.kind === "about" && (n.checkin || nowUntil(n) != null);
   if (!shown.length) return <p className="note">No note fits “{q}”.</p>;
   return (
     <div className="nb-all">
-      {order.map((k) => { const ns = shown.filter((n) => n.kind === k); return ns.length ? (
-        <section key={k} data-kind={k}><b>{KIND_NAME[k]} <span>{ns.length}</span></b><ul>{ns.slice(0, 40).map((n) => <NoteRow key={n.id} n={n} />)}</ul></section>) : null; })}
+      {order.map((k) => { const ns = shown.filter((n) => (k === "felt" ? felt(n) : n.kind === k && !felt(n))); return ns.length ? (
+        <section key={k} data-kind={k}><b>{k === "felt" ? "How you felt" : KIND_NAME[k]} <span>{ns.length}</span></b><ul>{ns.slice(0, 40).map((n) => <NoteRow key={n.id} n={n} />)}</ul></section>) : null; })}
     </div>
   );
 }
