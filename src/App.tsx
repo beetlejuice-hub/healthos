@@ -59,13 +59,13 @@ const Insights = screen("insights", (m) => m.Insights);
 const Settings = screen("settings", (m) => m.Settings);
 const Dev = screen("dev", (m) => m.Dev);
 /** A screen that still won't load (offline, or the new app's file missing too): a line and Try again, never a blank page. */
-class ScreenFailed extends Component<{ children: ReactNode; route: string }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
+class ScreenFailed extends Component<{ children: ReactNode; route: string }, { failed: boolean; msg: string }> {
   componentDidUpdate(before: { route: string }) { if (before.route !== this.props.route && this.state.failed) this.setState({ failed: false }); }
+  state = { failed: false, msg: "" };
+  static getDerivedStateFromError(e: Error) { return { failed: true, msg: e?.message ?? "" }; }
   render() {
     return this.state.failed
-      ? <div className="card screen-failed" role="alert"><p>This page didn't load — the connection may be down.</p><button type="button" className="pill-btn pri" onClick={() => location.reload()}>Try again</button></div>
+      ? <div className="card screen-failed" role="alert"><p>This page didn't load{/chunk|module|fetch|import/i.test(this.state.msg) ? " — the connection may be down" : ""}.</p>{this.state.msg && <pre className="crash-text">{this.state.msg}</pre>}<button type="button" className="pill-btn pri" onClick={() => location.reload()}>Try again</button></div>
       : this.props.children;
   }
 }
