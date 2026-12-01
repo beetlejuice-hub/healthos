@@ -5,6 +5,7 @@ import { SettleAsk } from "../components/SettleAsk";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
+import { TempoDay } from "../components/TempoDay";
 import { HeartAsk } from "../components/HeartAsk";
 import { FoodGapAsk } from "../components/FoodGapAsk";
 import { SmokeAsk } from "../components/SmokeAsk";
@@ -211,6 +212,8 @@ export function Today() {
         <a href="#settings">Settings</a>
       </div>
       <BandAlarm now={now} />
+      {/* PLAN 230: what you're doing now and what's next, from Tempo */}
+      <TempoDay now={now} />
       {/* renovation (canvas A, "the morning brief"): last night, one thing to watch, what to do now */}
       <Brief now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}

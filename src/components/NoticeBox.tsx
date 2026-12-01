@@ -8,15 +8,20 @@
  * write something to noticed something ai doesnt have to answer right away, just note it and later look into it, or
  * connect to other things"): saving only notes it and puts it on the AI's list to look into — the next read or the deep
  * dive takes it first, with the rest of his data; "Ask now" is there for when he wants an answer on the spot.
+ * Since 1 Dec (PLAN 230: "if i saved that showering makes me refresh mentally, if i type in that i feel not good mentally
+ * … it should bring up this note"): the box searches his notes as he types (lib/notes) — "From your notes" under it — and
+ * "All notes" lists them by what they are (what helps, about me, ideas), filtered by what's typed.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { act, getState, newId, offerUndo, useStore } from "../lib/store";
 import { ABOUT_NOTICE, askChat, type ChatReply } from "../lib/ai/chat";
 import { addThreads } from "../lib/ai/said";
 import { useAiStatus } from "../lib/ai/client";
 import { Md } from "./Md";
 import { Proposals } from "./Proposal";
+import { KIND_NAME, notesOf, searchNotes, STATE_NAME, type Note, type NoteKind } from "../lib/notes";
+import { dayLabel } from "../lib/time";
 
 /** The AI couldn't be reached at all (not a refusal, a limit or a bug): the note waits and is read later (PLAN 202). */
 const UNREACHED = new Set(["no-server", "offline", "timeout"]);
@@ -26,6 +31,9 @@ export function NoticeBox() {
   const { on } = useAiStatus();
   const [text, setText] = useState(""), [busy, setBusy] = useState(false), [said, setSaid] = useState<ChatReply | null>(null), [kept, setKept] = useState<string | null>(null);
   const waiting = useStore((s) => s.ai.pendingNotes); // not `?? []` here: a new list each read loops the store
+  const entries = useStore((s) => s.entries), notes = useMemo(() => notesOf(entries), [entries]);
+  const [all, setAll] = useState(false);
+  const q = text.trim(), hits = useMemo(() => (q.length >= 3 ? searchNotes(q, notes) : []), [q, notes]);
   const ask = async (t: string, again: boolean): Promise<ChatReply> => {
     const r = await askChat(`Noticed: ${t}`, ABOUT_NOTICE, again);
     act.setAi((a) => {
@@ -61,11 +69,15 @@ export function NoticeBox() {
   }, [on, busy]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="card notice-box">
-      <h3>Noticed something? <span>tell the AI anything</span></h3>
+      <h3>Notes <span>write anything, or how you feel — your notes come back</span></h3>
       <div className="row-add">
-        <input value={text} placeholder="A finding, a supplement that feels good, how you slept…" aria-label="Something you noticed" maxLength={500} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        <input value={text} placeholder="Showering resets my head · feeling foggy…" aria-label="Something you noticed" maxLength={500} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
         <button type="button" className="pill-btn" disabled={!text.trim() || busy} onClick={save}>Save</button>
       </div>
+      {hits.length > 0 && <div className="nb-hits" aria-live="polite">
+        <b>From your notes</b>
+        <ul>{hits.map((h) => <NoteRow key={h.id} n={h} why={h.shared.map((x) => STATE_NAME[x])} />)}</ul>
+      </div>}
       {kept && !said && !busy && <p className="note nb-kept">Noted. The AI looks into it in its next read and connects it to the rest of your data.{on && <> <button type="button" className="linkish" onClick={() => void askNow()}>Ask now ›</button></>}</p>}
       {busy && <p className="ask-reply typing" aria-live="polite">…</p>}
       {said && (said.ok ? <div className="ask-reply" aria-live="polite"><Md text={said.reply} />
@@ -73,6 +85,32 @@ export function NoticeBox() {
         <a className="linkish" href="#ai">More in the AI tab ›</a></div>
         : UNREACHED.has(said.error) && waiting?.length ? <p className="note">Kept as a note — the AI couldn't be reached, so it'll read it on its own once it can. {said.message}</p>
         : <p className="err">Kept as a note. {said.message}</p>)}
+      {notes.length > 0 && <button type="button" className="linkish nb-all-btn" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Hide notes" : `All notes (${notes.length}) ›`}</button>}
+      {all && <AllNotes notes={notes} q={q} />}
+    </div>
+  );
+}
+
+const ago = (at: number) => dayLabel(at);
+
+function NoteRow({ n, why }: { n: Note; why?: string[] }) {
+  return (
+    <li className="nb-note" data-kind={n.kind} data-id={n.id}>
+      <span className="nb-text">{n.text}</span>
+      <small>{n.kind === "helps" ? "helps" : n.checkin ? "on a check-in" : KIND_NAME[n.kind].toLowerCase()} · {ago(n.at)}{why?.length ? ` · ${why.join(", ")}` : ""}</small>
+    </li>
+  );
+}
+
+/** Every note, by what it is; what's typed in the box narrows it (the same search). */
+function AllNotes({ notes, q }: { notes: Note[]; q: string }) {
+  const shown = q.length >= 3 ? searchNotes(q, notes, { limit: 50 }) : notes;
+  const order: NoteKind[] = ["helps", "about", "idea"];
+  if (!shown.length) return <p className="note">No note fits “{q}”.</p>;
+  return (
+    <div className="nb-all">
+      {order.map((k) => { const ns = shown.filter((n) => n.kind === k); return ns.length ? (
+        <section key={k} data-kind={k}><b>{KIND_NAME[k]} <span>{ns.length}</span></b><ul>{ns.slice(0, 40).map((n) => <NoteRow key={n.id} n={n} />)}</ul></section>) : null; })}
     </div>
   );
 }

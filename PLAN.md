@@ -4421,3 +4421,59 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Found on the way: the card's store selector built a new array each call — React's update loop (error 185) took
      Insights down in e2e; selecting the stored list fixed it. Tests: aroundstep, stepsforai, e2e changepoints. The full
      e2e run, 182 suites: all green.
+
+## 1 Dec — the observer revamp (his words)
+
+> "lets also track micronutrients and food data more throrough, fiber too, w the help of ai food logging and estimates ·
+> My biggest weakness and negative habit is using the phone too much and slopping too much, not disciplined at all. I
+> should be able to leave notes in healthos like this and it should store as knowledge and when high screentime or it sees
+> that I'm on my phone a lot it can nudge me like take a shower, go for a walk etc to reset · We should also connect the
+> claude sub into the app so it doesn't use api-s · if i saved that showering makes me refresh mentally, if i type in that
+> i feel not good mentally or sum like this, it should bring up this note · Pretty big revamp: lean in heavily into the
+> observer effect: track everything we can … it should help me steer towards better measurements, better scores · and we
+> should integrate the tempo app (daily planning and todo) into this app w a simple day overview, what comes next, what i
+> am doing rn"
+
+230. [ ] **The observer revamp** — plan. Seeing it is half of changing it: the day, the phone, the notes and the food in
+   front of him, each one tap from a nudge he wrote himself.
+   - **Why**: his own words — the phone and drifting are the weakness. Nothing in HealthOS sees either today. The things
+     that pull him out (a shower, a walk) are known to him but not there at the moment they'd help.
+   - **Phase 1 · Notes that come back** (built first): one box on Today — "Write a note, or how you feel". As he types,
+     notes that fit come up ("not good mentally" → "showering makes me refresh mentally", 3 Nov); Save keeps it. Each note
+     gets its states (low mood, mental fog, tired, restless, phone spiral, anxious, stressed, can't focus, can't sleep,
+     bored, craving, sore…) and its kind (what helps / about me / idea), from a word list on the phone, so search works
+     offline and free. A low check-in (mood, energy, focus ≤ 4, stress/anxiety ≥ 7) shows "What helped before" from his
+     own notes. lib/notes (pure: states, kind, score), entries kind "note". Tests: lib/notes — the shower case and a
+     dozen near-misses that must NOT match; e2e notes.
+   - **Phase 1 · Your day from Tempo** (built first): Tempo is its own Supabase project, so HealthOS keeps a second
+     client with its own sign-in (Settings → Tempo, once; stored apart) and reads Tempo's `items` for today (Tempo's
+     RLS: his rows only), refreshed every 2 min — Now · Next · what's left and the day's strip on Today, "Open Tempo".
+     Read-only. When Tempo hasn't opened today, its habits aren't made yet: it says so. lib/tempoday (pure:
+     now/next/left from items and the clock), components/TempoDay. e2e: fake items in the harness.
+   - **Phase 2 · Phone time and the nudge**: a web app can't read Screen Time. An iPhone Shortcut automation — "When
+     Instagram/TikTok/YouTube/X/Reddit… is opened / is closed" → Get Contents of URL to /api/phone/in with a key (same
+     pattern as Apple Health, PLAN 184). The Worker keeps sessions in BandHub; when a session passes 20 min, or the day
+     passes his line, it answers the Shortcut with a nudge picked from his "what helps" notes ("Shower — your words:
+     'showering makes me refresh mentally'"), which the Shortcut shows at once (Show Notification), plus a Web Push if
+     the app is closed. Today shows phone time so far against his usual; the links engine gets phone minutes and late
+     phone (does it go with sleep, mood, focus next day?). Rate-limited (one nudge per 45 min), quiet hours, never shaming.
+   - **Phase 3 · Food, deeper**: fibre and micronutrients — fibre, sugar, sat fat, salt/sodium, potassium, magnesium,
+     calcium, iron, zinc, vitamins A, C, D, B12, folate, omega-3. From Open Food Facts nutriments (packaged), the basic
+     foods table (USDA values), and the AI food estimate (its schema gets them, with confidence). A day's totals against
+     the usual reference intakes, "low most days" for ones that stay under; never a diagnosis, nothing scary. The links
+     engine gets fibre and the few that vary enough to test.
+   - **Phase 4 · The Claude subscription**: a Pro/Max login can't power an app's own server — Anthropic's terms keep the
+     subscription to Claude's own apps and Claude Code. What can: a HealthOS **connector** (a small MCP server on the
+     Worker, his key) added in the Claude app — then any chat in Claude, on the subscription, can read his days, notes,
+     findings. The in-app AI stays on the cheap path (Gemini free first, Claude API for the reads). Open: does he want
+     the morning read itself moved off the API (a Claude Code scheduled task could write it daily on the subscription)?
+   - **Phase 5 · Steering**: Today's top becomes the day as it is — now (Tempo), phone so far, last check-in, the next
+     thing — with one nudge when something drifts, drawn from his notes and his own findings.
+   - **Done 1 Dec (phase 1)**: lib/notes (states + kind from a word list; "calms me down" isn't feeling down; a bad
+     effect isn't a help), the Notes box searches as you type + All notes by kind, WhatHelped on a low check-in;
+     lib/tempoday + lib/tempo-client + components/TempoDay (card on Today, TempoConnect in Settings). Tests: notes (13),
+     tempoday (7), e2e notes, tempo. The prototype of the whole revamp (8 screens: the mirror, the nudge, the measured
+     reset, the playbook, levers, food deeper, the week mirror, Claude on the subscription) is on the design canvas.
+   - Open questions: which apps count as "phone" (default: the social/video ones; he can add)? His line for a day (default:
+     his own usual + 30 min, until there's a usual: 2 h)? Design: canvas first (directions for Today's top), phase 1
+     built on the default direction meanwhile.

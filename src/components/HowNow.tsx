@@ -17,6 +17,7 @@ import { BETWEEN, gaps } from "../lib/detectors/between";
 import { CAF_SLEEP } from "../lib/caffeine-sleep";
 import { localDay } from "../lib/time";
 import { FeelSlider } from "./FeelSlider";
+import { WhatHelped } from "./WhatHelped";
 import { BodyChips } from "./BodyChips";
 import { bodyLine, bodyOrder, type Level } from "../lib/bodywords";
 import { useBand } from "../lib/band-client";
@@ -200,6 +201,7 @@ export function HowNow({ now, always = false }: { now: number; always?: boolean 
       {open && reward && reward.changes.length > 0 && <p className="hn-reward" role="status">
         Since {clock(reward.at)}: {reward.changes.map((c) => `${c.k} ${signed(c.d)}`).join(", ")}{reward.between.length ? ` · ${reward.between.map(phraseOf).join(", ")} in between` : ""}.
       </p>}
+      {open && <WhatHelped feel={open} />}
       {open && pairs < needPairs && <p className="note">{pairs} of {needPairs} check-in pairs so far. From {needPairs}, Insights starts telling you what changes how you feel.</p>}
 
       {open && <button type="button" className="pill-btn" onClick={() => setClosedId(open.id)}>Done</button>}
