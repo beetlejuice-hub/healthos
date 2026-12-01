@@ -4477,3 +4477,23 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Open questions: which apps count as "phone" (default: the social/video ones; he can add)? His line for a day (default:
      his own usual + 30 min, until there's a usual: 2 h)? Design: canvas first (directions for Today's top), phase 1
      built on the default direction meanwhile.
+
+231. [ ] **v2 · calm, one app — Tempo inside** (owner, 1 Dec: "make this 100x better, keep it so it wont get distracting
+   but still all the info i need comes through … can we add tempo in here? like so i can just use one app. basically day
+   planning and very easily logging what i do … app knows context of what i am doing, and it can add it to how i feel,
+   bpm, etc." + "Come up w 10 great ideas"). Canvas page "v2 · calm, one app" (A–G).
+   - **Calm rules**: one thing in the middle (now); one attention slot (at most one ask at a time; "Nothing needs you"
+     otherwise); colour only means something (grey plan, teal you/good, coral drift only, gold training); a number that's
+     fine stays small; zero-tap context, one tap at a block's end.
+   - **Tempo inside**: the Day tab is Tempo — plan, start, done, partial, re-flow — on Tempo's own database (his login,
+     PLAN 230's client, now writing) with Tempo's engine (lib/cascade and friends are pure TS: copied in, kept in step).
+     Both apps stay in sync; Tempo retires when he stops opening it. HealthOS adds to every block: heart rate, phone
+     inside it, flow, food, how he felt after.
+   - **The 10**: 1 the Day line · 2 Now doing, one tap (+ widget, Action Button, Siri) · 3 check-ins when a block ends,
+     context attached · 4 flow per block (minutes, phone inside, heart) → peak hours · 5 energy forecast behind the plan
+     (sleep, body clock, caffeine, his check-ins) · 6 blocks it spots (band + steps + places + phone → "a walk 17:40?")
+     · 7 drift forecast + if-then rules ("in Thesis, a feed waits 2 minutes") · 8 morning: the plan shaped by his body
+     · 9 focus mode · 10 evening replay → tomorrow in 60 s.
+   - Phases: (1) Day tab reading + writing Tempo items, Now doing, block-end check-in with context; (2) flow + heart per
+     block, You by what you do; (3) energy forecast + morning shaping; (4) phone Shortcut, drift forecast, if-then, focus
+     mode; (5) evening replay. Open: retire the Tempo app, or keep both?
