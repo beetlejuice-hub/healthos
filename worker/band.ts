@@ -21,7 +21,7 @@ import { cadencePairs, recoveryOf, type CadPair } from "../src/lib/cadence";
 import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthimport";
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
-import { mcpAnswer, type McpSnap } from "../src/lib/mcp";
+import { mcpAnswer, mcpPost, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
 import { driftOf, FOCUS_GAP_MIN, focusText, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
 import type { Places } from "../src/lib/timeline";
 
@@ -367,13 +367,28 @@ export class BandHub {
       await this.storage.put("claude:ctx", ctx); await this.storage.put("claude:notes", notes); await this.storage.put("claude:at", this.now());
       return json({ ok: true });
     }
+    if (path === "claude-ask") {
+      const text = typeof body.text === "string" ? body.text.trim().slice(0, 1000) : "";
+      if (!text) return json({ error: "nothing asked" }, 400);
+      const asks = [...((await this.storage.get<Ask[]>("claude:asks")) ?? []).filter((x) => !x.done || this.now() - x.done < 14 * DAY), { id: `a${this.now().toString(36)}`, at: this.now(), text }].slice(-40);
+      await this.storage.put("claude:asks", asks);
+      return json({ ok: true, asks });
+    }
+    if (path === "claude-posts") return json({ posts: (await this.storage.get<Post[]>("claude:posts")) ?? [], asks: (await this.storage.get<Ask[]>("claude:asks")) ?? [] });
     if (path === "claude-status") return json({ key: !!(await this.storage.get<string>("claude:key")), at: (await this.storage.get<number>("claude:at")) ?? null });
     if (path === "claude-mcp") {
       const hash = await this.storage.get<string>("claude:key"), given = String(body.hash ?? "");
       if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link — make a new one in HealthOS → Settings → Claude" } }, 401);
-      const at = await this.storage.get<number>("claude:at");
-      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [] } : null;
+      const at = await this.storage.get<number>("claude:at"), asks = (await this.storage.get<Ask[]>("claude:asks")) ?? [];
+      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [], asks } : null;
       const msgs = Array.isArray(body.msg) ? body.msg : [body.msg];
+      // healthos_post: kept (the last 60) and shown on Day; an answer closes its question
+      for (const m of msgs) {
+        const post = mcpPost((m ?? {}) as Record<string, unknown>, this.now(), `p${this.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+        if (!post) continue;
+        await this.storage.put("claude:posts", [...((await this.storage.get<Post[]>("claude:posts")) ?? []), post].slice(-60));
+        if (post.askId) await this.storage.put("claude:asks", asks.map((x) => (x.id === post.askId ? { ...x, done: this.now() } : x)));
+      }
       const out = msgs.map((m) => mcpAnswer((m ?? {}) as Record<string, unknown>, snap, this.now())).filter((a) => a != null);
       if (!out.length) return new Response(null, { status: 202 });
       return json(Array.isArray(body.msg) ? out : out[0]);

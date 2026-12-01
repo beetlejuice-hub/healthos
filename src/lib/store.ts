@@ -123,6 +123,9 @@ export const EMPTY_AI: AiState = { models: DEFAULT_MODELS, modelsV: MODELS_V, me
  * the bedtime caffeine level "should come from AI/knowledge or my data", not a form).
  */
 export type Settings = {
+  /** Where the reads, reviews, deep dives and research are written (PLAN 234): "claude" = a scheduled Claude task on his
+   *  subscription posts them through the connector; the app's own API reads stop. Unset: the app. */
+  readsVia?: "app" | "claude";
   halfLifeMin: number;
   /** Planned bedtime. Actual bedtime comes from the wearable later. */
   bedMinute: number;

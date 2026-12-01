@@ -44,6 +44,8 @@ import { LinkMapCard, LookAt } from "../components/LinkMap";
 import { TrendWall } from "../components/TrendWall";
 import { SinceLast } from "../components/SinceLast";
 import { AroundSteps } from "../components/AroundSteps";
+import { YouByDoing } from "../components/YouByDoing";
+import { Nutrients } from "../components/Nutrients";
 import { BestDays } from "../components/BestDays";
 import { Ripples } from "../components/Ripples";
 import { Combos } from "../components/Combos";
@@ -214,6 +216,8 @@ export function Insights() {
       {!nothing && (shown ?? tab) === "week" && <SinceLast now={now} />}
       {/* PLAN 229: a step a measure took, what moved with it, and a test */}
       {!nothing && (shown ?? tab) === "week" && <AroundSteps now={now} />}
+      {!nothing && (shown ?? tab) === "week" && <YouByDoing now={now} />}
+      {!nothing && (shown ?? tab) === "intake" && <Nutrients now={now} />}
       {!nothing && <TrendWall now={now} />}
       {/* renovation part 3: the outcome that's slipping, and what goes with it */}
       {!nothing && <LookAt now={now} />}

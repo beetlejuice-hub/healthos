@@ -187,8 +187,11 @@ export async function handleClaude(req: Request, env: Env, f: typeof fetch = fet
   if (!env.BAND) return json({ error: "Claude's connector isn't set up on this server" }, 503);
   const url = new URL(req.url), hub = (id: string) => env.BAND!.get(env.BAND!.idFromName(id));
   const to = (path: string, body: unknown) => new Request(`https://band/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (url.pathname.startsWith("/mcp/")) {
-    const [id, secret] = url.pathname.slice(5).replace(/\/$/, "").split(".");
+  if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
+    // the link's secret in the path (Claude's connector), or in Authorization: Bearer <account>.<secret> (a scheduled
+    // Claude task, its credential added by the network proxy)
+    const fromPath = url.pathname.slice(5).replace(/\/$/, ""), fromHeader = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+    const [id, secret] = (fromPath || fromHeader).split(".");
     if (!id || !secret || !/^[\w-]{2,64}$/.test(id) || !/^[0-9a-f]{48}$/.test(secret)) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link" } }, 401);
     if (req.method === "GET" || req.method === "DELETE") return new Response(null, { status: 405, headers: { allow: "POST" } });
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -199,10 +202,12 @@ export async function handleClaude(req: Request, env: Env, f: typeof fetch = fet
     return hub(id).fetch(to("claude-mcp", { hash: await sha256(secret), msg }));
   }
   const op = url.pathname.replace(/^\/api\/claude\/?/, "");
-  if (!["key", "snap", "status"].includes(op)) return json({ error: "not found" }, 404);
+  if (!["key", "snap", "status", "ask", "posts"].includes(op)) return json({ error: "not found" }, 404);
   const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
   if (!user) return json({ error: "sign in first" }, 401);
   if (op === "status") return hub(user.id).fetch(to("claude-status", {}));
+  if (op === "posts") return hub(user.id).fetch(to("claude-posts", {}));
+  if (op === "ask") { if (req.method !== "POST") return json({ error: "POST only" }, 405); return hub(user.id).fetch(new Request("https://band/claude-ask", { method: "POST", headers: { "content-type": "application/json" }, body: (await req.text()).slice(0, 4000) })); }
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (op === "key") {
     const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -347,7 +352,7 @@ export default {
     if (url.pathname.startsWith("/api/health/")) return handleHealth(req, env);
     if (url.pathname.startsWith("/api/places/")) return handlePlaces(req, env);
     if (url.pathname.startsWith("/api/phone/")) return handlePhone(req, env);
-    if (url.pathname.startsWith("/api/claude/") || url.pathname.startsWith("/mcp/")) return handleClaude(req, env);
+    if (url.pathname.startsWith("/api/claude/") || url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) return handleClaude(req, env);
     if (url.pathname === "/api/widget" || url.pathname.startsWith("/api/widget/")) return handleWidget(req, env);
     if (url.pathname === "/now" || url.pathname === "/now/") {
       const page = await env.ASSETS.fetch(new Request(new URL("/", req.url)));

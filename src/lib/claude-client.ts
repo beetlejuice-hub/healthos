@@ -7,6 +7,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "./supabase";
 import { getState } from "./store";
+import type { Ask, Post } from "./mcp";
 
 type State = { key: boolean | null; at: number | null; off: boolean };
 let state: State = { key: null, at: null, off: false };
@@ -52,3 +53,27 @@ export function useClaudeSnap(signedIn: boolean): void {
     return () => { live = false; clearInterval(t); document.removeEventListener("visibilitychange", go); };
   }, [signedIn]);
 }
+
+/* ------------------------------------------------------------------ what Claude posts back (PLAN 234) */
+
+type Posts = { posts: Post[]; asks: Ask[]; loaded: boolean };
+let posts: Posts = { posts: [], asks: [], loaded: false };
+const psubs = new Set<() => void>();
+const pset = (p: Partial<Posts>) => { posts = { ...posts, ...p }; psubs.forEach((f) => f()); };
+
+export async function refreshPosts(): Promise<void> { if (!flagged()) return; try { const d = await api<{ posts: Post[]; asks: Ask[] }>("posts"); pset({ posts: d.posts ?? [], asks: d.asks ?? [], loaded: true }); } catch { /* offline */ } }
+export async function askClaude(text: string): Promise<void> { const d = await api<{ asks: Ask[] }>("ask", { text }); pset({ asks: d.asks ?? [] }); }
+
+/** Claude's posts and his open questions: pulled on open, when the app comes back, every 10 minutes. */
+export function useClaudePosts(): Posts {
+  const s = useSyncExternalStore((f) => { psubs.add(f); return () => psubs.delete(f); }, () => posts);
+  useEffect(() => {
+    const go = () => { if (document.visibilityState === "visible") void refreshPosts(); };
+    go();
+    const t = setInterval(go, 10 * 60_000);
+    document.addEventListener("visibilitychange", go);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", go); };
+  }, []);
+  return s;
+}
+export const claudeLinked = () => flagged();

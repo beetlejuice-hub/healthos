@@ -51,6 +51,7 @@ export function fromOff(p: OffProduct): Food | null {
     // the food score's quality (PLAN 139): the pack's own grade, and what it's made from when the label says
     ...gradeOf(p.nutriscore_grade),
     ...nutriOf(n),
+    ...microOf(n),
   };
 }
 
@@ -61,6 +62,17 @@ function nutriOf(n: Record<string, number | string | undefined>): Pick<Food, "nu
   const sugar = num(n["sugars_100g"]), satFat = num(n["saturated-fat_100g"]), fiber = num(n["fiber_100g"]);
   const salt = num(n["salt_100g"]) ?? (num(n["sodium_100g"]) != null ? num(n["sodium_100g"])! * 2.5 : null);
   return sugar != null && satFat != null && salt != null && fiber != null ? { nutri: { sugar, satFat, salt, fiber } } : {};
+}
+
+/** Minerals and vitamins per 100 g as the label has them (PLAN 234) — Open Food Facts keeps them in grams. */
+export function microOf(n: Record<string, number | string | undefined>): Pick<Food, "micro"> {
+  const g = (k: string, scale: number) => { const v = num(n[`${k}_100g`]); return v == null ? null : Math.round(v * scale * 1000) / 1000; };
+  const m: NonNullable<Food["micro"]> = {};
+  const put = (k: keyof NonNullable<Food["micro"]>, v: number | null) => { if (v != null && v >= 0) m[k] = v; };
+  put("sodium", g("sodium", 1000)); put("potassium", g("potassium", 1000)); put("magnesium", g("magnesium", 1000)); put("calcium", g("calcium", 1000));
+  put("iron", g("iron", 1000)); put("zinc", g("zinc", 1000)); put("vitC", g("vitamin-c", 1000)); put("vitD", g("vitamin-d", 1e6));
+  put("b12", g("vitamin-b12", 1e6)); put("folate", g("folates", 1e6) ?? g("vitamin-b9", 1e6)); put("omega3", g("omega-3-fat", 1));
+  return Object.keys(m).length ? { micro: m } : {};
 }
 
 export const OFF_FIELDS = "code,product_name,product_name_en,product_name_hu,brands,serving_quantity,image_front_small_url,image_small_url,nutriments,nutriscore_grade";

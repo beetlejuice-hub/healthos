@@ -15,6 +15,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const row = (id, title, start, dur, extra = {}) => ({ id, user_id: 't-1', day: '2026-12-01', title, category: 'work', kind: 'task', start_min: start, dur_min: dur, plan_start_min: start, plan_dur_min: dur, state: 'planned', alongside: false, open_ended: false, actual_start: null, actual_end: null, ...extra });
   const items = [row('gym', 'Gym', 420, 60, { state: 'done', category: 'health', actual_start: '2026-12-01T07:00:00', actual_end: '2026-12-01T07:55:00' }), row('deep', 'Deep work', 540, 120), row('lunch', 'Lunch', 720, 45, { category: 'rest' })];
   const intervals = [], writes = [];
+  // a daily habit Tempo hasn't made for today (the Tempo app wasn't opened), and one that's off
+  const recurrences = [{ id: 'r1', title: 'Evening walk', category: 'health', at_min: 1140, dur_min: 30, pattern: 'daily', weekdays: [], locked: false, active: true, priority: 2 }, { id: 'r2', title: 'Old habit', category: 'work', at_min: 600, dur_min: 30, pattern: 'daily', weekdays: [], locked: false, active: false, priority: 2 }];
   const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => k === 'select' || k === 'columns' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v === 'is.null' ? r[k] == null : true));
   await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
     const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
@@ -22,7 +24,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
     if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'tr', user });
     if (u.pathname === '/auth/v1/user') return json(200, user);
-    const table = u.pathname === '/rest/v1/items' ? items : u.pathname === '/rest/v1/intervals' ? intervals : null;
+    const table = u.pathname === '/rest/v1/items' ? items : u.pathname === '/rest/v1/intervals' ? intervals : u.pathname === '/rest/v1/recurrences' ? recurrences : u.pathname === '/rest/v1/recurrence_exceptions' ? [] : null;
     if (!table) return json(404, {});
     if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
     if (m === 'PATCH') { const body = req.postDataJSON(); const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, body)); writes.push({ t: u.pathname.split('/').pop(), op: 'update', q: u.search, body }); return json(200, hit); }
@@ -56,6 +58,9 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
   await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
   await pg.goto(APP + '#day'); await pg.waitForSelector('.dv-now');
+  await pg.waitForTimeout(300);
+  const habit = items.filter((x) => x.recurrence_id === 'r1');
+  check(`today's habit made in Tempo from here, once (${habit.length}: ${habit[0] && habit[0].title} ${habit[0] && habit[0].start_min})`, habit.length === 1 && habit[0].start_min === 1140 && habit[0].day === '2026-12-01' && !items.some((x) => x.recurrence_id === 'r2'));
   const now1 = await pg.locator('.dv-now').innerText();
   check(`planned now, not started: Deep work (${now1.split('\n').slice(0, 2).join(' / ')})`, /Planned now[\s\S]*Deep work[\s\S]*not started/i.test(now1));
   await pg.screenshot({ path: OUT + 'day-planned.png' });
@@ -94,7 +99,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.dv-now').getByRole('button', { name: 'Done' }).click(); await pg.waitForTimeout(400);
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
   const line = await pg.locator('.dv-line').innerText();
-  check('the day line: gym, deep work with "focus 7 after", walk, lunch to come', /Gym/.test(line) && /Deep work[\s\S]*focus 7 after/.test(line) && /Walk/.test(line) && /Lunch/.test(line));
+  check('the day line: gym, deep work with "focus 7 after", walk, lunch and the habit to come', /Gym/.test(line) && /Deep work[\s\S]*focus 7 after/.test(line) && /Walk/.test(line) && /Lunch/.test(line) && /Evening walk/.test(line));
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
   await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
   check(`nothing needs you, next is lunch (${await pg.locator('.dv-calm').innerText().catch(() => '—')})`, /Nothing needs you\. Next: Lunch 12:00/.test(await pg.locator('.dv-calm').innerText().catch(() => '')));

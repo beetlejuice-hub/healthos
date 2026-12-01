@@ -7,9 +7,10 @@
 import { useEffect, useState } from "react";
 import { newClaudeLink, refreshClaude, sendClaudeSnap, useClaude } from "../lib/claude-client";
 import { clock, dayLabel } from "../lib/time";
+import { act, useStore } from "../lib/store";
 
 export function ClaudeConnect() {
-  const c = useClaude();
+  const c = useClaude(), via = useStore((s) => s.settings.readsVia);
   const [url, setUrl] = useState<string | null>(null), [err, setErr] = useState<string | null>(null), [copied, setCopied] = useState(false);
   useEffect(() => { void refreshClaude(); }, []);
   if (c.off) return null;
@@ -27,6 +28,8 @@ export function ClaudeConnect() {
         <button type="button" className={`pill-btn${c.key ? "" : " pri"}`} onClick={() => void make()}>{c.key || url ? "New link" : "Make the link"}</button>
         {c.key && <button type="button" className="pill-btn" onClick={() => void sendClaudeSnap().catch((e: Error) => setErr(e.message))}>Send now</button>}
       </div>
+      {c.key && <label className="cc-via"><input type="checkbox" checked={via === "claude"} onChange={(e) => act.setSettings({ readsVia: e.target.checked ? "claude" : "app" })} />
+        <span><b>Reads on my Claude plan</b> — the morning and evening reads, the week's review, deep dives and research come from a scheduled Claude task (set up in the Claude Code chat) and show on Day. The app's own AI reads stop. Food photos and quick questions stay in the app.</span></label>}
       {err && <p className="note err">{err}</p>}
       {url && <div className="ah-setup">
         <p className="note">Your link — like a password. It's shown once.</p>

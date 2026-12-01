@@ -9,12 +9,15 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
   await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
-  const snaps = []; let key = false;
+  const snaps = [], asks = []; let key = false;
+  const posts = [{ id: 'p1', at: new Date('2026-12-01T07:35:00').getTime(), kind: 'morning', title: 'Slept 7:32 — a thinking day', text: 'HRV a little under your band. **Deep work first**, legs another day.' }];
   await ctx.route('**/api/claude/**', (r) => {
     const op = new URL(r.request().url()).pathname.split('/').pop(), json = (o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     if (op === 'status') return json({ key, at: null });
     if (op === 'key') { key = true; return json({ url: 'https://healthos.example/mcp/u-test.' + 'b'.repeat(48) }); }
     if (op === 'snap') { snaps.push(r.request().postDataJSON()); return json({ ok: true }); }
+    if (op === 'posts') return json({ posts, asks });
+    if (op === 'ask') { const t = r.request().postDataJSON().text; asks.push({ id: 'a1', at: Date.now(), text: t }); return json({ ok: true, asks }); }
     return json({});
   });
   const pg = await ctx.newPage();
@@ -33,6 +36,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const s = snaps.at(-1);
   console.log((s && s.context.slice(0, 160)) || ''); check(`the snapshot: the AI's context and his notes (${s ? s.context.length : 0} chars)`, s && s.context.length > 500 && s.notes.some((n) => /showering/.test(n.text)));
   await pg.locator('#claude').screenshot({ path: OUT + 'claude.png' });
+  // reads on his plan: the switch, then Day shows what Claude posted, and a question goes to its next run
+  await pg.locator('#claude').getByLabel(/Reads on my Claude plan/).check(); await pg.waitForTimeout(200);
+  const via = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).settings.readsVia);
+  check(`the switch: reads on his Claude plan (${via})`, via === 'claude');
+  await pg.goto(APP + '#day'); await pg.waitForSelector('.dv-claude', { timeout: 8000 }).catch(() => {});
+  check('Day: the morning read Claude posted, folded to its title', /Morning read · 07:35[\s\S]*Slept 7:32 — a thinking day/.test(await pg.locator('.dv-claude').innerText().catch(() => '')));
+  await pg.locator('.dv-claude li button').first().click();
+  check('…opened: the read itself', /Deep work first/.test(await pg.locator('.dv-claude-body').innerText().catch(() => '')));
+  await pg.getByLabel('Ask Claude').fill('is magnesium worth it for my sleep?'); await pg.locator('.dv-claude').getByRole('button', { name: 'Ask' }).click(); await pg.waitForTimeout(300);
+  check('a question waits for the next run', asks.length === 1 && /answers it on its next run/.test(await pg.locator('.dv-claude').innerText()));
+  await pg.locator('.dv-claude').screenshot({ path: OUT + 'fromclaude.png' });
   console.log('errors:', JSON.stringify(errs));
   check('no page errors', errs.length === 0);
   await b.close();

@@ -11,7 +11,7 @@ describe("mcpAnswer", () => {
   });
   it("notifications get no answer; tools are listed", () => {
     expect(mcpAnswer({ jsonrpc: "2.0", method: "notifications/initialized" }, null, 0)).toBeNull();
-    expect(res(mcpAnswer({ jsonrpc: "2.0", id: 2, method: "tools/list" }, null, 0)).tools!.map((t) => t.name)).toEqual(["healthos_today", "healthos_notes"]);
+    expect(res(mcpAnswer({ jsonrpc: "2.0", id: 2, method: "tools/list" }, null, 0)).tools!.map((t) => t.name)).toEqual(["healthos_today", "healthos_notes", "healthos_asks", "healthos_post"]);
   });
   it("the context, whole or one section, with its age", () => {
     const all = res(mcpAnswer({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "healthos_today", arguments: {} } }, snap, 1000 + 5 * 60_000)).content[0].text;

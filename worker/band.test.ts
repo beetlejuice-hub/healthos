@@ -817,3 +817,37 @@ describe("Claude's connector (PLAN 233)", () => {
     expect(batch).toEqual([{ jsonrpc: "2.0", id: 3, result: {} }]);
   });
 });
+
+describe("reads on his Claude plan (PLAN 234)", () => {
+  it("a question asked in the app; Claude lists it, answers it with healthos_post; the app sees the post and the question closed", async () => {
+    const st = fakeStorage(); const now = Date.UTC(2026, 11, 1, 7, 30);
+    const h = new BandHub({ storage: st }, env, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
+    const p = (path: string, body: unknown) => h.fetch(new Request(`https://band/${path}`, { method: "POST", body: JSON.stringify(body) })).then((r) => r.json() as Promise<Record<string, unknown>>);
+    await p("claude-key", { hash: "kh" });
+    await p("claude-snap", { context: "## Today so far\ncoffee", notes: [] });
+    const asked = await p("claude-ask", { text: "is magnesium worth it for my sleep?" }) as { asks: { id: string }[] };
+    const id = asked.asks[0].id;
+    const list = await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "healthos_asks", arguments: {} } } }) as { result: { content: { text: string }[] } };
+    expect(list.result.content[0].text).toContain(`[askId ${id}]`);
+    await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "healthos_post", arguments: { kind: "answer", title: "Magnesium and your sleep", text: "Your nights with it…", askId: id } } } });
+    await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "healthos_post", arguments: { kind: "morning", title: "Morning", text: "Slept 7:32." } } } });
+    const got = await p("claude-posts", {}) as { posts: { kind: string; title: string; askId?: string }[]; asks: { done?: number }[] };
+    expect(got.posts.map((x) => [x.kind, x.title])).toEqual([["answer", "Magnesium and your sleep"], ["morning", "Morning"]]);
+    expect(got.asks[0].done).toBe(now);
+    const bad = await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "healthos_post", arguments: { kind: "poem", title: "x", text: "y" } } } }) as { error?: unknown };
+    expect(bad.error).toBeTruthy();
+  });
+});
+
+describe("/mcp with the secret in a header (a scheduled Claude task, PLAN 234)", () => {
+  it("Authorization: Bearer <account>.<secret> works like the secret in the path; nothing at all is refused", async () => {
+    const { handleClaude } = await import("./index");
+    const seen: string[] = [];
+    const BAND = { idFromName: (n: string) => n, get: (id: unknown) => ({ fetch: async (r: Request) => { seen.push(`${String(id)} ${new URL(r.url).pathname}`); return Response.json({ jsonrpc: "2.0", id: 1, result: {} }); } }) };
+    const msg = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" });
+    const s = "c".repeat(48);
+    const a = await handleClaude(new Request("https://h/mcp", { method: "POST", headers: { authorization: `Bearer u1.${s}` }, body: msg }), { BAND } as never);
+    expect(a.status).toBe(200); expect(seen).toEqual(["u1 /claude-mcp"]);
+    expect((await handleClaude(new Request("https://h/mcp", { method: "POST", body: msg }), { BAND } as never)).status).toBe(401);
+  });
+});

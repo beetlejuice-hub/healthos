@@ -12,6 +12,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { fromRow, type TempoItem } from "./tempoday";
+import { dueOn, recOf, rowFor } from "./tempohabits";
 import { localDay } from "./time";
 
 export const TEMPO = {
@@ -26,14 +27,31 @@ const tempo = () => (client ??= createClient(TEMPO.url, TEMPO.key, { auth: { per
 
 export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?: string; items: TempoItem[]; at?: number; error?: string };
 let state: TempoDayState = { status: "loading", items: [] };
+let madeFor = "";
 const subs = new Set<(s: TempoDayState) => void>();
 const set = (s: TempoDayState) => { state = s; subs.forEach((f) => f(s)); };
 
 export async function refreshTempo(now = Date.now()): Promise<void> {
   const { data: { session } } = await tempo().auth.getSession();
   if (!session) { set({ status: "off", items: [] }); return; }
-  const { data, error } = await tempo().from("items").select("id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end").eq("day", localDay(now));
+  const day = localDay(now);
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id";
+  let { data, error } = await tempo().from("items").select(cols).eq("day", day);
   if (error) { set({ ...state, status: "error", email: session.user.email, error: error.message }); return; }
+  // today's habits, made here too (PLAN 234: Tempo needn't be opened for them) — once a day per phone
+  if (madeFor !== day) {
+    madeFor = day;
+    try {
+      const [recs, ex] = await Promise.all([tempo().from("recurrences").select("*").eq("active", true), tempo().from("recurrence_exceptions").select("recurrence_id,day")]);
+      const due = dueOn((recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)), day, (data ?? []).map((r) => (r as { recurrence_id: string | null }).recurrence_id),
+        { excused: new Set((ex.data ?? []).map((r) => `${(r as { recurrence_id: string }).recurrence_id}|${(r as { day: string }).day}`)) });
+      if (due.length) {
+        // one at a time: Tempo's unique index (a habit once a day) turns a copy Tempo made meanwhile into a harmless refusal
+        for (const r of due) await tempo().from("items").insert(rowFor(r, day, session.user.id));
+        ({ data, error } = await tempo().from("items").select(cols).eq("day", day));
+      }
+    } catch { /* habits are Tempo's on a bad day; the plan still shows */ }
+  }
   set({ status: "ok", email: session.user.email, items: (data ?? []).map((r) => fromRow(r as Record<string, unknown>)), at: now });
 }
 

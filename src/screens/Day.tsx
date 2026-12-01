@@ -25,6 +25,7 @@ import { localDay } from "../lib/time";
 import { Pad, UsualPicker, useStackCount } from "../components/TodayParts";
 import { HowNow } from "../components/HowNow";
 import { Stack } from "./Today";
+import { FromClaude } from "../components/FromClaude";
 import { colorOf, DIAL, dialArcs, pointAt, type Arc } from "../lib/dial";
 import { flowOf } from "../lib/flow";
 import { hrvStatus } from "../lib/strain";
@@ -156,6 +157,9 @@ export function Day() {
 
       {/* the four numbers that matter, each one tap from its detail */}
       <Tiles blocks={blocks} tn={tn} band={band} day={day} dayStart={dayStart} now={now} liveBpm={liveBpm} phoneToday={phoneToday} line={line} usual={usual} kcal={kcal} kcalGoal={goals.kcal} caf={caf} />
+
+      {/* what Claude wrote on his plan (PLAN 234) */}
+      <FromClaude now={now} />
 
       {/* logging, one tap (Today's pad) */}
       <Pad now={now} stack={stack} onPickUsual={() => setPanel("usual")} onOpen={(id) => setPanel(panel === id ? null : (id as "stack" | "feel"))} />

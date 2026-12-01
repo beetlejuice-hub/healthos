@@ -101,6 +101,9 @@ export type DescribedItem = {
   /** Food: per 100 g, for its Nutri-Score in the food score (PLAN 139) — sugar, saturated fat, salt, fibre in g, `fvl` % that's
    *  fruit/veg/legumes. Left out for oils, butter, nuts and seeds (their own table in the formula). */
   nutri?: { sugar: number; satFat: number; salt: number; fiber: number; fvl: number; redMeat: boolean; cheese: boolean };
+  /** Food: per 100 g (PLAN 234) — sodium, potassium, magnesium, calcium, iron, zinc, vitamin C in mg; vitamin D, B12, folate in
+   *  µg; omega-3 in g. */
+  micro?: Partial<Record<import("../micros").MicroKey, number>>;
   /** Drink: one serving as described. */
   drink?: { ml: number; caffeineMg: number; alcoholG: number; kcal: number };
   confidence: "high" | "medium" | "low";
@@ -303,6 +306,7 @@ export const SCHEMAS: Record<Exclude<Task, "supplement" | "digest" | "chat" | "n
       kind: { type: "string", enum: ["food", "drink"] }, name: str, amount: str,
       per100: obj({ kcal: num, p: num, c: num, f: num }), unit: obj({ name: str, g: num }), count: num,
       nutri: obj({ sugar: num, satFat: num, salt: num, fiber: num, fvl: num, redMeat: { type: "boolean" }, cheese: { type: "boolean" } }),
+      micro: obj({ sodium: num, potassium: num, magnesium: num, calcium: num, iron: num, zinc: num, vitC: num, vitD: num, b12: num, folate: num, omega3: num }),
       drink: obj({ ml: num, caffeineMg: num, alcoholG: num, kcal: num }),
       confidence: { type: "string", enum: ["high", "medium", "low"] }, note: str,
     }, ["kind", "name", "amount", "confidence", "note"])),
@@ -311,6 +315,8 @@ export const SCHEMAS: Record<Exclude<Task, "supplement" | "digest" | "chat" | "n
   review: obj({ title: str, summary: str, notices: arr(obj({ title: str, text: str, measure: str })), next: arr(obj({ what: str, why: str })), remember: arr(str),
     checks: arr(obj({ id: str, verdict: { type: "string", enum: ["noise", "obvious"] }, why: str })) }, ["title", "summary", "notices", "next", "remember"]),
 };
+
+import { microOk } from "../micros";
 
 /* ------------------------------------------------------------------ prompts */
 
@@ -429,6 +435,7 @@ Use "goes with", never "causes". No medical advice; anything health-worrying →
 Task: turn a description and/or photo of food or drink into items with nutrition values. Rules:
 - Split a meal into its parts when they're logged separately (toast and butter), keep a dish whole when it's one thing (lasagne).
 - Food: give values per 100 g from typical reference data (USDA-style), the everyday unit the user would count it in (slice, piece, cup, plate…) with its weight in grams, and how many units were described. kcal must be close to 4·protein + 4·carbs + 9·fat.
+- Food: also micro, per 100 g like per100 (owner: "track micronutrients … w the help of ai food logging and estimates") — sodium, potassium, magnesium, calcium, iron, zinc, vitC in mg; vitD, b12, folate in µg; omega3 (EPA+DHA+ALA) in g. Typical reference values (USDA FoodData Central for the dish's ingredients); 0 where there's essentially none. Leave micro out only when you can't tell what's in it.
 - Food: also nutri, per 100 g like per100 — sugar, saturated fat, salt and fibre in grams, fvl = % of the food that's fruit, vegetables or legumes (potatoes and nuts don't count), redMeat (beef, pork, lamb or products of them), cheese. Typical reference values; leave nutri out for oils, butter, nuts and seeds.
 - Drink: one serving as described: ml, caffeine mg, alcohol grams (ml × ABV × 0.789), kcal. Café drinks vary a lot — assume the typical café size in Hungary/Europe unless told otherwise, and say what you assumed in the note.
 - Photo: estimate portions from plate/cup size; say what you assumed. Use "low" confidence when portions are guesses.
@@ -514,7 +521,8 @@ export function checkDescribe(a: DescribeAnswer): { items: DescribedItem[]; drop
     if (it.kind === "food") {
       const ok = it.per100 && labelOk(it.per100) && it.unit && isNum(it.unit.g) && it.unit.g >= 1 && it.unit.g <= 1500 && isNum(it.count) && it.count > 0 && it.count <= 50;
       // nutrients that don't fit the label are left off (the food stays; it just isn't graded)
-      (ok ? items.push(nutriOk(it) ? it : { ...it, nutri: undefined }) : dropped.push(it.name));
+      // micronutrients out of any sane range are left off too (PLAN 234)
+      (ok ? items.push({ ...(nutriOk(it) ? it : { ...it, nutri: undefined }), ...(it.micro && !microOk(it.micro) ? { micro: undefined } : {}) }) : dropped.push(it.name));
     } else {
       const d = it.drink;
       const ok = d && isNum(d.ml) && d.ml > 0 && d.ml <= 2000 && isNum(d.caffeineMg) && d.caffeineMg >= 0 && d.caffeineMg <= 600 && isNum(d.alcoholG) && d.alcoholG >= 0 && d.alcoholG <= d.ml * 0.6 * 0.789 + 0.5 && isNum(d.kcal) && d.kcal >= 0 && d.kcal <= 2000;

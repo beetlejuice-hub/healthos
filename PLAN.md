@@ -4547,3 +4547,19 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      Settings → Claude: the link and the 3 steps. Tests: mcp, worker (wrong link, the snapshot served, notifications
      202, batches), e2e claude. Not tried from the real Claude app here.
    - e2e: day (+ plan, move, delete, start from the line, focus), phonetime, spot, claude.
+
+234. [x] **Habits in Day, You by what you do, food deeper, reads on his Claude plan** (owner, 1 Dec: "1 do · 3 YES · 4
+   YES" + "also can do research in the sub too, not api … almost everything")
+   - **Habits**: lib/tempohabits (Tempo's dueOn rules, copied) — today's habit copies made from HealthOS when Tempo hasn't
+     opened the day (Tempo's unique index stops doubles). e2e day.
+   - **You, by what you do**: lib/bydoing — how he feels after each kind of thing (the check-in at its end, mood/energy/
+     focus together, against all his check-ins; from 5 blocks; "clear" only past 2 SE), work by time of day, his heart
+     over resting in each. A planted effect found, a null control calls nothing (≤ 3 of 60). Card on Trends; e2e bydoing.
+   - **Food deeper**: lib/micros — fibre + 11 micronutrients per 100 g (Food.micro) from labels (Open Food Facts
+     microOf) and the AI's describe estimate (schema + prompt + range checks), plus the stack (name + dose → amount,
+     D3 IU → µg); day totals against reference intakes with coverage said (a gap in the data isn't "low"); low most days
+     only on well-covered days. Card on Fuel; e2e nutrients.
+   - **Reads on his Claude plan**: MCP tools healthos_asks + healthos_post (morning / evening / week / research /
+     answer); /mcp also takes the secret as Authorization: Bearer; Settings → Claude "Reads on my Claude plan" turns the
+     app's API reads off (digest, night, reviews, dive, research); Day's "From Claude" card shows what was posted and
+     takes a question for the next run. The scheduled Claude task is set up once his connector exists in the Claude app.

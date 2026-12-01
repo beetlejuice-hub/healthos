@@ -3101,3 +3101,45 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .dv-planact .dv-del { color: var(--hr) !important; }
 .dv-move { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-ink-2); }
 .dv-move input { min-height: 40px; border-radius: 10px; border: 0; background: var(--c-card-2); color: var(--c-ink); padding: 0 8px; font: 500 14px var(--f-bar), var(--f-sans); }
+
+/* You, by what you do (PLAN 234) */
+.bd-after { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bd-after li { display: grid; grid-template-columns: 110px 1fr 44px; gap: 4px 10px; align-items: center; font-size: 14px; }
+.bd-after li small { grid-column: 1 / -1; margin-top: -4px; font-size: 12px; color: var(--i-ink-2, var(--c-ink-2)); }
+.bd-after li[data-clear="false"] .bd-bar i { opacity: .45; }
+.bd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-bar { position: relative; height: 10px; }
+.bd-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--i-line-2, var(--c-track)); }
+.bd-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.bd-v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bd-line { margin: 12px 0 0; font-size: 14px; }
+.bd-heart { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13.5px; }
+.bd-heart > b { width: 100%; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* What's in it (PLAN 234) */
+.nu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nu-list li { display: grid; grid-template-columns: 92px 1fr 44px; gap: 2px 10px; align-items: center; font-size: 14px; }
+.nu-list li small { grid-column: 2 / -1; font-size: 12px; color: var(--i-ink-2, var(--c-ink-2)); margin-top: -2px; }
+.nu-track { position: relative; height: 8px; border-radius: 4px; background: var(--i-line, var(--c-track)); overflow: hidden; }
+.nu-track i { position: absolute; top: 0; bottom: 0; }
+.nu-food { left: 0; background: var(--ok); }
+.nu-supp { background: var(--supp); }
+.nu-track em { position: absolute; left: 66.7%; top: 0; bottom: 0; width: 1px; background: var(--i-ink, var(--c-ink)); opacity: .7; }
+.nu-list li[data-tone="low"] .nu-pct { color: var(--hr); }
+.nu-list li[data-tone="over"] .nu-pct { color: var(--warn); }
+.nu-list li[data-tone="over"] .nu-food { background: var(--warn); }
+.nu-pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nu-low { margin: 12px 0 0; font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.nu-low small { font-weight: 400; color: var(--i-ink-2, var(--c-ink-2)); }
+
+/* From Claude (PLAN 234) */
+.dv-claude { display: grid; gap: 8px; padding: 14px; border-radius: 18px; background: var(--c-card); }
+.dv-claude .dv-lab em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--c-dim); font-weight: 400; margin-left: 4px; }
+.dv-claude ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dv-claude li > button { all: unset; cursor: pointer; display: grid; gap: 2px; width: 100%; padding: 8px 10px; border-radius: 12px; background: var(--c-card-2); box-sizing: border-box; }
+.dv-claude li > button small { font-size: 12px; color: var(--c-ink-2); }
+.dv-claude li > button b { font-size: 15px; font-weight: 600; }
+.dv-claude-body { padding: 6px 10px 2px; font-size: 14.5px; line-height: 1.45; }
+.dv-claude .dv-calm { margin: 0; }
+.cc-via { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; font-size: 14px; line-height: 1.4; }
+.cc-via input { margin-top: 3px; width: 20px; height: 20px; flex: none; }

@@ -338,28 +338,30 @@ export function useAiAuto(userId: string | undefined) {
       if (!bandSettled() || !syncSettled()) return;
       const now = new Date(), h = now.getHours(), today = localDay(now.getTime()), ai = getState().ai;
       const rated = getState().entries.some((e) => e.kind === "sleep" && e.rating != null && localDay(e.at) === today);
-      const target = digestDue(now.getTime(), ai.digest, nightIn(bandNow()?.sleep, rated, now.getTime()));
+      // PLAN 234: on "reads on my Claude plan" the scheduled Claude task writes them — the app's API reads stay quiet
+      const viaClaude = getState().settings.readsVia === "claude";
+      const target = viaClaude ? null : digestDue(now.getTime(), ai.digest, nightIn(bandNow()?.sleep, rated, now.getTime()));
       if (target) void makeDigest(target);
       // Your day, read back: tonight from 21:00 (past midnight still tonight, until 04:00); or the next morning if the app
       // wasn't opened that evening (lib/ai/nightread). Asked for second, in the reads' own line (22 Oct).
-      const back = nightDue(now.getTime(), ai.night?.day, loggedOn);
+      const back = viaClaude ? null : nightDue(now.getTime(), ai.night?.day, loggedOn);
       if (back) void makeNight(back);
       // …and once more, on its own, when food logged since moved the day a lot (a dinner logged after it with the 19:00
       // chip) — half an hour after it was written, so a meal logged item by item is in
       const n = ai.night;
-      if (!back && n && eveningOf(now.getTime()) === n.day && (n.redone ?? 0) < STALE.redoMax && now.getTime() - n.at >= STALE.redoAfterMin * 60_000
+      if (!viaClaude && !back && n && eveningOf(now.getTime()) === n.day && (n.redone ?? 0) < STALE.redoMax && now.getTime() - n.at >= STALE.redoAfterMin * 60_000
         && nightStale(n, getState().entries)?.redo) void redoNight(n.day);
       // the reads bring the questions; only a day without any gets them from the cheap call (PLAN 156)
       if (h >= 13 && h < 21 && ai.questions?.day !== today) void makeQuestions(today);
       // The week just gone from Monday 06:00, the month just gone from the 1st (PLAN 65).
-      for (const d of dueReviews(now.getTime(), (ai.reviews ?? []).map((r) => `${r.kind}:${r.key}`))) void makeReview(d);
+      if (!viaClaude) for (const d of dueReviews(now.getTime(), (ai.reviews ?? []).map((r) => `${r.kind}:${r.key}`))) void makeReview(d);
       // the weekly deep dive, from Sunday 09:00 (PLAN 160)
-      const dive = diveDue(now.getTime(), ai.dive, getState().entries);
+      const dive = viaClaude ? null : diveDue(now.getTime(), ai.dive, getState().entries);
       if (dive) void makeDive(dive);
       // the app's own research: one topic a day at most, on its own small budget (PLAN 192) — on its own, so a dive that
       // keeps failing doesn't hold it up
       const next = researchNow(now.getTime());
-      if ("topic" in next) void makeResearch(next.topic);
+      if (!viaClaude && "topic" in next) void makeResearch(next.topic);
       // an experiment that ended gets its verdict (PLAN 160) — the 120 days of facts only when one might be due
       const st = getState();
       xpAutoRun(today);
@@ -397,7 +399,9 @@ const unseen = (x: { at?: number; seen?: number }) => !x.seen || (x.at != null &
  * that its adding tips and advices"). Each item opens on its own: two sentences, what to do today, the 14 days drawn
  * from his own data, the source.
  */
-export function MorningRead() {
+/** On "reads on my Claude plan" (PLAN 234) the reads come on Day, from Claude — not here. */
+export function MorningRead() { return useStore((s) => s.settings.readsVia) === "claude" ? null : <MorningReadApp />; }
+function MorningReadApp() {
   const d = useStore((s) => s.ai.digest), night = useStore((s) => s.ai.night);
   const today = localDay(Date.now());
   // folded every time Today opens; highlighted until you've opened it once (owner, 16 Oct: "collapsed at default … a
@@ -437,7 +441,8 @@ export function MorningRead() {
  * The nightly read-back (owner, 2 Oct): what happened, how your own notes read, and one or two small
  * things to try tomorrow. Shown from when it's written until noon the next day.
  */
-export function NightRead() {
+export function NightRead() { return useStore((s) => s.settings.readsVia) === "claude" ? null : <NightReadApp />; }
+function NightReadApp() {
   const n = useStore((s) => s.ai.night), morning = useStore((s) => s.ai.digest);
   const entries = useStore((s) => s.entries);
   // folded every time Today opens, highlighted until opened (owner, 16 Oct: "the your day, read back cannot be made

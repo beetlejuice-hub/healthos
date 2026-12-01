@@ -26,6 +26,9 @@ export type Food = {
   note?: string;
   /** Per 100 g, for its Nutri-Score (PLAN 139): sugar, saturated fat, salt, fibre in g; `fvl` fruit/veg/legumes %. */
   nutri?: { sugar: number; satFat: number; salt: number; fiber: number; fvl?: number; redMeat?: boolean; cheese?: boolean };
+  /** Per 100 g (PLAN 234): minerals and vitamins — sodium, potassium, magnesium, calcium, iron, zinc, vitamin C in mg;
+   *  vitamin D, B12, folate in µg; omega-3 in g. Only the ones known (a label, the AI's estimate); see lib/micros. */
+  micro?: Partial<Record<import("./micros").MicroKey, number>>;
   /** Its Nutri-Score as Open Food Facts gives it (packaged products). */
   grade?: "a" | "b" | "c" | "d" | "e";
   /** Why it has no Nutri-Score here: drinks and fats/oils/nuts have their own tables in the formula. */
