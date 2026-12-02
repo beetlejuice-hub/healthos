@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pace, startNext } from "./startnext";
+import { missCounts, morningOf, pace, startNext } from "./startnext";
 import type { TempoItem } from "./tempoday";
 
 const b = (id: string, start: number | null, dur: number, x: Partial<TempoItem> = {}): TempoItem =>
@@ -24,7 +24,7 @@ describe("startNext", () => {
   it("puts the most-skipped habits first when nothing is due, the rarest on top", () => {
     const r = startNext(day, H(14, 10), miss);
     expect(r[0].item.title).toBe("Wall-stare");
-    expect(r[0].why).toBe("the one you skip most: 0 of 14 · fits before Lunch break");
+    expect(r[0].why).toBe("the one you skip most: done 0 of 14 · fits before Lunch break");
     expect(r.slice(0, 6).map((p) => p.item.title)).toEqual(["Wall-stare", "fahordas", "Scroll", "Business schemes", "GYM", "Lunch break"]);
     expect(r.find((p) => p.item.title === "Buffer")).toBeUndefined();
     expect(r.find((p) => p.item.title === "Morning routine")).toBeUndefined();
@@ -44,6 +44,7 @@ describe("startNext", () => {
     expect(r.map((p) => [p.item.title, p.tier])).toEqual([["Key", 3], ["Short", 4], ["Late thing", 5], ["Big", 5]]);
     expect(r[1].why).toBe("fits before Key");
     expect(r[3].why).toBe("no set time");
+    expect(r[2].why).toBe("at 20:00"); // timed after Key: it doesn't "fit before" it
   });
   it("a habit done often isn't pushed, and too few days don't count", () => {
     const r = startNext([b("Read", H(22), 30, { recurrenceId: "r" }), b("New", H(21), 30, { recurrenceId: "n" })], H(16), { r: { done: 10, planned: 14 }, n: { done: 0, planned: 2 } });
@@ -71,5 +72,19 @@ describe("pace", () => {
     const usual = Array.from({ length: 24 }, (_, h) => (h < 12 ? 0 : 1)); // by the end of each hour: all eaten 12–13
     expect(pace("atLeast", 0, 160, H(12, 30), { usual }).byNow).toBe(80);
     expect(pace("atLeast", 0, 160, H(13), { usual }).byNow).toBe(160);
+  });
+});
+
+describe("missCounts and morningOf", () => {
+  it("counts each habit's copies and the done ones, not buffers or second pieces", () => {
+    const m = missCounts([b("a", 0, 10, { recurrenceId: "r", state: "done" }), b("a", 0, 10, { recurrenceId: "r" }), b("a2", 0, 10, { recurrenceId: "r", parentId: "a" }), b("x", 0, 10)]);
+    expect(m).toEqual({ r: { done: 1, planned: 2 } });
+  });
+  it("the morning routine waits for you till noon, even past its time; not the job", () => {
+    const items = [b("Job", H(7), 480, { recurrenceId: "j", locked: true }), b("Morning routine", H(7, 30), 30, { recurrenceId: "m" }), b("Reading", H(22), 30, { recurrenceId: "r" })];
+    expect(morningOf(items, H(7, 32))?.title).toBe("Morning routine");
+    expect(morningOf(items, H(9, 40))?.title).toBe("Morning routine");
+    expect(morningOf(items, H(12, 5))).toBeNull();
+    expect(morningOf([{ ...items[1], state: "done" }], H(8))).toBeNull();
   });
 });

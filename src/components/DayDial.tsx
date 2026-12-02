@@ -1,9 +1,10 @@
 /**
- * The dial (PLAN 243; owner, 2 Dec, on prototypes/home-rethink.html: "I like B and A's focus timer"). The whole 24 hours on
- * one face, midnight at the bottom, noon at the top: last night's sleep as the dark arc, each block on the ring in its
- * colour (done ones thin, missed red), the amber hand at now, a dashed line across the free time to the next block, and
- * the next two named outside the ring. The centre is the focus timer: while something runs, its time left with a ring
- * filling as it goes (tap it for Focus); otherwise the clock and what's next. Tap an arc to edit that block.
+ * The dial, while a block runs (PLAN 244; owner, 2 Dec: "dial is 2+3 as u chose … make sure w the dial it looks nice and
+ * it wont be cramped (text)"). Plan & did (2) with the Time Timer (3): the whole 24 hours, midnight at the bottom, noon
+ * at the top. Outside, the plan as the morning meant it (done ones dimmed, missed red); inside, what really happened
+ * (last night's sleep, every block in its colour, the phone as a thin coral line); the amber hand at now. In the middle
+ * the running block's time left as a slice that shrinks clockwise from 12, around a solid disc that holds the words —
+ * big enough for a two-line name. Tap the centre for Focus, an arc to edit that block.
  */
 
 import type { CSSProperties } from "react";
@@ -11,7 +12,9 @@ import type { Block } from "../lib/dayline";
 import { colorOf } from "../lib/dial";
 import type { PhoneSession } from "../lib/phone";
 
-const MIN = 60_000, S = 330, C = S / 2, R = 128, W = 22;
+const MIN = 60_000, S = 330, C = S / 2;
+/** The rings, outside in: the plan, what happened, the phone; then the slice and the disc with the words. */
+export const DIAL = { plan: 138, planW: 12, did: 116, didW: 18, phone: 103, slice: 97, disc: 74 } as const;
 const ang = (min: number) => (min / 1440) * 2 * Math.PI + Math.PI / 2; // 0:00 at the bottom
 const pt = (r: number, min: number): [number, number] => [C + r * Math.cos(ang(min)), C + r * Math.sin(ang(min))];
 /** An arc from minute a to b (minutes after this midnight; negative is last night). */
@@ -20,72 +23,65 @@ export function arcD(r: number, a: number, b: number): string {
   const [x1, y1] = pt(r, a), [x2, y2] = pt(r, Math.min(b, a + 1439.9));
   return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${b - a > 720 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
-const hmm = (m: number) => `${Math.floor(m / 60)}:${String(Math.max(0, Math.round(m)) % 60).padStart(2, "0")}`;
-const inWords = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ""}` : `${m} min`);
-const shortName = (t: string) => { const w = t.split(/[\s,:]+/)[0]; return w.length > 12 ? `${w.slice(0, 11)}…` : w; };
-const clockOf = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+/** The time-left slice: from 12 o'clock clockwise, `frac` of the circle, between the disc and `r`. */
+export function sliceD(frac: number, r: number = DIAL.slice, r0: number = DIAL.disc): string {
+  const f = Math.max(0, Math.min(0.9999, frac));
+  if (f <= 0) return "";
+  const a = f * 2 * Math.PI, sx = (rr: number) => C + rr * Math.sin(a), sy = (rr: number) => C - rr * Math.cos(a), big = f > 0.5 ? 1 : 0;
+  return `M${C} ${C - r} A${r} ${r} 0 ${big} 1 ${sx(r).toFixed(1)} ${sy(r).toFixed(1)} L${sx(r0).toFixed(1)} ${sy(r0).toFixed(1)} A${r0} ${r0} 0 ${big} 0 ${C} ${C - r0} Z`;
+}
+const hmm = (m: number) => `${Math.floor(Math.abs(m) / 60)}:${String(Math.round(Math.abs(m)) % 60).padStart(2, "0")}`;
 
-export type DialRun = { title: string; leftMin: number | null; totalMin: number | null; inMin: number; paused: boolean; color: string };
-export type DialNext = { title: string; inMin: number; at: number; free: boolean };
-/** A block whose time has come and that hasn't been started: the centre asks about it. */
-export type DialDue = { title: string; lateMin: number; durMin: number };
+export type DialRun = { title: string; leftMin: number | null; totalMin: number | null; inMin: number; paused: boolean; color: string; /** a short line on top: the break, the 2nd run */ note?: string };
+/** A block as the morning planned it (minutes after midnight). */
+export type DialPlan = { id: string; title: string; cat: string; from: number; to: number; state: "plan" | "done" | "missed" | "skipped" | "running" };
 
-export function DayDial({ blocks, missed, sleep, phone, dayStart, now, run, due, next, nextId, onArc, onCentre }: {
-  blocks: Block[]; missed: Set<string>; sleep: { start: number; end: number; min: number } | null; phone: PhoneSession[] | null;
-  dayStart: number; now: number; run: DialRun | null; due?: DialDue | null; next: DialNext | null; nextId: string | null;
-  onArc: (b: Block) => void; onCentre: () => void;
+export function DayDial({ plan, blocks, sleep, phone, dayStart, now, run, onArc, onCentre }: {
+  plan: DialPlan[]; blocks: Block[]; sleep: { start: number; end: number } | null; phone: PhoneSession[] | null;
+  dayStart: number; now: number; run: DialRun; onArc: (tempoId: string | undefined) => void; onCentre: () => void;
 }) {
   const m = (t: number) => (t - dayStart) / MIN, nowMin = m(now);
-  const [hx, hy] = pt(R - 16, nowMin), [hx2, hy2] = pt(R + 16, nowMin), [dx, dy] = pt(R, nowMin);
-  const named = blocks.filter((b) => b.state === "plan" && b.tempoId && !missed.has(b.tempoId) && b.from >= now - 5 * MIN).sort((a, b) => a.from - b.from).slice(0, 2);
-  const lastMiss = blocks.filter((b) => b.tempoId && missed.has(b.tempoId)).at(-1);
-  const lab = (min: number, s: string, cls: string, key: string) => {
-    const [x, y] = pt(176, min), c = Math.cos(ang(min));
-    return <text key={key} x={x} y={y} className={`dd-lab ${cls}`} textAnchor={c > 0.2 ? "start" : c < -0.2 ? "end" : "middle"} dominantBaseline="middle">{s}</text>;
-  };
-  const nextBlock = blocks.find((b) => b.tempoId === nextId);
-  // the focus ring inside: how far through the running block (its planned length), or empty with no timer
-  const frac = run && run.totalMin ? Math.max(0, Math.min(1, run.leftMin != null ? 1 - run.leftMin / run.totalMin : run.inMin / run.totalMin)) : 0, L = 2 * Math.PI * 100;
-  const runBlock = blocks.find((b) => b.state === "running");
+  const [hx, hy] = pt(DIAL.did - 14, nowMin), [hx2, hy2] = pt(DIAL.plan + 10, nowMin), [dx, dy] = pt(DIAL.plan, nowMin);
+  // the slice: what's left of the planned length; with no timer, how far into the hour it is
+  const frac = run.totalMin && run.leftMin != null ? Math.max(0, run.leftMin) / run.totalMin : run.leftMin == null ? (run.inMin % 60) / 60 : 0;
+  const did = blocks.filter((b) => b.state === "done" || b.state === "running");
+  const over = run.leftMin != null && run.leftMin < 0;
   return (
-    <div className="dd" data-running={run ? "1" : undefined}>
-      <svg viewBox="-66 -20 462 370" role="img" aria-label="Your day as a 24-hour clock: midnight at the bottom, noon at the top">
-        <path d={arcD(R, 0, 1439.9)} fill="none" stroke="var(--dd-track)" strokeWidth={W} />
-        {sleep && <path d={arcD(R, m(sleep.start), m(sleep.end))} fill="none" stroke="var(--dd-sleep)" strokeWidth={W} className="dd-sleep"><title>Sleep</title></path>}
-        {Array.from({ length: 24 }, (_, h) => { const [x1, y1] = pt(146, h * 60), [x2, y2] = pt(h % 6 ? 150 : 153, h * 60); return <line key={h} x1={x1} y1={y1} x2={x2} y2={y2} className={h % 6 ? "dd-tick" : "dd-tick big"} />; })}
-        {[[0, "0"], [360, "6"], [720, "12"], [1080, "18"]].map(([mm, s]) => { const [x, y] = pt(161, +mm); return <text key={s} x={x} y={y} className="dd-hour" textAnchor="middle" dominantBaseline="middle">{s}</text>; })}
-        {blocks.map((b) => {
-          const a = m(b.from), z = b.to != null ? m(b.to) : nowMin;
-          const miss = !!b.tempoId && missed.has(b.tempoId), done = b.state === "done", skip = b.state === "skipped";
-          const d = arcD(R, a + 2, Math.max(a + 3, z - 2));
+    <div className="dd" data-running="1">
+      <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label="Your day as a 24-hour clock: the plan outside, what happened inside, the time left in the middle">
+        <path d={arcD(DIAL.plan, 0, 1439.9)} fill="none" stroke="var(--dd-track)" strokeWidth={DIAL.planW} />
+        <path d={arcD(DIAL.did, 0, 1439.9)} fill="none" stroke="var(--dd-track)" strokeWidth={DIAL.didW} />
+        {[[0, "0"], [360, "6"], [720, "12"], [1080, "18"]].map(([mm, s]) => { const [x, y] = pt(156, +mm); return <text key={s} x={x} y={y} className="dd-hour" textAnchor="middle" dominantBaseline="middle">{s}</text>; })}
+        {plan.map((p) => {
+          const d = arcD(DIAL.plan, p.from + 2, Math.max(p.from + 3, p.to - 2));
           if (!d) return null;
-          const col = miss ? "var(--miss)" : colorOf(b);
-          return <path key={b.id} d={d} fill="none" stroke={col} strokeWidth={done || skip ? 10 : W} strokeOpacity={done ? 0.55 : skip ? 0.25 : 1}
-            className={`dd-arc${b.state === "running" ? " now" : ""}${miss ? " miss" : ""}`} data-state={miss ? "missed" : b.state} onClick={() => onArc(b)}><title>{b.title}</title></path>;
+          const col = p.state === "missed" ? "var(--miss)" : colorOf({ cat: p.cat, title: p.title, state: "plan" });
+          return <path key={p.id} d={d} fill="none" stroke={col} strokeWidth={DIAL.planW} strokeOpacity={p.state === "done" || p.state === "skipped" ? 0.45 : 1}
+            className={`dd-arc dd-plan${p.state === "missed" ? " miss" : ""}`} data-state={p.state} onClick={() => onArc(p.id)}><title>{p.title}</title></path>;
         })}
-        {run && runBlock && run.leftMin != null && run.leftMin > 3 && <path d={arcD(R, nowMin, nowMin + run.leftMin - 2)} fill="none" stroke={run.color} strokeOpacity="0.28" strokeWidth={W} className="dd-left" />}
-        {nextBlock && <path d={arcD(R + 14, m(nextBlock.from) + 2, m(nextBlock.to ?? nextBlock.from) - 2)} fill="none" stroke={colorOf(nextBlock)} strokeWidth="3" strokeLinecap="round" className="dd-nextmark" />}
-        {(phone ?? []).map((s) => { const d = arcD(R - 16, m(s.from), m(s.to ?? now)); return d ? <path key={s.from} d={d} fill="none" stroke="var(--hr)" strokeWidth="4" className="dd-phone"><title>{s.app}</title></path> : null; })}
-        {next?.free && nextBlock && m(nextBlock.from) - nowMin > 12 && <path d={arcD(R, nowMin + 8, m(nextBlock.from) - 4)} fill="none" stroke="var(--dd-gap)" strokeWidth="2" strokeDasharray="3 5" />}
-        {named.map((b, k) => lab((m(b.from) + m(b.to ?? b.from)) / 2, `${shortName(b.title)} ${clockOf(b.from)}`, k ? "second" : "first", b.id))}
-        {lastMiss && lab((m(lastMiss.from) + m(lastMiss.to ?? lastMiss.from)) / 2, "missed", "miss", "miss")}
-        {run && <>
-          <circle cx={C} cy={C} r="100" fill="none" stroke="var(--dd-track)" strokeWidth="5" />
-          <circle cx={C} cy={C} r="100" fill="none" stroke={run.color} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${(L * frac).toFixed(1)} ${L.toFixed(1)}`} transform={`rotate(-90 ${C} ${C})`} className="dd-focus" />
-        </>}
-        <line x1={hx} y1={hy} x2={hx2} y2={hy2} stroke="var(--now)" strokeWidth="4" strokeLinecap="round" />
-        <circle cx={dx} cy={dy} r="7" fill="var(--now)" stroke="var(--c-bg)" strokeWidth="3" />
+        {sleep && <path d={arcD(DIAL.did, m(sleep.start), m(sleep.end))} fill="none" stroke="var(--dd-sleep)" strokeWidth={DIAL.didW} className="dd-sleep"><title>Sleep</title></path>}
+        {did.map((b) => {
+          const d = arcD(DIAL.did, m(b.from) + 1, Math.max(m(b.from) + 2, (b.to != null ? m(b.to) : nowMin) - 1));
+          return d ? <path key={b.id} d={d} fill="none" stroke={colorOf(b)} strokeWidth={DIAL.didW} className={`dd-arc dd-did${b.state === "running" ? " now" : ""}`} data-state={b.state} onClick={() => onArc(b.tempoId)}><title>{b.title}</title></path> : null;
+        })}
+        {(phone ?? []).map((s) => { const d = arcD(DIAL.phone, m(s.from), m(s.to ?? now)); return d ? <path key={s.from} d={d} fill="none" stroke="var(--hr)" strokeWidth="3" className="dd-phone"><title>{s.app}</title></path> : null; })}
+        <circle cx={C} cy={C} r={(DIAL.slice + DIAL.disc) / 2} fill="none" stroke="var(--dd-track)" strokeWidth={DIAL.slice - DIAL.disc} />
+        {!over && <path d={sliceD(frac)} fill={run.color} fillOpacity={run.paused ? 0.4 : 0.85} className="dd-slice" />}
+        <circle cx={C} cy={C} r={DIAL.disc} className="dd-disc" />
+        <line x1={hx} y1={hy} x2={hx2} y2={hy2} stroke="var(--now)" strokeWidth="3.5" strokeLinecap="round" />
+        <circle cx={dx} cy={dy} r="6" fill="var(--now)" stroke="var(--c-bg)" strokeWidth="2.5" />
       </svg>
-      <button type="button" className="dd-c" onClick={onCentre} aria-label={run ? `Focus on ${run.title}` : due ? `${due.title}: planned now, not started` : "The time now"} style={run ? { "--dd-run": run.color } as CSSProperties : undefined}>
-        {run ? <>
-          <span className="dd-k">{run.paused ? "On a break" : "Focus"}</span>
-          <b className="dd-t">{run.leftMin != null ? hmm(Math.abs(run.leftMin)) : hmm(run.inMin)}</b>
-          <span className="dd-on"><b>{run.title}</b>{run.leftMin == null ? "so far · no timer" : run.leftMin >= 0 ? `left of ${hmm(run.totalMin ?? 0)}` : `over · planned ${hmm(run.totalMin ?? 0)}`}</span>
-        </> : <>
-          <b className="dd-t">{clockOf(now)}</b>
-          {due ? <span className="dd-on dd-due"><b>{due.title}</b>{due.lateMin >= 2 ? `${inWords(due.lateMin)} late` : "planned now"}, not started</span> : next ? <span className="dd-on"><b>{next.title}</b>in <em>{inWords(next.inMin)}</em>{next.free ? " · free till then" : ""}</span> : <span className="dd-on">nothing else planned</span>}
-        </>}
+      <button type="button" className="dd-c" onClick={onCentre} aria-label={`Focus on ${run.title}`} style={{ "--dd-run": run.color } as CSSProperties}>
+        {(run.note || run.paused) && <span className="dd-k">{run.note ?? "On a break"}</span>}
+        <b className="dd-t" data-over={over || undefined}>{run.leftMin != null ? `${over ? "+" : ""}${hmm(run.leftMin)}` : hmm(run.inMin)}</b>
+        <span className="dd-name">{run.title}</span>
+        <span className="dd-sub">{run.leftMin == null ? "so far · no timer" : !over ? `left of ${hmm(run.totalMin ?? 0)}` : `over · planned ${hmm(run.totalMin ?? 0)}`}</span>
       </button>
     </div>
   );
 }
+
+/** The legend under the dial, in words. */
+export const DialKey = ({ plannedMin, doneMin }: { plannedMin: number; doneMin: number }) => (
+  <p className="dd-key">outside the plan · inside what happened{plannedMin ? <> · <b>{hmm(plannedMin)}</b> planned, <b>{hmm(doneMin)}</b> done</> : null}</p>
+);

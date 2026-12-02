@@ -203,6 +203,10 @@ export function Today() {
   useJournalReader(now); // PLAN 239: the AI reads the journal now and then
   const tile = (t: string) => setOpened((o) => (o === t ? null : t));
   const close = () => setOpened(null);
+  // today, recommended (PLAN 244): the last coffee that still leaves bedtime low
+  const cafWindow = latestDoseFor(doses.filter((d) => d.at <= now), bed, coffeeMg, CAF_SLEEP.lowBelowMg, s.settings.halfLifeMin);
+  const cafRecs = cafWindow != null && cafWindow > now ? [{ id: "coffee", title: `Last coffee by ${clock(quarterDown(cafWindow))}`, color: "var(--caf)",
+    sub: `bed ${clock(bed)} · a coffee after that still leaves ${CAF_SLEEP.lowBelowMg}+ mg in you at bedtime` }] : [];
   const story = useWeekStory(now);
   const [storyOpen, setStoryOpen] = useState(() => typeof location !== "undefined" && location.hash === "#today/story");
 
@@ -218,7 +222,9 @@ export function Today() {
       {/* PLAN 235: your day — the sun's path, what you're doing, Start / Done / Switch, the plan (Tempo inside) */}
       {/* PLAN 243 (owner, 2 Dec: "I like B and A's focus timer"): the dial, then the small log icons and last night's body,
           then the day from now — the reads, forecasts and comparisons live on Insights → Week now */}
-      <YourDay now={now} mid={<>
+      {/* PLAN 244: the morning card / Start next / the running dial, then the goal bars; last night sits under the
+          morning card before noon (with today's recommended), else further down */}
+      <YourDay now={now} lastNight={<BodyNow now={now} />} recs={cafRecs} mid={<>
         <Icons now={now} kcal={totals.kcal} stack={stack} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} onPickUsual={() => setPickUsual(true)} opened={opened} onTile={tile} />
         {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
         {opened === "stack" && <Stack now={now} onClose={close} />}
@@ -227,7 +233,6 @@ export function Today() {
         {/* the brief's things to do (the stack that's due, the session up next, Sunday's week); its reading lines went with
             "more about today" — last night is the numbers below */}
         <Brief quiet now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
-        <BodyNow now={now} />
         {/* PLAN 210: when the five look like a body working on something */}
         <BodyWatch now={now} />
       </>} />

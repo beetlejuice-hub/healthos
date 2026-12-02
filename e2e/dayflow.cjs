@@ -51,18 +51,18 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
   await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-nc'); await pg.waitForTimeout(400);
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.tt-next'); await pg.waitForTimeout(400);
   const it = (id) => items.find((x) => x.id === id);
 
   // behind: Thesis was due at 10:00
-  const due = (await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ');
-  check(`behind: Thesis due, 10 min late — said in the dial's centre (${due})`, /Thesis/.test(await pg.locator('.yd-nc').innerText()) && /Thesis ?10 min late, not started/.test(due));
+  const next = pg.getByRole('region', { name: 'Start next' }), due = (await next.innerText()).replace(/\s+/g, ' ');
+  check(`behind: Thesis first in Start next, 10 min late (${due.slice(0, 80)})`, await next.locator('.tt-title').innerText() === 'Thesis' && /Late/.test(await next.locator('.tt-tag').innerText()) && /10 min late/.test(await next.locator('.tt-why').innerText()));
   const chips = (await pg.locator('.yd-col .yd-chip button b').allInnerTexts()).filter((x) => ['Walk', 'Lunch', 'Read'].includes(x));
   check(`the day: Walk, Lunch, Read as blocks (${chips})`, JSON.stringify(chips) === '["Walk","Lunch","Read"]');
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
-  await pg.locator('.yd-nc .dv-btns .pill-btn.hi').click(); await pg.waitForTimeout(500);
+  await next.getByRole('button', { name: 'Start · 1 h 30 min' }).click(); await pg.waitForTimeout(500);
   check(`started at 10:10: Thesis at 10:10, Walk 11:30 → 11:45 (5 min air), Lunch stays 13:00 (${it('thesis').start_min} ${it('walk').start_min} ${it('lunch').start_min})`, it('thesis').start_min === 610 && it('walk').start_min === 705 && it('lunch').start_min === 780);
   check('…written with Tempo\'s own apply_reflow', writes.some((w) => w.t === 'apply_reflow' && w.body.moves.some((x) => x.id === 'walk')));
   const shift = await pg.locator('.yd-shift').innerText().catch(() => '');
@@ -79,12 +79,19 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.yd-shift button').click(); await pg.waitForTimeout(150);
   check('the note closes', await pg.locator('.yd-shift').count() === 0);
 
-  // No set time: Monday's task and today's, the done one left out; a tap opens the edit sheet, Starts → At… puts it in the day
-  const fold = pg.locator('.yd-tray .dv-lab'), tray = pg.locator('.yd-tray');
-  check(`No set time: 2 waiting (${await fold.innerText()})`, /No set time · 2/i.test(await fold.innerText()));
-  const names = await tray.locator('button').allInnerTexts();
-  check(`…Tidy desk and Call the bank (${names.join(' | ').replace(/\n/g, ' ')})`, names.length === 2 && names.some((x) => /Tidy desk/.test(x)) && names.some((x) => /Call the bank/.test(x)));
-  await tray.locator('button', { hasText: 'Call the bank' }).click();
+  // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
+  await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
+  check(`over: the dial says so (${(await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ')})`, /^\+0:20$/.test(await pg.locator('.dd-t').innerText()) && /over · planned 1:40/.test(await pg.locator('.dd-sub').innerText()));
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+  check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735);
+
+  // No set time: Monday's task and today's in Start next, the done one left out; a tap opens the edit sheet, Starts → At…
+  // puts it in the day
+  const rowNames = async () => next.locator('.tt-row b').allInnerTexts();
+  const rowOf = (title) => next.getByRole('listitem').filter({ has: pg.getByRole('button', { name: `${title}: edit` }) });
+  const names = await rowNames();
+  check(`Start next: Walk now, then Tidy desk and Call the bank fit before Lunch (${await next.locator('.tt-title').innerText()} · ${names.join(' | ')})`, await next.locator('.tt-title').innerText() === 'Walk' && names.includes('Tidy desk') && names.includes('Call the bank') && !names.includes('Old done one') && /fits before Lunch/.test(await rowOf('Call the bank').innerText()));
+  await next.getByRole('button', { name: 'Call the bank: edit' }).click();
   const sheet = pg.locator('section.es');
   await sheet.getByRole('group', { name: 'Starts' }).getByRole('button', { name: 'At…' }).click();
   await sheet.getByLabel('Starts at').fill('13:00');
@@ -92,7 +99,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await sheet.getByRole('button', { name: 'Put it there' }).click(); await pg.waitForTimeout(500);
   if (await sheet.count()) await sheet.locator('.es-x').click();
   check(`Call the bank at 13:00 today; Lunch moves after it to 13:25 (${it('bank').day} ${it('bank').start_min}, lunch ${it('lunch').start_min})`, it('bank').day === D && it('bank').start_min === 780 && it('lunch').start_min === 805);
-  check('…and it leaves No set time', /No set time · 1/i.test(await fold.innerText()));
+  check(`…and it says its time now (${(await rowOf('Call the bank').innerText().catch(() => '')).replace(/\s+/g, ' ')})`, /at 13:00/.test(await rowOf('Call the bank').innerText().catch(() => '')));
 
   // a plan with no time
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
@@ -100,13 +107,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.dv-planform .yd-loose').click();
   await pg.locator('.dv-planform').getByRole('button', { name: 'Add to No set time' }).click(); await pg.waitForTimeout(500);
   const errand = items.find((x) => x.title === 'e2e errand');
-  check(`+ Plan, no set time: in Tempo with no time, waiting (${errand && errand.start_min})`, !!errand && errand.start_min === null && /No set time · 2/i.test(await fold.innerText()));
-
-  // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
-  await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
-  check(`over: the dial says so (${await pg.locator('.dd-on').innerText()})`, /over/.test(await pg.locator('.dd-on').innerText()));
-  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
-  check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min}), Call the bank stays 13:00 (${it('bank').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735 && it('bank').start_min === 780);
+  await next.locator('.tt-more').click().catch(() => {});
+  check(`+ Plan, no set time: in Tempo with no time, waiting in Start next (${errand && errand.start_min})`, !!errand && errand.start_min === null && (await rowNames()).includes('e2e errand'));
 
   // the log tiles: today's numbers, names in order
   check('six icons, in order', JSON.stringify(await pg.locator('.t2-pad-b b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');

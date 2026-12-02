@@ -33,15 +33,15 @@ export function startNext(items: TempoItem[], nowMin: number, miss: Record<strin
     if (s != null && s + i.dur <= nowMin && s + START.lateMin < nowMin) continue; // went by: missed, not startable
     const m = i.recurrenceId ? miss[i.recurrenceId] : undefined;
     const missed = !!m && m.planned >= START.missMinPlanned && m.done / m.planned <= START.missShare;
-    const fits = gap != null && i.dur <= gap && i.id !== fixed?.id;
+    const fits = gap != null && s == null && i.dur <= gap; // a timed block keeps its own slot
     let tier: Pick["tier"], why: string;
     if (s != null && s <= nowMin + START.soonMin && s + START.lateMin >= nowMin) {
       tier = 1; why = s >= nowMin - 2 ? "due now" : `${nowMin - s} min late`;
     } else if (missed) {
-      tier = 2; why = `the one you skip most: ${m!.done} of ${m!.planned}`;
+      tier = 2; why = `the one you skip most: done ${m!.done} of ${m!.planned}`;
     } else if (i.priority === 1) {
       tier = 3; why = "high priority";
-    } else if (fits && s == null) {
+    } else if (fits) {
       tier = 4; why = `fits before ${fixed!.title}`;
     } else {
       tier = 5; why = s != null ? `at ${hm(s)}` : "no set time";
@@ -83,3 +83,29 @@ export function pace(kind: PaceKind, val: number, goal: number, nowMin: number, 
   if (val > goal) return { byNow, share, state: "over", gap: val - goal };
   return val >= goal * 0.85 ? { byNow, share, state: "near", gap: goal - val } : { byNow, share, state: "ok", gap: 0 };
 }
+
+/** Each habit's last-14-days count (days before today, from Tempo's items): planned copies and done ones. */
+export function missCounts(items: (TempoItem & { day?: string | null })[]): Record<string, Miss> {
+  const out: Record<string, Miss> = {};
+  for (const i of items) {
+    if (!i.recurrenceId || i.kind === "buffer" || i.parentId) continue;
+    const m = (out[i.recurrenceId] ??= { done: 0, planned: 0 });
+    m.planned++;
+    if (i.state === "done") m.done++;
+  }
+  return out;
+}
+
+/**
+ * The morning card (owner: "at morning when i wake up and open the app i should see the morning routine ready to start"):
+ * before noon, the first habit planned before 10:00 that isn't done or dropped — even if its time went by while you
+ * slept. Not a long fixed block (a job), not a tiny one.
+ */
+export function morningOf(items: TempoItem[], nowMin: number): TempoItem | null {
+  if (nowMin >= 12 * 60) return null;
+  return items.filter((i) => i.recurrenceId && i.kind === "task" && i.state === "planned" && i.start != null && i.start < 10 * 60 && !i.locked && i.dur <= 90 && !i.alongside)
+    .sort((a, b) => a.start! - b.start!)[0] ?? null;
+}
+
+/** Steps a day, until there's a setting for it. */
+export const STEPS_GOAL = 9000;

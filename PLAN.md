@@ -4735,7 +4735,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    their 270 s on the Mac; chat that hits an empty API key offers "Ask Claude later, on your plan".
    Dial round: prototypes/dials.html (Ring · Plan & did · Time Timer · Next 12 h · pick: Plan & did with the slice) —
    waiting on his pick.
-244. [ ] **Today remade: open it, start something, see where you stand** (owner, 2 Dec: "lean more into the observer
+244. [x] **Today remade: open it, start something, see where you stand** (owner, 2 Dec: "lean more into the observer
    effect i explained before, like even if i just see that i am not hitting protein goal, or not hittting steps, or
    overeating a lot, that will subconciusly make me drift more towards the set goal. this applies for everything.
    screentime too" + "it should be easy for me to just ipen the app, start a task (day planned, plus the no-set time
@@ -4746,5 +4746,9 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    Mocked 2 Dec: prototypes/today-remade.html (07:32 morning routine ready + last night + recommended · 14:10 Start next
    + ranked list · 16:40 the running dial; under each, four bars with a "by now" line: protein, kcal, steps, phone).
    Logic: lib/startnext (startNext: due/late → most-missed habits → high priority → fits the gap → by time; pace:
-   behind/near/over against where you'd be by now). Waiting on his OK to build the page. dials.html made static (it
-   was blank in the preview).
+   behind/near/over against where you'd be by now). dials.html made static (it was blank in the preview).
+   Built 2 Dec (owner: "dial is 2+3 as u chose. for the day i dont like new icons keep the old ones. otherwise nice design
+   lets start building the new look make sure w the dial it looks nice and it wont be cramped (text)"): TodayTop.tsx
+   (morning card till noon, Start next, Today recommended, the bars), DayDial = plan outside / what happened inside /
+   time-left slice round a disc with the time, a 2-line name, break or 2nd run. Old log icons kept. Steps bar needs the
+   band, phone bar the Shortcut; steps goal fixed at 9,000 for now. e2e: todaytop; day suites now in run.sh.

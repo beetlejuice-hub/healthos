@@ -3174,9 +3174,6 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .yd-in h1 { margin: 0; font: 600 22px/1.15 var(--f-bar), var(--f-sans); letter-spacing: -.01em; text-transform: none; max-width: 100%; overflow-wrap: anywhere; }
 .yd-left { font-size: 13px; color: var(--c-ink-2); }
 .yd-left b { font: 700 24px/1 var(--f-cond); color: var(--c-ink); margin-right: 2px; }
-.yd-stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--c-ink-2); margin-top: -4px; }
-.yd-stats b { color: var(--c-ink); font-weight: 600; }
-.yd-stats .dv-over b { color: var(--cat-phone); }
 .yd-bpm { color: var(--c-ink); font-weight: 600; }
 .yd-next { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; color: var(--c-ink-2); padding: 2px 2px 0; }
 .yd-next b { color: var(--c-ink); font-weight: 600; }
@@ -3307,8 +3304,6 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .yd-nc[data-state="over"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-phone) 45%, transparent); }
 .yd-nc[data-state="break"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat-outside) 40%, transparent); }
 .yd-nc[data-state="next"], .yd-nc[data-state="free"], .yd-nc[data-state="due"] { box-shadow: inset 0 0 0 1px var(--c-track); }
-.yd-nc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.yd-nc-range { font-size: 13px; color: var(--c-ink-2); white-space: nowrap; }
 .yd-nc h1 { margin: 0; font: 600 28px/1.1 var(--f-bar), var(--f-sans); letter-spacing: -.01em; text-transform: none; overflow-wrap: anywhere; }
 .yd-bar { height: 6px; border-radius: 3px; background: var(--c-card-2); overflow: hidden; }
 .yd-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); transition: width .6s; }
@@ -3395,7 +3390,7 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 
 /* PLAN 241 (canvas C, "i like c in particular"): Now in the colour of what's on it, time left the biggest thing on it */
 .yd-nc { --nc: var(--ok); background: color-mix(in srgb, var(--nc) 14%, var(--c-card)); box-shadow: none !important; border-radius: 26px; padding: 18px 18px 12px; gap: 8px; }
-.yd-nc .dv-lab, .yd-nc .yd-nc-range { color: var(--nc); font-weight: 600; }
+.yd-nc .dv-lab { color: var(--nc); font-weight: 600; }
 .yd-nc h1 { font-size: 24px; font-weight: 700; line-height: 1.15; }
 .yd-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .yd-big b { font: 700 88px/.85 var(--f-cond); color: var(--nc); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -3489,32 +3484,28 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 /* PLAN 243: the new home — A's dial on top (its centre the focus timer), the small log icons, last night's body, then B's
    day from now. The edit sheet (Tempo's 1A). The look-back on Insights → Week. */
 .yd-top { --miss: #ff5d5d; --now: #f6c35b; --dd-track: #1f2227; --dd-sleep: #3b3f6b; --dd-gap: #8a8f99; gap: 10px; }
-.dd { position: relative; width: min(100%, 390px); margin: -6px auto -2px; aspect-ratio: 462 / 370; }
+.dd { position: relative; width: min(100%, 360px); margin: 0 auto; aspect-ratio: 1; }
 .dd svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.dd-tick { stroke: var(--c-dim); stroke-width: 1; opacity: .5; }
-.dd-tick.big { stroke-width: 2; opacity: .8; }
 .dd-hour { fill: var(--c-dim); font: 600 11px var(--f-bar), var(--f-sans); }
-.dd-arc { cursor: pointer; transition: stroke-width .2s; }
+.dd-arc { cursor: pointer; }
 .dd-arc.now { filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 60%, transparent)); }
 .dd-arc.miss { stroke-dasharray: 5 3; }
-.dd-phone { pointer-events: none; opacity: .85; }
-.dd-lab { fill: var(--c-ink-2); font: 600 12px var(--f-bar), var(--f-sans); pointer-events: none; }
-.dd-lab.first { fill: var(--c-ink); font-weight: 700; }
-.dd-lab.miss { fill: var(--miss); }
-.dd-focus { }
-.dd-c { all: unset; cursor: pointer; position: absolute; left: 50%; top: 47.3%; transform: translate(-50%, -50%); width: 43.4%; aspect-ratio: 1; border-radius: 50%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; -webkit-tap-highlight-color: transparent; }
+.dd-phone { pointer-events: none; opacity: .9; }
+.dd-disc { fill: color-mix(in srgb, var(--c-bg) 70%, var(--c-card)); }
+.dd-slice { pointer-events: none; }
+/* the words sit on the solid disc (owner: "it wont be cramped"): the disc is 148 of 330, so ~45 % of the dial */
+.dd-c { all: unset; cursor: pointer; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 40%; aspect-ratio: 1; border-radius: 50%; box-sizing: border-box; padding: 0 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; -webkit-tap-highlight-color: transparent; }
 .dd-c:focus-visible { box-shadow: 0 0 0 2px var(--now); }
-.dd-k { font: 600 10.5px var(--f-bar), var(--f-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--dd-run, var(--c-ink-2)); }
-.dd-t { font: 700 46px/1 var(--f-cond); letter-spacing: .01em; color: var(--c-ink); font-variant-numeric: tabular-nums; }
-.dd[data-running] .dd-t { font-size: 50px; }
-.dd-on { display: flex; flex-direction: column; font-size: 12.5px; line-height: 1.3; color: var(--c-ink-2); max-width: 100%; }
-.dd-on b { color: var(--c-ink); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dd-on em { font-style: normal; color: var(--now); font-weight: 600; }
-.dd-legend { margin-top: -6px; gap: 4px 12px; font-size: 12px; }
+.dd-k { font: 600 10px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--dd-run, var(--c-ink-2)); }
+.dd-t { font: 700 clamp(30px, 10.5vw, 40px)/1 var(--f-cond); color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.dd-t[data-over] { color: var(--hr); }
+.dd-name { font-weight: 600; font-size: 13.5px; line-height: 1.2; color: var(--c-ink); max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.dd-sub { font-size: 11.5px; color: var(--c-ink-2); white-space: nowrap; }
+.dd-key { margin: -2px 0 0; text-align: center; font-size: 11.5px; color: var(--c-dim); text-wrap: balance; }
+.dd-key b { color: var(--c-ink-2); font-weight: 600; }
 .dd-sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; background: var(--dd-sleep); }
 .dd-sw[data-k="miss"] { background: var(--miss); }
-.dd-missed b { color: var(--miss) !important; }
 .yd-top .yd-nc { gap: 8px; padding: 14px; }
 .yd-top .yd-nc h1 { font-size: 24px; }
 .yd-small button[aria-label^="Edit"] { color: var(--c-ink); }
@@ -3554,10 +3545,6 @@ span.yd-pd { cursor: default; }
 .yd-fill span { display: flex; flex-direction: column; font-weight: 600; font-size: 14px; min-width: 0; }
 .yd-fill small { font-weight: 400; font-size: 12px; color: var(--c-ink-2); }
 .yd-fill em { font-style: normal; font-weight: 600; font-size: 13px; color: var(--now); white-space: nowrap; }
-.yd-tray { margin-top: 8px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--c-ink) 7%, transparent); display: grid; gap: 8px; }
-.yd-tray > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.yd-tray button { all: unset; cursor: pointer; border-radius: 999px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; background: color-mix(in srgb, var(--c) 16%, var(--c-card-2)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
-.yd-tray button small { color: var(--c-ink-2); font-weight: 500; margin-left: 5px; }
 
 /* the small log icons (the old ones; a live number under each) */
 .t2-icons.t2-status { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin: 2px 0; padding: 0; background: none; }
@@ -3668,6 +3655,48 @@ span.yd-pd { cursor: default; }
 .lb-acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .lb-acts button.hi { background: var(--warm); color: #1a1408; border-color: var(--warm); }
 .ins-reads { display: grid; gap: 10px; }
-.dd-due { color: var(--now); }
-.dd-due b { color: var(--c-ink); }
-.yd-free { margin-top: 10px; flex-wrap: wrap; }
+
+/* PLAN 244: Today remade — the morning card, Start next, recommended, the goal bars */
+.tt-morning, .tt-next { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 20px; background: color-mix(in srgb, var(--c, var(--ok)) 10%, color-mix(in srgb, var(--c-bg) 55%, var(--c-card))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--ok)) 28%, transparent); }
+.tt-k { display: flex; align-items: center; gap: 8px; font: 600 11px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--c-ink-2); }
+.tt-tag { letter-spacing: 0; text-transform: none; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--c-card-2); color: var(--c-ink-2); }
+.tt-tag[data-low], .tt-tag[data-late] { background: color-mix(in srgb, var(--hr) 22%, var(--c-card-2)); color: #ffb9ad; }
+.tt-title { all: unset; cursor: pointer; font: 700 30px/1.05 var(--f-cond); color: var(--c-ink); overflow-wrap: anywhere; }
+.tt-why { margin: -4px 0 0; font-size: 14px; color: var(--c-ink-2); }
+.tt-note { margin: 0; font-size: 12px; color: var(--c-dim); }
+.tt-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; counter-reset: st; }
+.tt-steps li { counter-increment: st; }
+.tt-steps button { all: unset; cursor: pointer; display: flex; gap: 10px; align-items: center; min-height: 34px; font-size: 15px; color: var(--c-ink); }
+.tt-steps button::before { content: counter(st); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 600; background: var(--c-card-2); color: var(--c-ink-2); }
+.tt-steps button[aria-pressed="true"] { color: var(--c-dim); text-decoration: line-through; }
+.tt-steps button[aria-pressed="true"]::before { content: "✓"; background: var(--c); color: var(--c-bg); }
+.tt-rows { display: grid; gap: 6px; margin-top: 2px; }
+.tt-row { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 14px; background: var(--c-card); }
+.tt-row-main { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.tt-row-main i { flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.tt-row-main span { min-width: 0; }
+.tt-row-main b { display: block; font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-row-main small { display: block; font-size: 12px; color: var(--c-ink-2); }
+.tt-go { flex: 0 0 auto; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; font-weight: 600; font-size: 13px; background: color-mix(in srgb, var(--c) 30%, var(--c-card-2)); color: var(--c-ink); }
+.tt-more { align-self: flex-start; font-size: 13px; min-height: 32px; }
+.tt-recs, .tt-bars { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
+.tt-recs h2, .tt-bars h2 { margin: 0; font: 600 11px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--c-ink-2); }
+.tt-bars h2 span { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--c-dim); margin-left: 6px; }
+.tt-rec { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--c-card-2); border-left: 3px solid var(--c, var(--c-track)); }
+.tt-rec span { flex: 1; min-width: 0; }
+.tt-rec b { display: block; font-weight: 600; font-size: 14.5px; }
+.tt-rec small { display: block; font-size: 12px; color: var(--c-ink-2); }
+.tt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.tt-bar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; color: var(--c-ink-2); }
+.tt-bar-top b { font: 700 18px var(--f-cond); color: var(--c-ink); white-space: nowrap; }
+.tt-bar-top b small { font: 400 11px var(--f-sans); color: var(--c-dim); }
+.tt-track { position: relative; height: 7px; margin-top: 5px; border-radius: 4px; background: var(--c-card-2); --fill: #8a8f99; }
+.tt-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--fill); }
+.tt-ov { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--over) / (1 + var(--over)) * 100%); border-radius: 0 4px 4px 0; background: var(--hr); filter: brightness(.8); }
+.tt-pace { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--c-ink); opacity: .85; }
+.tt-say { display: block; margin-top: 4px; font-size: 11.5px; color: var(--c-dim); }
+.tt-bar[data-s="behind"] .tt-track, .tt-bar[data-s="near"] .tt-track { --fill: #f0c05a; }
+.tt-bar[data-s="behind"] .tt-say, .tt-bar[data-s="near"] .tt-say { color: #f0c05a; }
+.tt-bar[data-s="over"] .tt-track { --fill: var(--hr); }
+.tt-bar[data-s="over"] .tt-say { color: var(--hr); }
+.tt-bar[data-s="done"] .tt-track { --fill: var(--ok); }

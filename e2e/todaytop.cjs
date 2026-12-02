@@ -1,0 +1,142 @@
+// The top of Today, remade (PLAN 244; owner, 2 Dec: "at morning when i wake up and open the app i should see the morning
+// routine ready to start, below that the stats from sleep, whats recommended for today" · "habits that i am missing a lot
+// are going higher up the list" · "even if i just see that i am not hitting protein goal … or overeating a lot" · "dial is
+// 2+3 … make sure w the dial it looks nice and it wont be cramped (text)"). A fake Tempo with two weeks behind it:
+// 07:32 the morning card (its steps, how often it happens, one tap starts it) → the dial while it runs, the words roomy
+// in the middle → 14:10 Start next puts the habit skipped most on top, the rest one tap each → the bars: protein behind
+// the line, then calories over after a big meal.
+const { chromium, APP, OUT, handle } = require('./harness.cjs');
+
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
+  await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
+  const D = '2026-12-02', day = (k) => { const d = new Date(`${D}T12:00:00`); d.setDate(d.getDate() - k); return d.toISOString().slice(0, 10); };
+  const row = (id, d, title, start, dur, extra = {}) => ({ id, user_id: 't-1', day: d, title, category: 'work', kind: 'task', start_min: start, dur_min: dur, plan_start_min: start, plan_dur_min: dur, state: 'planned', alongside: false, open_ended: false, actual_start: null, actual_end: null, recurrence_id: null, parent_id: null, locked: false, priority: 2, steps: null, ...extra });
+  const items = [], intervals = [], writes = [];
+  // two weeks behind: the morning routine done once, the wall-stare never, reading most nights
+  for (let k = 1; k <= 14; k++) {
+    const d = day(k);
+    items.push(row(`m${k}`, d, 'Morning routine', 450, 30, { category: 'health', recurrence_id: 'rM', state: k === 3 ? 'done' : 'planned' }));
+    items.push(row(`w${k}`, d, 'Wall-stare', null, 10, { category: 'rest', recurrence_id: 'rW' }));
+    items.push(row(`r${k}`, d, 'Reading', 1320, 30, { category: 'education', recurrence_id: 'rR', state: k % 4 ? 'done' : 'planned' }));
+  }
+  const steps = [{ t: 'Water', done: false }, { t: 'Stretch 10 min', done: false }, { t: 'Cold shower', done: false }];
+  items.push(
+    row('morning', D, 'Morning routine', 450, 30, { category: 'health', recurrence_id: 'rM', steps }),
+    row('deep', D, 'Deep work', 540, 120, { priority: 1 }),
+    row('lunch', D, 'Lunch', 780, 45, { category: 'rest' }),
+    row('wall', D, 'Wall-stare', null, 10, { category: 'rest', recurrence_id: 'rW' }),
+    row('gym', D, 'Gym', null, 60, { category: 'health' }),
+    row('thesis', D, 'Thesis chapter 3: the long literature review', 1020, 90, { category: 'education' }),
+    row('read', D, 'Reading', 1320, 30, { category: 'education', recurrence_id: 'rR' }),
+  );
+  const recurrences = [['rM', 'Morning routine', 'health', 450, 30], ['rW', 'Wall-stare', 'rest', null, 10], ['rR', 'Reading', 'education', 1320, 30]]
+    .map(([id, title, category, at, dur]) => ({ id, title, category, at_min: at, dur_min: dur, pattern: 'daily', weekdays: [], locked: false, active: true, priority: 2, until_day: null }));
+  const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => ['select', 'columns', 'limit', 'order'].includes(k) || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k])) : v === 'is.null' ? r[k] == null : v.startsWith('gte.') ? String(r[k]) >= v.slice(4) : v.startsWith('lt.') ? String(r[k]) < v.slice(3) : true));
+  await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
+    const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
+    const json = (s, o) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
+    const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
+    if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'tr', user });
+    if (u.pathname === '/auth/v1/user') return json(200, user);
+    if (u.pathname.startsWith('/rest/v1/rpc/')) return json(200, null);
+    const table = u.pathname === '/rest/v1/items' ? items : u.pathname === '/rest/v1/intervals' ? intervals : u.pathname === '/rest/v1/recurrences' ? recurrences : u.pathname === '/rest/v1/recurrence_exceptions' ? [] : null;
+    if (!table) return json(404, {});
+    if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
+    if (m === 'PATCH') { const body = req.postDataJSON(); const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, body)); writes.push({ t: u.pathname.split('/').pop(), op: 'update', q: u.search, body }); return json(200, hit); }
+    if (m === 'POST') { const body = req.postDataJSON(); const add = { id: 'n' + (table.length + 1), ...body }; table.push(add); writes.push({ t: u.pathname.split('/').pop(), op: 'insert', body }); return json(201, one ? add : [add]); }
+    if (m === 'DELETE') { const hit = table.filter((x) => match(u, x)); hit.forEach((x) => table.splice(table.indexOf(x), 1)); return json(200, hit); }
+    return json(405, {});
+  });
+  const pg = await ctx.newPage();
+  await pg.clock.install({ time: new Date(`${D}T07:32:00`) });
+  pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  await pg.goto(APP);
+  await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
+  await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
+  await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
+  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  // breakfast: 30 g protein so far
+  await pg.evaluate((at) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
+    s.goals = { kcal: 2600, p: 160, c: 300, f: 80 }; s.entries = [...(s.entries || []), { id: 'bf', kind: 'food', at, name: 'Oats and eggs', grams: 400, macros: { kcal: 620, p: 30, c: 70, f: 22 } }];
+    localStorage.setItem(k, JSON.stringify(s)); }, new Date(`${D}T07:10:00`).getTime());
+  await pg.goto(APP + '#today'); await pg.reload();
+  const morning = pg.getByRole('region', { name: 'Your morning' });
+  await morning.locator('.tt-tag').waitFor({ timeout: 10000 }).catch(() => {});
+
+  // 07:32 · the morning card on top, before anything else
+  const mt = (await morning.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(`07:32: the morning routine, ready (${mt.slice(0, 120)})`, /Your morning · ready/i.test(mt) && /Morning routine/.test(mt) && /Start · 30 min/.test(mt));
+  check('…how often it really happens, quietly', /done 1 of the last 14/.test(mt) && await morning.locator('.tt-tag[data-low]').count() === 1);
+  check('…its steps to tick', await morning.locator('.tt-steps button').count() === 3);
+  check('no Start next card in the morning', await pg.getByRole('region', { name: 'Start next' }).count() === 0);
+  const order = await pg.evaluate(() => [...document.querySelectorAll('[aria-label="Your morning"], [aria-label="Today, recommended"], [aria-label="Today so far"]')].map((e) => e.getAttribute('aria-label')));
+  check(`morning order: routine, recommended, the bars (${order.join(' → ')})`, order.join('|') === 'Your morning|Today, recommended|Today so far');
+  const recs = (await pg.getByRole('region', { name: 'Today, recommended' }).innerText()).replace(/\s+/g, ' ');
+  check(`recommended: the habit you skip, with a slot to plan it (${recs.slice(0, 140)})`, /Wall-stare/.test(recs) && /done 0 of the last 14 · \d\d:\d\d–\d\d:\d\d is free/.test(recs) && await pg.getByRole('region', { name: 'Today, recommended' }).getByRole('button', { name: 'Plan it' }).count() === 1);
+  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-morning.png' });
+  await morning.locator('.tt-steps button').first().click(); await pg.waitForTimeout(400);
+  const ms = items.find((x) => x.id === 'morning').steps;
+  check(`ticking a step writes it to Tempo (${JSON.stringify(ms && ms.map((x) => x.done))})`, !!ms && ms[0].done === true && ms[1].done === false);
+
+  // Start → the dial, the words roomy in the middle
+  await morning.getByRole('button', { name: 'Start · 30 min' }).click(); await pg.waitForTimeout(600);
+  check('Start: the routine is running in Tempo', items.find((x) => x.id === 'morning').state === 'running');
+  await pg.waitForSelector('.dd-c', { timeout: 5000 }).catch(() => {});
+  const name = await pg.locator('.dd-name').innerText().catch(() => ''), sub = await pg.locator('.dd-sub').innerText().catch(() => '');
+  check(`the dial: time left, the name, of how long (${await pg.locator('.dd-t').innerText().catch(() => '')} · ${name} · ${sub})`, /^0:30$/.test(await pg.locator('.dd-t').innerText().catch(() => '')) && name === 'Morning routine' && sub === 'left of 0:30');
+  check('…the slice for the time left', await pg.locator('.dd-slice').count() === 1);
+  check('…the key in words under it', /outside the plan · inside what happened/.test(await pg.locator('.dd-key').innerText().catch(() => '')));
+
+  // a long name: two lines at most, inside the disc, nothing spilling
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+  await pg.clock.setFixedTime(new Date(`${D}T17:02:00`)); await pg.reload(); await pg.waitForSelector('.tt-next');
+  await pg.getByRole('region', { name: 'Start next' }).getByRole('button', { name: /^Start · / }).first().click().catch(() => {}); await pg.waitForTimeout(600);
+  const fit = await pg.evaluate(() => {
+    const c = document.querySelector('.dd-c'), n = document.querySelector('.dd-name'), disc = document.querySelector('.dd-disc');
+    if (!c || !n || !disc) return null;
+    const d = disc.getBoundingClientRect(), r = d.width / 2, cx = d.left + r, cy = d.top + r;
+    const lh = parseFloat(getComputedStyle(n).lineHeight), lines = Math.round(n.getBoundingClientRect().height / lh);
+    const corners = [...c.querySelectorAll('b, span')].flatMap((e) => { const b = e.getBoundingClientRect(); return [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]]; });
+    const out = corners.filter(([x, y]) => Math.hypot(x - cx, y - cy) > r + 1).length;
+    return { text: n.textContent, lines, out, fs: parseFloat(getComputedStyle(n).fontSize), t: parseFloat(getComputedStyle(document.querySelector('.dd-t')).fontSize) };
+  });
+  check(`a long name sits in two lines inside the disc (${JSON.stringify(fit)})`, !!fit && /Thesis/.test(fit.text) && fit.lines <= 2 && fit.out === 0 && fit.fs >= 13 && fit.t >= 30);
+  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-dial.png' });
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+
+  // 14:10 · nothing running: Start next, the habit skipped most on top
+  await pg.clock.setFixedTime(new Date(`${D}T14:10:00`)); await pg.reload(); await pg.waitForSelector('.tt-next'); await pg.waitForTimeout(500);
+  const next = pg.getByRole('region', { name: 'Start next' });
+  await next.waitFor({ timeout: 5000 }).catch(() => {});
+  const nt = (await next.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(`14:10: Start next, the one you skip most (${nt.slice(0, 120)})`, /Wall-stare/.test(await next.locator('.tt-title').innerText().catch(() => '')) && /the one you skip most: done 0 of 14/.test(nt));
+  check('no morning card after noon', await pg.getByRole('region', { name: 'Your morning' }).count() === 0);
+  const rows = await next.locator('.tt-row b').allInnerTexts();
+  check(`…then the rest, each one tap (${rows.join(', ')})`, rows.length >= 2 && rows.includes('Gym') && await next.getByRole('button', { name: 'Start Gym' }).count() === 1);
+  check('Deep work went by: missed, not offered', !rows.includes('Deep work') && !/Deep work/.test(await next.locator('.tt-title').innerText()));
+  const prot = pg.locator('.tt-bar[data-id="p"]');
+  check(`protein: behind the line, by how much (${(await prot.innerText().catch(() => '')).replace(/\s+/g, ' ')})`, await prot.getAttribute('data-s') === 'behind' && /behind/.test(await prot.locator('.tt-say').innerText()) && await prot.locator('.tt-pace').count() === 1);
+  check('calories: on the line', await pg.locator('.tt-bar[data-id="kcal"]').getAttribute('data-s') === 'ok');
+  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-next.png' });
+  await pg.getByRole('region', { name: 'Today so far' }).screenshot({ path: OUT + 'todaytop-bars.png' });
+  await next.getByRole('button', { name: 'Start Gym' }).click(); await pg.waitForTimeout(600);
+  check('a row\'s Start starts that one', items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.dd-name').innerText().catch(() => '') === 'Gym');
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+
+  // 16:40 · a big late lunch: calories over, said in numbers, no scolding
+  await pg.evaluate((at) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
+    s.entries = [...s.entries, { id: 'big', kind: 'food', at, name: 'Burger, fries, shake', grams: 1200, macros: { kcal: 2450, p: 60, c: 280, f: 110 } }];
+    localStorage.setItem(k, JSON.stringify(s)); }, new Date(`${D}T16:00:00`).getTime());
+  await pg.clock.setFixedTime(new Date(`${D}T16:40:00`)); await pg.reload(); await pg.waitForSelector('.tt-bars');
+  const kc = pg.locator('.tt-bar[data-id="kcal"]');
+  check(`calories over: the bar runs past, the number says by how much (${(await kc.innerText()).replace(/\s+/g, ' ')})`, await kc.getAttribute('data-s') === 'over' && /470 kcal over/.test(await kc.locator('.tt-say').innerText()) && await kc.locator('.tt-ov').count() === 1);
+
+  console.log('errors:', JSON.stringify(errs));
+  await b.close();
+})().catch((e) => { console.log('CRASH ' + e.message); process.exit(1); });

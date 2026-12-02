@@ -63,7 +63,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const shut = async () => { await pg.waitForTimeout(400); if (await sheet.count()) await sheet.locator('.es-x').click(); };
 
   // Missed: today's latest first, then the rollover; the fixed call, the habit's copy and done ones left out
-  check(`missed 4, on the dial's legend (${(await pg.locator('.dd-missed').innerText()).replace(/\s+/g, ' ')})`, /missed\s*4/i.test(await pg.locator('.dd-missed').innerText()));
+  check('missed 4: two in view, 2 more a tap away', await miss.getByRole('button', { name: '2 more missed ›' }).count() === 1);
   check(`…the two latest, the rest a tap away (${JSON.stringify(await rows())})`, JSON.stringify(await rows()) === '["Stretch","Thesis"]');
   await miss.getByRole('button', { name: '2 more missed ›' }).click();
   check(`…then yesterday's and Sunday's leftovers (${JSON.stringify(await rows())})`, JSON.stringify(await rows()) === '["Stretch","Thesis","Email Anna","Post office"]' && /yesterday 14:00/.test(await pm('Email Anna').innerText()));
@@ -79,7 +79,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`Tomorrow: Sunday's errand → tomorrow, no set time (${it('errand').day} ${it('errand').start_min})`, it('errand').day === '2026-12-03' && it('errand').start_min === null);
   await open('Email Anna'); await sheet.getByRole('button', { name: 'Do it now' }).click(); await shut();
   check(`Do it now: yesterday's Email Anna runs today from 11:00 (${it('anna').day} ${it('anna').start_min} ${it('anna').state})`, it('anna').day === D && it('anna').start_min === 660 && it('anna').state === 'running');
-  check('…and Missed is gone', await pg.locator('.yd-pm').count() === 0 && await pg.locator('.dd-missed').count() === 0);
+  check('…and Missed is gone', await pg.locator('.yd-pm').count() === 0);
 
   // reminders: due rent and the dentist later today; ticked, moved
   const rem = pg.locator('.yd-rem');

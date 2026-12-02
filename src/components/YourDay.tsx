@@ -16,14 +16,17 @@ import { ASK_WORDS, catOf, contextOf, dayBlocks, doingChoices, nextFree, pending
 import { addPast, addSpotted, backNow, breakNow, finishNow, logDoing, partialNow, startBlock } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, timerOf } from "../lib/tasklog";
 import { LengthPick } from "./TaskSheet";
-import { DayDial } from "./DayDial";
+import { DayDial, DialKey, type DialPlan } from "./DayDial";
+import { GoalBars, MorningCard, Recommended, StartNextCard, type Bar, type Rec as RecLine } from "./TodayTop";
+import { missCounts, morningOf, startNext, STEPS_GOAL, type Miss } from "../lib/startnext";
+import { add, macrosOf, ZERO } from "../lib/nutrition";
 import { EditSheet } from "./EditSheet";
 import { setTimer } from "../lib/push/timer";
 import { setAhead } from "../lib/push/behind";
 import { syncPlan } from "../lib/push/client";
 import { SPOT_NAME, spotBlocks, type Spot } from "../lib/spotted";
 import { act, useStore } from "../lib/store";
-import { dismissShift, loadHabits, tempoExtend, tempoPlace, tempoPlan, tempoRemind, useTempoDay, type TempoCat } from "../lib/tempo-client";
+import { dismissShift, loadHabits, loadLookBack, tempoExtend, tempoPlace, tempoPlan, tempoRemind, tempoSkip, tempoSteps, useTempoDay, type TempoCat } from "../lib/tempo-client";
 import type { Rec } from "../lib/tempohabits";
 import { ComingUp, Reminders } from "./DayPlan";
 import { missedOf } from "../lib/missed";
@@ -47,7 +50,11 @@ const clockOf = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "
 /** A small red heart (owner: "small details like the heart icon make it red"). */
 export const Heart = () => <svg className="hos-heart" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.3C19.5 16.4 12 21 12 21z" fill="currentColor" /></svg>;
 
-export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
+/**
+ * @param lastNight last night's numbers: right under the morning card before noon, else after `mid`.
+ * @param recs Today's own recommended lines (the caffeine cut-off), shown in the morning with the habit to plan.
+ */
+export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: number; mid?: ReactNode; lastNight?: ReactNode; recs?: RecLine[] }) {
   const day = localDay(now), nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
   const t = useTempoDay(), band = useBand().data;
   const entries = useStore((s) => s.entries), workouts = useStore((s) => s.workouts);
@@ -93,6 +100,10 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
   const [cats, setCats] = useState<TempoCat[]>([]), [recs, setRecs] = useState<Rec[]>([]);
   useEffect(() => { if (tempoOn) loadHabits().then((d) => { setDoneDays(d.done); setCats(d.cats); setRecs(d.habits); }, () => undefined); }, [tempoOn, habitsKey]);
   const habits = useMemo(() => habitsToday(t.items, doneDays, day), [t.items, doneDays, day]);
+  // PLAN 244: each habit's last two weeks, for Start next's order (the ones he skips most climb)
+  const [miss, setMiss] = useState<Record<string, Miss>>({});
+  useEffect(() => { if (tempoOn) loadLookBack(now).then((d) => { if (d) setMiss(missCounts(d.items)); }, () => undefined); }, [tempoOn, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goals = useStore((s) => s.goals), bedMinute = useStore((s) => s.settings.bedMinute);
   const startItem = (i: TempoItem) => void run(() => startBlock(i));
 
   // PLAN 238: the running block's timer and break, from Tempo's intervals; the timer's ping when its time is up
@@ -113,12 +124,10 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
       .sort((a, b) => a.start! - b.start!).map((i) => ({ id: i.id, title: i.title, at: dayStart + i.start! * MIN }));
     if (setAhead(list)) void syncPlan(true).catch(() => undefined);
   }, [aheadKey, t.status, Math.floor(nowMin / 10)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const doneN = blocks.filter((b) => b.state === "done").length, toCome = blocks.filter((b) => b.state === "plan").length;
   // PLAN 241 (canvas C, "i like c in particular"): Now takes the colour of what's on it
   const ncOf = (i: { category?: string; cat?: string; title: string } | null | undefined) => (i ? colorOf({ cat: i.cat ?? i.category ?? "", title: i.title, state: "plan" }) : "#ffd166");
   const dueItem = due ? t.items.find((i) => i.id === due.id) ?? null : null;
   const nc = running ? ncOf(running) : dueItem ? ncOf(dueItem) : up.next ? ncOf(up.next) : "#ffd166";
-  const lateBy = due ? Math.max(0, nowMin - due.start!) : 0;
   // No set time (PLAN 241): earlier days' waiting tasks, and today's that lost their time
   const waiting = useMemo(() => [...t.items.filter((i) => i.start == null && i.state === "planned" && i.kind === "task" && !i.recurrenceId), ...(t.waiting ?? [])]
     .filter((i, k, a) => a.findIndex((x) => x.id === i.id) === k), [t.items, t.waiting]);
@@ -150,7 +159,6 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
   const habitIds = new Set(habits.map((h) => h.item.id));
   const later = t.items.filter((i) => i.state === "planned" && i.start != null && i.kind !== "buffer" && !i.alongside && !missedIds.has(i.id) && i.id !== due?.id && i.start + i.dur > nowMin)
     .sort((a, b) => a.start! - b.start!);
-  const tray = [...waiting, ...t.items.filter((i) => i.recurrenceId && i.start == null && i.state === "planned")].filter((i, k, a) => a.findIndex((x) => x.id === i.id) === k);
   const fitsFor = (len: number) => [...habits.filter((h) => !h.done && h.item.state === "planned" && (h.item.start == null || missedIds.has(h.item.id))).map((h) => h.item), ...waiting]
     .filter((i, k, a) => i.dur <= len && a.findIndex((x) => x.id === i.id) === k).slice(0, 4);
   const rows: ({ k: "gap"; from: number; to: number } | { k: "blk"; i: TempoItem })[] = [];
@@ -159,25 +167,52 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
   const doneToday = blocks.filter((b) => b.state === "done");
   const missShow = missOpen ? missed : missed.slice(0, 2);
   const week = (id: string) => habits.find((h) => h.item.id === id);
-  const dialNext = up.next ? { title: up.next.title, inMin: up.next.inMin, at: up.next.start!, free: !running && !due && (up.gap ?? 0) >= 15 } : null;
-  const dialRun = running ? { title: running.title, leftMin: timer ? timer.left : null, totalMin: timer ? timer.total : null, inMin, paused: !!paused, color: ncOf(running) } : null;
+  const dialRun = running ? { title: running.title, leftMin: timer ? timer.left : null, totalMin: timer ? timer.total : null, inMin, paused: !!paused, color: ncOf(running),
+    note: paused ? `Break · ${Math.round((now - paused.from) / MIN)}${paused.plannedMin ? ` of ${paused.plannedMin}` : ""} min` : runRuns && runRuns.nth > 1 ? `${ordinal(runRuns.nth)} run` : undefined } : null;
+  // the plan as the morning meant it, for the dial's outer ring
+  const dialPlan: DialPlan[] = t.items.filter((i) => i.kind !== "buffer" && !i.alongside && !i.parentId && (i.planStart ?? i.start) != null).map((i) => {
+    const from = (i.planStart ?? i.start)!;
+    return { id: i.id, title: i.title, cat: i.category, from, to: from + (i.planDur ?? i.dur), state: missedIds.has(i.id) ? "missed" : i.state === "planned" ? "plan" : i.state };
+  });
+  const plannedSoFar = dialPlan.reduce((a, p) => a + Math.max(0, Math.min(p.to, nowMin) - p.from), 0);
+  const doneSoFar = Math.round(blocks.filter((b) => b.state === "done" || b.state === "running").reduce((a, b) => a + Math.max(0, (b.to ?? now) - Math.max(b.from, dayStart)), 0) / MIN);
+
+  // PLAN 244: the morning card before noon; else Start next — today's blocks and No set time, best first
+  const morning = !running ? morningOf(t.items, nowMin) : null;
+  const picks = startNext([...t.items, ...waiting.filter((w) => !t.items.some((i) => i.id === w.id))], nowMin, miss);
+  // today, recommended (the morning): the habit he skips most that has no time, put in the first free slot it fits
+  const skipped1 = picks.find((p) => p.tier === 2 && p.item.start == null);
+  const slot = skipped1 ? rows.find((r): r is { k: "gap"; from: number; to: number } => r.k === "gap" && r.to - r.from >= skipped1.item.dur && r.from >= nowMin + 30) : undefined;
+  const recLines: RecLine[] = [
+    ...(skipped1 ? [{ id: "habit", title: slot ? `${skipped1.item.title} at ${hm(slot.from)}` : skipped1.item.title, color: ncOf(skipped1.item),
+      sub: `done ${miss[skipped1.item.recurrenceId!]?.done ?? 0} of the last ${miss[skipped1.item.recurrenceId!]?.planned ?? 14}${slot ? ` · ${hm(slot.from)}–${hm(slot.to)} is free` : " · no free slot long enough today"}`,
+      act: slot ? { label: "Plan it", on: () => void run(async () => { try { await tempoPlace(skipped1.item, slot.from); return null; } catch (e) { return String(e); } }) } : undefined }] : []),
+    ...extraRecs,
+  ];
+  // today so far: the four bars (the observer effect); each only once there's something to read
+  const food = entries.filter((e) => localDay(e.at) === day).reduce((a, e) => { const mm = macrosOf(e); return mm ? add(a, mm) : a; }, ZERO);
+  const stepsToday = band?.steps?.length ? band.steps.filter(([ts]) => ts >= dayStart).reduce((a, [, , c]) => a + c, 0) : null;
+  const wakeMin = sleep ? Math.round((sleep.end - dayStart) / MIN) : undefined;
+  const bedMin = bedMinute < 6 * 60 ? bedMinute + 1440 : bedMinute;
+  const bars: Bar[] = [
+    { id: "p", label: "Protein", val: food.p, goal: goals.p, unit: "g", kind: "atLeast" },
+    { id: "kcal", label: "Calories", val: food.kcal, goal: goals.kcal, unit: "kcal", kind: "atMost" },
+    ...(stepsToday != null ? [{ id: "steps", label: "Steps", val: stepsToday, goal: STEPS_GOAL, unit: "", kind: "atLeast" as const,
+      note: (g: number, st: string) => (st === "behind" ? `${g.toLocaleString("en-GB")} behind · about a ${Math.max(5, Math.round(g / 100 / 5) * 5)}-min walk` : null) }] : []),
+    ...(phoneToday != null ? [{ id: "phone", label: "Phone", val: phoneToday, goal: line, unit: "min", kind: "atMost" as const,
+      note: (g: number, st: string) => (st === "near" ? `${g} min to your line` : st === "over" ? `${g} min over your line` : null) }] : []),
+  ];
 
   return (<>
-    <section className="card dcard dv-now yd-top" aria-label="Your day">
-      <DayDial blocks={blocks} missed={missedIds} sleep={sleep ? { start: sleep.start, end: sleep.end, min: sleep.asleepMin ?? 0 } : null} phone={phone} dayStart={dayStart} now={now} run={dialRun} due={due ? { title: due.title, lateMin: Math.max(0, Math.round(nowMin - due.start!)), durMin: due.dur } : null} next={dialNext} nextId={up.next?.id ?? null}
-        onArc={(b) => openEdit(b.tempoId)} onCentre={() => (running ? setFocusOn(running.id) : due ? openEdit(due.id) : up.next ? openEdit(up.next.id) : setSheet(true))} />
-      <div className="yd-stats dd-legend">
-        {sleep?.asleepMin ? <span><i className="dd-sw" data-k="sleep" />slept <b>{hmm(Math.round(sleep.asleepMin))}</b></span> : null}
-        {missed.length > 0 && <span className="dd-missed"><i className="dd-sw" data-k="miss" />missed <b>{missed.length}</b></span>}
-        {liveBpm != null && <span className="yd-bpm"><Heart /> {liveBpm}</span>}
-        {phoneToday != null && <span className={phoneToday > line ? "dv-over" : ""}>phone <b>{hmm(phoneToday)}</b></span>}
-        <span>{doneN} done · {toCome} to come</span>
-      </div>
-
-      {/* running: the timer is the dial's centre; this card is what you do with it */}
+    <section className="card dcard dv-now yd-top" aria-label="Your day" data-mode={running ? "running" : morning ? "morning" : "next"}>
+      {/* PLAN 244 (owner: "dial is 2+3 as u chose"): while a block runs, the dial — the plan outside, what happened
+          inside, the time left as a slice round the words */}
+      {running && dialRun && <>
+        <DayDial plan={dialPlan} blocks={blocks} sleep={sleep ? { start: sleep.start, end: sleep.end } : null} phone={phone} dayStart={dayStart} now={now} run={dialRun}
+          onArc={(id) => openEdit(id)} onCentre={() => setFocusOn(running.id)} />
+        <DialKey plannedMin={plannedSoFar} doneMin={doneSoFar} />
+      </>}
       {running && <section className="yd-nc" style={{ "--nc": nc } as React.CSSProperties} data-state={paused ? "break" : timer && timer.left < 0 ? "over" : "running"} aria-label="Now">
-        <div className="yd-nc-top"><span className="dv-lab dv-on">{paused ? `On a break · ${Math.round((now - paused.from) / MIN)}${paused.plannedMin ? ` of ${paused.plannedMin}` : ""} min` : inMin < 1 ? "Now · just started" : `Now · ${dur(inMin)} in`}{runRuns && runRuns.nth > 1 ? ` · ${ordinal(runRuns.nth)} run` : ""}</span><span className="yd-nc-range">{clockOf(running.from)}{planEnd != null && !runningTempo?.openEnded ? ` – ${hm(planEnd)}` : ""}</span></div>
-        <h1>{running.title}</h1>
         {(liveBpm != null || runPhone != null || flowOf(running, phone, now) != null) && <div className="yd-nc-chips">
           {liveBpm != null && <span><Heart /> {liveBpm}</span>}
           {runPhone != null && <span>phone {runPhone} min in it</span>}
@@ -198,22 +233,10 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
           {runningTempo && <button type="button" aria-label="Edit: length, category, note, steps" onClick={() => openEdit(runningTempo.id)}>Edit</button>}
         </div>
       </section>}
-      {/* planned for now and not started: one Start, at its planned length (owner: "whats the timer for??" — no chips) */}
-      {!running && due && <section className="yd-nc" style={{ "--nc": nc } as React.CSSProperties} data-state="due" aria-label="Now">
-        <div className="yd-nc-top"><span className="dv-lab">Planned now · not started</span><span className="yd-nc-range">{hm(due.start!)} – {hm(due.start! + due.dur)}</span></div>
-        <h1>{due.title}</h1>
-        {lateBy >= 1 && <p className="yd-fit">{lateBy} min past {hm(due.start!)}</p>}
-        <div className="dv-btns">
-          <button type="button" className="pill-btn hi" disabled={busy} onClick={() => startItem(dueItem ?? due)}>Start · {dur(due.dur)}</button>
-          <button type="button" className="pill-btn" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? "Close" : "Something else"}</button>
-          <button type="button" className="linkish" onClick={() => openEdit(due.id)}>Edit</button>
-        </div>
-      </section>}
-      {/* nothing on now: start what's next early, or something else (owner: "whats the timer for??" — no length chips) */}
-      {!running && !due && <div className="dv-btns yd-free">
-        {up.next && <button type="button" className="pill-btn hi" disabled={busy} onClick={() => startItem(up.next!)}>Start {short(up.next.title)} now</button>}
-        <button type="button" className={up.next ? "pill-btn" : "pill-btn hi"} aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? "Close" : up.next ? "Something else" : "Start something"}</button>
-      </div>}
+      {!running && morning && <MorningCard item={morning} miss={morning.recurrenceId ? miss[morning.recurrenceId] : undefined} busy={busy} onStart={() => startItem(morning)}
+        onNotToday={() => void run(async () => { try { await tempoSkip(morning.id); return null; } catch (e) { return String(e); } })}
+        onSteps={(st) => void run(async () => { try { await tempoSteps(morning, st); return null; } catch (e) { return String(e); } })} onEdit={() => openEdit(morning.id)} />}
+      {!running && !morning && <StartNextCard picks={picks} busy={busy} sheet={sheet} empty={tempoOn ? undefined : "Connect Tempo in Settings for your plan, or start something now."} onStart={startItem} onEdit={(id) => openEdit(id)} onSheet={() => setSheet(!sheet)} />}
       {t.shift && <p className="yd-shift" role="status"><span>Moved {[...t.shift.moved.slice(0, 3).map((m) => `${short(m.title)} → ${hm(m.to)}`), ...t.shift.off.slice(0, 2).map((o) => `${short(o)} → no set time`)].join(" · ")}{t.shift.moved.length + t.shift.off.length > 5 ? " …" : ""}</span><button type="button" aria-label="Close" onClick={dismissShift}>✕</button></p>}
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l === "open" ? 60 : l, l === "open"))} />}
       {err && <p className="err">{err}</p>}
@@ -224,7 +247,11 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
         : null}
     </section>
 
+    {morning && lastNight}
+    {morning && <Recommended recs={recLines} busy={busy} />}
+    <GoalBars bars={bars} nowMin={nowMin} wakeMin={wakeMin} bedMin={bedMin} />
     {mid}
+    {!morning && lastNight}
 
     <section className="card dcard yd-col" aria-label="The day">
       <div className="yd-col-head">
@@ -268,10 +295,6 @@ export function YourDay({ now, mid }: { now: number; mid?: ReactNode }) {
       })() : <Chip key={r.i.id} i={r.i} title={r.i.title} at={hm(r.i.start!)} sub={habitIds.has(r.i.id) ? `habit · ${week(r.i.id)?.week ?? 0} of 7` : dur(r.i.dur)} color={ncOf(r.i)} next={r.i.id === up.next?.id} locked={!!r.i.locked} onTap={() => openEdit(r.i.id)} />)}
       {!rows.length && !running && <p className="yd-empty">{tempoOn ? "Nothing else planned today — + Plan, or fill it from No set time." : "Start something above, or connect Tempo in Settings for your plan."}</p>}
 
-      {tempoOn && tray.length > 0 && <div className="yd-tray" role="group" aria-label="No set time">
-        <span className="dv-lab">No set time · {tray.length} · {dur(tray.reduce((a, i) => a + i.dur, 0))}</span>
-        <div>{tray.map((i) => <button key={i.id} type="button" style={{ "--c": ncOf(i) } as React.CSSProperties} onClick={() => openEdit(i.id)}>{i.title}<small>{dur(i.dur)}</small></button>)}</div>
-      </div>}
     </section>
     {tempoOn && <ComingUp items={t.ahead ?? []} reminders={t.reminders ?? []} today={day} onPlan={planOn} />}
     {editItem && <EditSheet item={editItem} items={t.items} intervals={intervals} now={now} nowMin={nowMin} today={day} busy={busy} run={(f) => void run(f)} onClose={() => setEditId(null)}
