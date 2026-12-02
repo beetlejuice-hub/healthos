@@ -4665,3 +4665,15 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    oldest cut first past ~7k characters) and reads it on its own when there are 200+ new characters and 12 h have
    passed (or "Read it now"), as a chat call (so through the Mac when it's on); what it noticed shows at the top.
    REVAMP-PROMPT.md: the hand-off for a modern, more usable look across the app (Today first).
+240. [ ] **Tempo retires into HealthOS** (owner, 2 Dec: "tempo should be retired i think if its inside healthis"). Tempo
+   stays deployed as the database (its Supabase) and a fallback; no new Tempo features. What HealthOS still lacks, in
+   this order:
+   1. The re-flow (Tempo's lib/cascade + lib/rehome): a run that goes long, a late start or a long break moves the rest
+      of the day; locked blocks stay. Copy the engine and its unit tests in, call it from lib/dayactions.
+   2. "No set time": untimed tasks across days (109 in the last 30 days), start or place them from Today.
+   3. Pushes before a block starts (Tempo's notifySchedule + the Worker's Pusher), not just the timer's end.
+   4. Missed blocks (red, then move / skip / tomorrow) and the end-of-day rollover of what's left.
+   5. Reminders (6 in use) and planning tomorrow / the week.
+   Musts are dropped (0 rows). Also: the connector's snapshot is the app's last open (12 h old on 2 Dec, so the 07:43
+   read described the night before) — refresh it server-side when the band syncs.
+   Today revamp: canvas "HealthOS — Today revamp" (A same bones · B the day as a spine · C Now in colour).
