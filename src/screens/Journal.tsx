@@ -95,7 +95,8 @@ function Day({ day, today }: { day: string; today: string }) {
   const onFocus = () => {
     if (!isToday) return;
     const add = stampFor(text, entry?.edited, Date.now());
-    if (add) { const t = text + add; setText(t); save(t); requestAnimationFrame(() => { const el = ref.current; if (el) el.setSelectionRange(t.length, t.length); }); }
+    // into the box at once, so the first keys typed land after it
+    if (add) { const t = text + add, el = ref.current; if (el) { el.value = t; el.setSelectionRange(t.length, t.length); } setText(t); save(t); }
   };
   return (
     <section className="jr-day" data-today={isToday || undefined} aria-label={isToday ? "Today's page" : dayLabel(new Date(`${day}T12:00:00`).getTime())}>

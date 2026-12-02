@@ -28,7 +28,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     { id: 'j2', kind: 'journal', at: new Date('2026-12-01T09:00:00').getTime(), day: '2026-12-01', text: '— 09:00 —\ngym felt great, focused after' }]; localStorage.setItem(k, JSON.stringify(s)); });
   await pg.reload(); await pg.waitForSelector('text=Settings');
   await pg.getByRole('link', { name: 'Journal' }).click(); await pg.waitForSelector('.journal');
-  check('the Journal button opens the page', location !== null && await pg.locator('.journal h1').innerText().then((t) => /journal/i.test(t)));
+  check('the Journal button opens the page', await pg.locator('.journal h1').innerText().then((t) => /journal/i.test(t)));
   const days = await pg.locator('.jr-day h2').allInnerTexts();
   check(`earlier days above, today at the bottom (${days.join(' | ')})`, days.length === 3 && /today/i.test(days.at(-1)) && /yesterday/i.test(days[1]));
   const box = pg.getByLabel("Today's journal");

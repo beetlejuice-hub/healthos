@@ -34,7 +34,8 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   const brief = pg.getByRole('region', { name: 'Your brief' });
   const say = (await brief.locator('.brief-say').innerText().catch(() => '')).trim();
   // PLAN 235: your day (now, the arch) is the first card; the brief comes right after it
-  check(`08:00: the brief comes right after your day (${await pg.evaluate(() => [...document.querySelectorAll('.today2 > section, .today2 > .card')].slice(0, 2).map((e) => e.getAttribute('aria-label')).join(' → '))})`, await pg.evaluate(() => { const cs = [...document.querySelectorAll('.today2 > section, .today2 > .card')]; return cs[0]?.classList.contains('dcard') && cs[1] === document.querySelector('.today2 .brief'); }));
+  // PLAN 237: the log row sits right under your day, then the brief
+  check(`08:00: your day, the log row, then the brief (${await pg.evaluate(() => [...document.querySelectorAll('.today2 > section, .today2 > .card')].slice(0, 3).map((e) => e.getAttribute('aria-label')).join(' → '))})`, await pg.evaluate(() => { const cs = [...document.querySelectorAll('.today2 > section, .today2 > .card')]; return cs[0]?.classList.contains('dcard') && cs[1]?.classList.contains('t2-pad') && cs[2] === document.querySelector('.today2 .brief'); }));
   check(`…last night, HRV against your usual, readiness (${say})`, /^Slept \d+ h \d\d, score \d+\. HRV \d+, (your usual|(above|below) your usual \d+)\. Readiness \d+: [a-z ]+\.$/.test(say));
   const rows = await brief.locator('.brief-row').evaluateAll((els) => els.map((e) => e.dataset.row));
   check(`…then what to do now (${rows.join(', ')})`, rows.includes('feel') && rows.includes('workout') && rows[0] === (rows.includes('stack') ? 'stack' : 'feel'));
