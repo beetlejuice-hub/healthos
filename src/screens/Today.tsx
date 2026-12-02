@@ -10,7 +10,6 @@ import { PatternAsk } from "../components/PatternAsk";
 import { useJournalReader } from "./Journal";
 import { SuspectAsk } from "../components/SuspectAsk";
 import { useAutoThreads } from "../components/useAutoThreads";
-import { FromClaude } from "../components/FromClaude";
 import { HeartAsk } from "../components/HeartAsk";
 import { FoodGapAsk } from "../components/FoodGapAsk";
 import { SmokeAsk } from "../components/SmokeAsk";
@@ -20,7 +19,6 @@ import { act, offerUndo, useStore } from "../lib/store";
 import { DRINKS } from "../lib/drinks";
 import { nowItems, QUIET_MS } from "../lib/today";
 import { StackAlert } from "../components/StackCheck";
-import { FromYourData } from "../components/FromYourData";
 import { AiQuestions, MorningRead, NightRead } from "../components/Ai";
 import { bloodMg, caffeineAt, caffeineInBlood, latestDoseFor } from "../lib/caffeine";
 import { bedtimeVerdict, CAF_SLEEP, chartMax, personalSleep, ratedNights, tierOf, tonightsBed, type Personal } from "../lib/caffeine-sleep";
@@ -34,8 +32,6 @@ import { BodyWatch } from "../components/BodyWatch";
 import { NightCheckAsk } from "../components/NightCheckAsk";
 import { BreakOrDone, RateWorkout, useAutoFinish } from "../components/AutoFinish";
 import { BandAlarm } from "../components/BandAlarm";
-import { HowYouCompare } from "../components/HowYouCompare";
-import { WhyToday } from "../components/WhyToday";
 import { TipAsk } from "../components/TipAsk";
 import { WeekAsk } from "../components/WeekReport";
 import { WatchAsk, WatchDoneAsk, WatchOfferAsk } from "../components/Watching";
@@ -49,11 +45,10 @@ import { openSuppAfter } from "../components/SuppAfter";
 import { SuppAmount } from "../components/SuppAmount";
 import { SuppQuick } from "../components/SuppQuick";
 import { Tonight } from "../components/Tonight";
-import { RecoveryCard } from "../components/RecoveryCard";
-import { ForecastCard } from "../components/Forecast";
 import { extrasOn } from "../lib/supplog";
 import { CatchUp } from "../components/CatchUp";
-import { EveningRead, NowCard, Pad, Status, UsualPicker, useStackCount } from "../components/TodayParts";
+import { EveningRead, NowCard, UsualPicker, useStackCount } from "../components/TodayParts";
+import { BodyNow, Icons } from "../components/HomeParts";
 import { FoodDay } from "../components/FoodDay";
 import { dayNumbers, momentOf } from "../lib/moment";
 import { restDay } from "../lib/programs";
@@ -61,8 +56,6 @@ import { balance } from "../lib/burn";
 import { useBand } from "../lib/band-client";
 import { Brief, type BriefStack } from "../components/Brief";
 import { useWeekStory, WeekStory } from "../components/WeekStory";
-/** Whether Today's "More about today" was left open. */
-const TMORE_KEY = "healthos.ui.tmore";
 
 /**
  * The current time, re-read on every render and re-rendered every `ms` while open. Read fresh
@@ -161,7 +154,7 @@ export function Today() {
         </div>
     </div>
   );
-  // the stack that's due leads Today's brief (renovation, canvas A) — and so isn't asked again in For you
+  // the stack that's due leads the brief's rows (renovation, canvas A) — and so isn't asked again in For you
   const lead = due.find((it): it is Extract<(typeof due)[number], { kind: "supp-due" | "supp-missed" }> => it.kind === "supp-due" || it.kind === "supp-missed") ?? null;
   const widgetIn = useMemo(() => ({ stack, doses, halfLifeMin: s.settings.halfLifeMin }), [stack.taken, stack.total, doses.length, s.settings.halfLifeMin]); // eslint-disable-line react-hooks/exhaustive-deps
   const briefStack: BriefStack | null = lead ? { title: lead.title, body: lead.body, many: lead.suppIds.length > 1, onTook: () => answer(lead.suppIds, "taken", lead.slot), onPick: () => openCard("stack") } : null;
@@ -212,7 +205,6 @@ export function Today() {
   const close = () => setOpened(null);
   const story = useWeekStory(now);
   const [storyOpen, setStoryOpen] = useState(() => typeof location !== "undefined" && location.hash === "#today/story");
-  const [moreOpen] = useState(() => { try { return localStorage.getItem(TMORE_KEY) === "1"; } catch { return false; } });
 
   // Today A (owner, 28 Oct, review part 1): the tiles (a tap opens the card under them) → the log buttons → the Now card
   // (the check-in) → "For you", one ask at a time → what the data says, and "Noticed something?" at the bottom
@@ -224,21 +216,24 @@ export function Today() {
       </div>
       <BandAlarm now={now} />
       {/* PLAN 235: your day — the sun's path, what you're doing, Start / Done / Switch, the plan (Tempo inside) */}
-      <YourDay now={now} />
-      {/* PLAN 237: logging right under the day — one tap, no scrolling */}
-      <Pad now={now} stack={stack} onPickUsual={() => setPickUsual(true)} />
-      {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
-      {/* renovation (canvas A, "the morning brief"): last night, one thing to watch, what to do now */}
-      <Brief now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
+      {/* PLAN 243 (owner, 2 Dec: "I like B and A's focus timer"): the dial, then the small log icons and last night's body,
+          then the day from now — the reads, forecasts and comparisons live on Insights → Week now */}
+      <YourDay now={now} mid={<>
+        <Icons now={now} kcal={totals.kcal} stack={stack} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} onPickUsual={() => setPickUsual(true)} opened={opened} onTile={tile} />
+        {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
+        {opened === "stack" && <Stack now={now} onClose={close} />}
+        {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
+        {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
+        {/* the brief's things to do (the stack that's due, the session up next, Sunday's week); its reading lines went with
+            "more about today" — last night is the numbers below */}
+        <Brief quiet now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
+        <BodyNow now={now} />
+        {/* PLAN 210: when the five look like a body working on something */}
+        <BodyWatch now={now} />
+      </>} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
       {storyOpen && story.length >= 2 && <WeekStory cards={story} onClose={() => { setStoryOpen(false); if (location.hash === "#today/story") history.replaceState(null, "", "#today"); }} />}
 
-      <Status kcal={totals.kcal} goalKcal={s.goals.kcal} protein={totals.p} goalP={s.goals.p} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} bed={bed} opened={opened} onTile={tile} />
-      {opened === "stack" && <Stack now={now} onClose={close} />}
-      {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
-      {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
-      <RecoveryCard now={now} />
-      <ForecastCard now={now} />
 
       <NowCard moment={moment}>
         <WorkoutRunning now={now} />
@@ -249,21 +244,8 @@ export function Today() {
         {moment === "evening" && <EveningRead cafBed={cafBed} bed={bed} tier={tierOf(cafBed)} day={dayNumbers(s.entries, now)} rest={restDay(s.templates, s.workouts, now)} />}
         {moment === "evening" && <Tonight now={now} />}
       </NowCard>
-      {/* PLAN 234: what Claude wrote on his plan, and a question for its next run */}
-      <FromClaude now={now} />
-      {/* PLAN 210: when the five look like a body working on something — before the asks, not in their queue */}
-      <BodyWatch now={now} />
       <ForYou asks={asks} day={day} />
       {foodDay && <FoodDay day={foodDay} onClose={() => setFoodDay(null)} />}
-      {/* renovation (canvas A): the reading part of Today folds away; left open, it opens open next time */}
-      <details className="t2-more" open={moreOpen} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; try { localStorage.setItem(TMORE_KEY, o ? "1" : "0"); } catch { /* private mode */ } }}>
-        <summary>More about today: why today, how you compare, a lead</summary>
-        {/* how you compare (PLAN 206; the game it sat in is gone: "simply dont wnat that complication") */}
-        <HowYouCompare now={now} />
-        {/* PLAN 208: what last night and yesterday push today's focus toward, from your own days */}
-        <WhyToday now={now} />
-        <FromYourData now={now} />
-      </details>
       <NoticeBox />
     </div>
   );

@@ -18,9 +18,10 @@ const { chromium, APP, OUT, handle, openFindings } = require('./harness.cjs');
   check('new account: no dot, no line', await pg.locator('.tabdot').count() === 0);
   await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(400);
   await pg.goto(APP + '#today'); await pg.waitForTimeout(500);
-  const line = await pg.locator('.noticed-line').filter({ hasText: /New lead/i }).innerText().catch(() => '');
-  check('Today shows a pattern you haven\'t seen', /\d+ of \d+ times/.test(line));
   check('Insights tab has a dot', await pg.locator('.tabdot').count() === 1);
+  // PLAN 243: "From your data" left Today for Insights → Week, where it says one thing
+  await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(500);
+  check('Insights → Week: one line from your data', await pg.locator('section.t2-data').locator('.noticed-line, .nextanswer').count() === 1);
   await pg.goto(APP + '#insights/connections'); await pg.waitForTimeout(800);
   await openFindings(pg); // each finding a row that opens (PLAN 197)
   const cards = pg.locator('.scard');
@@ -34,7 +35,7 @@ const { chromium, APP, OUT, handle, openFindings } = require('./harness.cjs');
   check('Show on graph turns on just the two lanes', checked >= 1 && checked <= 2);
   await pg.locator('.master').screenshot({ path: OUT + 'scout-graph.png' });
   await pg.goto(APP + '#today'); await pg.waitForTimeout(300);
-  check('seen on Insights → gone from Today and the dot', await pg.locator('.noticed-line').filter({ hasText: /New lead/i }).count() === 0 && await pg.locator('.tabdot').count() === 0);
+  check('seen on Insights → the dot goes', await pg.locator('.tabdot').count() === 0);
   await pg.goto(APP + '#insights/connections'); await pg.waitForTimeout(500); await openFindings(pg);
   // the card itself goes (Leads show 5 at most: the next one may move up, so the count can stay the same)
   const gone = (await pg.locator('.scard').first().locator('.fl-title').innerText().catch(() => '')).trim();

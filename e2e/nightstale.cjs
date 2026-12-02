@@ -57,7 +57,7 @@ const read = (summary) => ({ summary, happened: [], notes: '', change: [], remem
   const line = (await card(pg).locator('.night-stale').innerText().catch(() => '')).replace(/\s+/g, ' ');
   const left = (await pg.locator('.t2-tile[data-card="fuel"]').first().innerText()).replace(/\s+/g, ' ');
   check(`dinner logged after it, timed 19:00: the card says so with the day's numbers (${line})`, /Written at 21:09 — since then you logged 1,330 kcal and 30 g protein\. The day now: 2,001 kcal, 88 g protein\. Read it again/.test(line));
-  check(`…the same day Today's kcal tile counts (${left})`, /159/.test(left));
+  check(`…the same day Today's kcal tile counts (${left})`, /2,001/.test(left));
   check('not written again on its own before half an hour', (await waitNight(calls, 2)).length === 1);
   await card(pg).evaluate((el) => el.scrollIntoView({ block: 'center' })); await pg.waitForTimeout(100); await card(pg).screenshot({ path: OUT + 'nightstale.png' });
   await card(pg).getByRole('button', { name: 'Read it again' }).click();

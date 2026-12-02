@@ -2,7 +2,9 @@
 // https://claude.ai/artifact/HLqpvYqyrUoW3hwV8n9cUC). On 60 days of the sample with a band that fits it, 21 Oct:
 // 08:00 — the brief leads Today with last night, HRV against the usual and readiness, then the things to do now; Took all
 // keeps its row, as taken, the same height (a vanishing row moved a tap onto Start); the check-in row scrolls to the
-// check-in. 22:30 — no night line, the bedtime instead. The reading cards fold under "More about today". Sleep: the night
+// check-in. 22:30 — no night line, the bedtime instead. The reading cards fold under "More about today". PLAN 243 (owner,
+// 2 Dec, the new home: "more about today: i think this can be removed"): the brief keeps only its rows, under the log icons;
+// last night is the body's numbers under it, and the reading cards are on Insights → Week. Sleep: the night
 // in one line, its picture before the numbers, last night against your usual row by row, tonight's bedtime; the nights
 // over time folded, and a fold left open stays open.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
@@ -35,8 +37,9 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   const say = (await brief.locator('.brief-say').innerText().catch(() => '')).trim();
   // PLAN 235: your day (now, the arch) is the first card; the brief comes right after it
   // PLAN 237: the log row sits right under your day, then the brief
-  check(`08:00: your day, the log row, then the brief (${await pg.evaluate(() => [...document.querySelectorAll('.today2 > section, .today2 > .card')].slice(0, 3).map((e) => e.getAttribute('aria-label')).join(' → '))})`, await pg.evaluate(() => { const cs = [...document.querySelectorAll('.today2 > section, .today2 > .card')]; return cs[0]?.classList.contains('dcard') && cs[1]?.classList.contains('t2-pad') && cs[2] === document.querySelector('.today2 .brief'); }));
-  check(`…last night, HRV against your usual, readiness (${say})`, /^Slept \d+ h \d\d, score \d+\. HRV \d+, (your usual|(above|below) your usual \d+)\. Readiness \d+: [a-z ]+\.$/.test(say));
+  const after = (a, b) => pg.evaluate(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; }, [a, b]);
+  check('08:00: your day, the log icons, then the brief\'s rows, then last night\'s body', await after('.dcard', '.t2-icons') && await after('.t2-icons', '.today2 .brief') && await after('.today2 .brief', '.t2-body'));
+  check(`…no reading lines in it: last night is the numbers (${say} · ${(await pg.locator('.t2-body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)})`, say === '' && /bpm/.test(await pg.locator('.t2-body').innerText().catch(() => '')));
   const rows = await brief.locator('.brief-row').evaluateAll((els) => els.map((e) => e.dataset.row));
   check(`…then what to do now (${rows.join(', ')})`, rows.includes('feel') && rows.includes('workout') && rows[0] === (rows.includes('stack') ? 'stack' : 'feel'));
   await brief.screenshot({ path: OUT + 'brief-0800.png' });
@@ -49,7 +52,7 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   await brief.locator('.brief-row[data-row="feel"]').getByRole('button', { name: 'Check in' }).click(); await pg.waitForTimeout(900);
   const fy = await pg.locator('#feel').evaluate((el) => el.getBoundingClientRect().top);
   check(`Check in → the check-in, on screen (top ${Math.round(fy)} px)`, fy > -10 && fy < 700);
-  check('the reading cards are folded', await pg.locator('details.t2-more').getAttribute('open') === null && !(await pg.getByRole('region', { name: 'Why today' }).isVisible().catch(() => false)));
+  check('the reading cards left Today', await pg.locator('details.t2-more').count() === 0 && await pg.getByRole('region', { name: 'Why today' }).count() === 0);
   check(`phone: nothing wider than the screen (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
 
   // Sleep A
@@ -76,7 +79,7 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
 
   ({ ctx, pg } = await open('22:30'));
   const b2 = pg.getByRole('region', { name: 'Your brief' });
-  check(`22:30: no night line, the bedtime instead (${(await b2.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)})`, await b2.locator('.brief-say').count() === 0 && /Bed by \d\d:\d\d keeps your week regular\.|caffeine will still be in you/.test(await b2.innerText().catch(() => '')));
+  check(`22:30: no night line (${(await b2.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 120)})`, await b2.locator('.brief-say').count() === 0);
   await ctx.close();
   console.log('errors:', JSON.stringify(errs));
   check('no page errors', errs.length === 0);

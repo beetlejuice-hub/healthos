@@ -30,8 +30,9 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   check('coffee logged as a drink', /2 × Filter coffee[\s\S]*190 mg caffeine/.test(log));
   await pg.goto(APP + '#today'); await pg.waitForTimeout(200);
   // just drunk, it's still going in (PLAN 86): "0 mg ↑" now, and counted in full for bedtime
-  const st = (await pg.locator('.t2-status').innerText()).replace(/\s+/g, ' '), cm = st.match(/Caffeine (\d+) mg( ↑)? (\d+) at/i);
-  check(`Today counts the caffeine (${cm && cm[0]})`, !!cm && (+cm[1] > 0 || !!cm[2]) && +cm[3] > 0);
+  const caf = pg.locator('.t2-tile[data-card="caffeine"]'), st = (await caf.getAttribute('aria-label')) ?? '', cm = st.match(/Caffeine: (\d+) mg in you now, (\d+) at bedtime/);
+  const up = /↑/.test(await caf.innerText());
+  check(`Today counts the caffeine (${st})`, !!cm && (+cm[1] > 0 || up) && +cm[2] > 0);
 
   await pg.goto(APP + '#log/stack'); await pg.waitForTimeout(150);
   check('stack is a compact list', await pg.locator('.supp-row').count() === 5 && await pg.getByLabel('Name').count() === 0);

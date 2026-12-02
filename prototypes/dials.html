@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The dial, four ways — same day, same focus timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f1012; --card:#1a1c20; --card2:#23262b; --track:#202328; --ink:#f3f3f1; --ink2:#a2a4a9; --dim:#7c7f86;
+    --work:#a8c0ff; --health:#7fd1b0; --rest:#b9a3e8; --admin:#e6c26a; --edu:#ef9f7c; --sleep:#3b3f6b;
+    --now:#f6c35b; --miss:#ff5d5d; --f:"Barlow",system-ui,sans-serif; --fc:"Barlow Condensed","Arial Narrow",sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08090a; color:var(--ink); font-family:var(--f); padding:28px 18px 70px; }
+  .page { max-width:1700px; margin:0 auto; }
+  h1 { font:700 26px var(--f); margin:0 0 6px; }
+  .lede { color:var(--ink2); font-size:15px; line-height:1.45; max-width:900px; margin:0 0 18px; }
+  .lede q { color:var(--ink); font-style:italic; }
+  .ctl { position:sticky; top:0; z-index:5; display:flex; gap:14px; align-items:center; flex-wrap:wrap; background:#08090aee; padding:10px 0 14px; margin-bottom:10px; backdrop-filter:blur(6px); }
+  .ctl input[type=range] { width:min(520px, 60vw); accent-color:var(--now); }
+  .ctl b { font:700 22px var(--fc); color:var(--now); min-width:62px; display:inline-block; }
+  .ctl button { border:0; border-radius:999px; padding:9px 15px; font:600 14px var(--f); background:var(--card2); color:var(--ink); cursor:pointer; }
+  .ctl button[aria-pressed=true] { background:var(--ink); color:var(--bg); }
+  .ctl small { color:var(--dim); font-size:13px; }
+  .row { display:flex; gap:22px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+  .col { width:370px; }
+  .col h3 { font:700 18px var(--f); margin:0 0 3px; display:flex; gap:8px; align-items:baseline; }
+  .col h3 span { font:700 13px var(--fc); letter-spacing:.08em; color:var(--now); }
+  .col .idea { color:var(--ink2); font-size:13.5px; margin:0 0 12px; min-height:58px; line-height:1.4; }
+  .card { background:var(--card); border-radius:24px; padding:10px 10px 14px; position:relative; }
+  .card.pick { box-shadow:0 0 0 2px var(--now); }
+  .card.pick::before { content:"my pick"; position:absolute; top:-11px; right:16px; background:var(--now); color:#1d1606; font:700 11px var(--f); letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:999px; }
+  svg { display:block; width:100%; height:auto; }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; color:var(--ink2); font-size:12.5px; margin-top:2px; }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:0; }
+  .verdict { margin-top:12px; font-size:13.5px; line-height:1.45; color:var(--ink2); }
+  .verdict b { color:var(--ink); }
+  .verdict .good { color:var(--health); } .verdict .bad { color:#ef9f7c; }
+  .lab { font:600 12px var(--f); fill:var(--ink2); }
+  .lab.first { fill:var(--ink); font-weight:700; }
+  .hr { font:600 11px var(--f); fill:var(--dim); }
+  .ck { font:600 10.5px var(--f); letter-spacing:.14em; text-transform:uppercase; }
+  .big { font:700 48px var(--fc); fill:var(--ink); letter-spacing:.01em; }
+  .ttl { font:600 15px var(--f); fill:var(--ink); }
+  .sub { font:500 12.5px var(--f); fill:var(--ink2); }
+  .arc { cursor:pointer; transition:stroke-width .15s; }
+  .arc:hover { stroke-width:26px; }
+  .tip { position:fixed; pointer-events:none; background:var(--card2); color:var(--ink); font:600 13px var(--f); padding:6px 10px; border-radius:10px; opacity:0; transition:opacity .1s; z-index:9; }
+  .mine { max-width:900px; margin:34px auto 0; color:var(--ink2); font-size:15px; line-height:1.5; }
+  .mine b { color:var(--ink); }
+  .mine ol { padding-left:20px; } .mine li { margin:4px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>The dial, four ways — and my pick</h1>
+  <p class="lede">The same day on each one: slept 23:40–07:05, gym done, a missed stretch, <b>Deep work</b> running (planned 09:00–11:00, started 09:10), then lunch, uni reading, admin, an evening walk and reading. Each keeps a focus timer in the middle (you: <q>I like B and A's focus timer</q>). Drag the clock or press play to watch it run through the day; tap “Not running” to see the idle centre. Hover an arc for its name.</p>
+  <div class="ctl">
+    <label><b id="clock">09:40</b></label>
+    <input id="t" type="range" min="300" max="1430" value="580" aria-label="The time">
+    <button id="play" aria-pressed="false">▶ Play the day</button>
+    <button id="run" aria-pressed="true">Deep work running</button>
+    <small>the same data drives all four</small>
+  </div>
+  <div class="row" id="row"></div>
+  <div class="mine">
+    <p><b>My view.</b> <b>1 Ring</b> is what's built: it shows the most, but the plan and what really happened sit on the same ring, so a block you started 40 minutes late still looks “on plan”. <b>2 Plan &amp; did</b> fixes exactly that — the thing you said you want to see (<q>if i was really productive or just performative</q>) is drawn, every day, without opening the look-back. <b>3 Time Timer</b> is the best focus timer of the four — the shrinking slice reads from across the desk with no numbers — but on its own it loses the day. <b>4 Next 12 hours</b> is the easiest to read (it's a watch face) but drops last night and the morning, so it can't show a miss.</p>
+    <p><b>My pick: 2 with 3's middle</b> (the fifth, outlined) — the plan ring outside, the did ring inside it, and while something runs the centre becomes the shrinking slice with the time on it. Say the word and I'll port it exactly.</p>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+const C = { work:'#a8c0ff', health:'#7fd1b0', rest:'#b9a3e8', admin:'#e6c26a', edu:'#ef9f7c' };
+const SLEEP = { from:-20, to:425 };
+// planned blocks (minutes after midnight) and what really happened
+const PLAN = [
+  { id:'gym', t:'Gym', cat:'health', a:450, b:510, did:[[455,505]] },
+  { id:'str', t:'Stretch', cat:'health', a:510, b:525, did:[] },
+  { id:'deep', t:'Deep work', cat:'work', a:540, b:660, did:'run', from:550 },
+  { id:'lunch', t:'Lunch', cat:'rest', a:720, b:765, did:[] },
+  { id:'uni', t:'Uni reading', cat:'edu', a:840, b:930, did:[] },
+  { id:'adm', t:'Admin', cat:'admin', a:960, b:990, did:[] },
+  { id:'walk', t:'Evening walk', cat:'health', a:1140, b:1170, did:[] },
+  { id:'read', t:'Read', cat:'edu', a:1260, b:1290, did:[] },
+];
+let now = 580, running = true;
+const hm = (m) => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const hmm = (m) => `${Math.floor(m / 60)}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+const inW = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
+
+/* the state of each block at `now` (the deep-work run starts at 09:10 and stops at 11:00 when "running") */
+function day() {
+  return PLAN.map((p) => {
+    let did = p.did === 'run' ? (running && now > p.from ? [[p.from, Math.min(now, p.b + 15)]] : []) : p.did.filter(([a]) => a < now).map(([a, b]) => [a, Math.min(b, now)]);
+    const isRun = p.did === 'run' && running && now > p.from && now < p.b + 15;
+    const done = !isRun && did.length > 0 && (p.did === 'run' ? now >= p.b + 15 : true);
+    const missed = !did.length && !isRun && now > p.a + 10;
+    return { ...p, didIv: did, run: isRun, done, missed };
+  });
+}
+const focusOf = (d) => { const r = d.find((x) => x.run); if (!r) return null; const total = r.b - r.a, left = r.b - now; return { r, total, left, inMin: now - r.from }; };
+const nextOf = (d) => d.filter((x) => x.a > now && !x.run).sort((a, b) => a.a - b.a);
+
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}, kids = []) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) if (v != null) e.setAttribute(k, v); kids.forEach((k) => k && e.appendChild(k)); return e; };
+const txt = (x, y, s, cls, anchor = 'middle', fill) => { const e = el('text', { x, y, class: cls, 'text-anchor': anchor, 'dominant-baseline': 'middle', fill }); e.textContent = s; return e; };
+const tip = document.getElementById('tip');
+const hover = (e, s) => { e.addEventListener('mousemove', (ev) => { tip.textContent = s; tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY + 12 + 'px'; tip.style.opacity = 1; }); e.addEventListener('mouseleave', () => (tip.style.opacity = 0)); };
+
+/* geometry for a 24 h face, midnight at the bottom; or a 12 h watch face, 12 at the top */
+const face = (cx, cy, kind) => {
+  const ang = kind === 12 ? (m) => ((m % 720) / 720) * 2 * Math.PI - Math.PI / 2 : (m) => (m / 1440) * 2 * Math.PI + Math.PI / 2;
+  const pt = (r, m) => [cx + r * Math.cos(ang(m)), cy + r * Math.sin(ang(m))];
+  const span = kind === 12 ? 720 : 1440;
+  const arc = (r, a, b) => { if (b - a < 0.5) return ''; b = Math.min(b, a + span - 0.1); const [x1, y1] = pt(r, a), [x2, y2] = pt(r, b); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${b - a > span / 2 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+  const wedge = (r, a, b) => { if (b - a < 0.5) return ''; const [x1, y1] = pt(r, a), [x2, y2] = pt(r, Math.min(b, a + span - 0.1)); return `M${cx} ${cy} L${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 ${b - a > span / 2 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`; };
+  return { pt, arc, wedge, ang };
+};
+const W = 370, H = 350, CX = 185, CY = 168;
+
+function ticks(svg, f, r, kind) {
+  const n = kind === 12 ? 12 : 24;
+  for (let h = 0; h < n; h++) { const m = h * 60, big = kind === 12 ? h % 3 === 0 : h % 6 === 0; const [x1, y1] = f.pt(r, m), [x2, y2] = f.pt(r + (big ? 7 : 4), m); svg.appendChild(el('line', { x1, y1, x2, y2, stroke: '#7c7f86', 'stroke-width': big ? 2 : 1, opacity: big ? 0.8 : 0.45 })); }
+  const marks = kind === 12 ? [[0, '12'], [180, '3'], [360, '6'], [540, '9']] : [[0, '0'], [360, '6'], [720, '12'], [1080, '18']];
+  marks.forEach(([m, s]) => { const [x, y] = f.pt(r + 17, m); svg.appendChild(txt(x, y, s, 'hr')); });
+}
+function hand(svg, f, r0, r1, m) { const [a, b] = f.pt(r0, m), [c, d] = f.pt(r1, m), [x, y] = f.pt((r0 + r1) / 2, m); svg.appendChild(el('line', { x1: a, y1: b, x2: c, y2: d, stroke: 'var(--now)', 'stroke-width': 4, 'stroke-linecap': 'round' })); svg.appendChild(el('circle', { cx: x, cy: y, r: 6.5, fill: 'var(--now)', stroke: 'var(--card)', 'stroke-width': 3 })); }
+function labels(svg, f, d, r) {
+  nextOf(d).slice(0, 2).forEach((x, k) => { const m = (x.a + x.b) / 2, [lx, ly] = f.pt(r, m), c = Math.cos(f.ang(m)); svg.appendChild(txt(lx, ly, `${x.t.split(' ')[0]} ${hm(x.a)}`, `lab${k ? '' : ' first'}`, c > 0.2 ? 'start' : c < -0.2 ? 'end' : 'middle')); });
+}
+function centre(svg, d, { ring = true, r = 92, timer = 'ring' } = {}) {
+  const fo = focusOf(d);
+  if (fo) {
+    const col = C[fo.r.cat], frac = Math.max(0, Math.min(1, 1 - fo.left / fo.total));
+    if (timer === 'ring' && ring) {
+      const L = 2 * Math.PI * r;
+      svg.appendChild(el('circle', { cx: CX, cy: CY, r, fill: 'none', stroke: 'var(--track)', 'stroke-width': 5 }));
+      svg.appendChild(el('circle', { cx: CX, cy: CY, r, fill: 'none', stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-dasharray': `${(L * frac).toFixed(1)} ${L.toFixed(1)}`, transform: `rotate(-90 ${CX} ${CY})` }));
+    }
+    svg.appendChild(txt(CX, CY - 42, fo.left >= 0 ? 'Focus' : 'Over', 'ck', 'middle', col));
+    svg.appendChild(txt(CX, CY - 4, hmm(Math.abs(fo.left)), 'big'));
+    svg.appendChild(txt(CX, CY + 32, fo.r.t, 'ttl'));
+    svg.appendChild(txt(CX, CY + 51, fo.left >= 0 ? `left of ${hmm(fo.total)}` : `over · planned ${hmm(fo.total)}`, 'sub'));
+  } else {
+    const nx = nextOf(d)[0], due = d.find((x) => !x.run && !x.done && x.a <= now && x.b > now && !x.didIv.length);
+    svg.appendChild(txt(CX, CY - 10, hm(now), 'big'));
+    if (due) { svg.appendChild(txt(CX, CY + 26, due.t, 'ttl')); svg.appendChild(txt(CX, CY + 45, now - due.a >= 2 ? `${inW(Math.round(now - due.a))} late, not started` : 'planned now', 'sub', 'middle', 'var(--now)')); }
+    else if (nx) { svg.appendChild(txt(CX, CY + 26, nx.t, 'ttl')); svg.appendChild(txt(CX, CY + 45, `in ${inW(Math.round(nx.a - now))}`, 'sub', 'middle', 'var(--now)')); }
+    else svg.appendChild(txt(CX, CY + 26, 'nothing else planned', 'sub'));
+  }
+}
+const blockArc = (svg, f, r, x, a, b, w, extra = {}) => { const d = f.arc(r, a, b); if (!d) return; const p = el('path', { d, fill: 'none', 'stroke-width': w, class: 'arc', ...extra }); hover(p, `${x.t} · ${hm(x.a)}–${hm(x.b)}${x.run ? ' · running' : x.done ? ' · done' : x.missed ? ' · missed' : ''}`); svg.appendChild(p); };
+const statusCol = (x) => (x.missed ? 'var(--miss)' : C[x.cat]);
+
+
+/* the Time Timer's middle: the block's planned length is the whole face, what's left is the slice, shrinking */
+function sliceCentre(svg, d, r) {
+  const fo = focusOf(d);
+  const tp = (rr, m, tot) => [CX + rr * Math.cos((m / tot) * 2 * Math.PI - Math.PI / 2), CY + rr * Math.sin((m / tot) * 2 * Math.PI - Math.PI / 2)];
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r, fill: '#15171a' }));
+  if (!fo || fo.left <= 0) return centre(svg, d, { ring: false });
+  const tot = fo.total, left = Math.min(tot, fo.left), hole = Math.round(r * 0.47);
+  for (let k = 0; k < 12; k++) { const [x1, y1] = tp(r - 2, (k / 12) * tot, tot), [x2, y2] = tp(r - 8, (k / 12) * tot, tot); svg.appendChild(el('line', { x1, y1, x2, y2, stroke: '#3a3d44', 'stroke-width': k % 3 ? 1 : 2 })); }
+  const rr = r - 12, [x1, y1] = tp(rr, 0, tot), [x2, y2] = tp(rr, tot - left, tot);
+  svg.appendChild(el('path', { d: `M${CX} ${CY} L${x2.toFixed(1)} ${y2.toFixed(1)} A${rr} ${rr} 0 ${left > tot / 2 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`, fill: C[fo.r.cat], 'fill-opacity': 0.85 }));
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r: hole, fill: '#15171a' }));
+  const t = txt(CX, CY - 5, hmm(left), 'big'); if (hole < 50) t.setAttribute('style', 'font-size:38px'); svg.appendChild(t);
+  svg.appendChild(txt(CX, CY + (hole < 50 ? 20 : 26), fo.r.t, 'sub'));
+}
+
+/* 1 — Ring: what's built now */
+function ring(svg) {
+  const f = face(CX, CY, 24), R = 120, d = day();
+  svg.appendChild(el('path', { d: f.arc(R, 0, 1439.9), fill: 'none', stroke: 'var(--track)', 'stroke-width': 22 }));
+  svg.appendChild(el('path', { d: f.arc(R, 0, SLEEP.to), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 22 }));
+  if (SLEEP.from < 0) svg.appendChild(el('path', { d: f.arc(R, 1440 + SLEEP.from, 1439.9), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 22 }));
+  ticks(svg, f, R + 18, 24);
+  d.forEach((x) => {
+    const a = x.run ? x.from : x.a, b = x.run ? now : x.b;
+    blockArc(svg, f, R, x, a + 2, b - 2, x.done ? 10 : 22, { stroke: statusCol(x), 'stroke-opacity': x.done ? 0.55 : 1, 'stroke-dasharray': x.missed ? '5 3' : null });
+    if (x.run && x.b > now + 3) svg.appendChild(el('path', { d: f.arc(R, now, x.b - 2), fill: 'none', stroke: C[x.cat], 'stroke-opacity': 0.28, 'stroke-width': 22 }));
+  });
+  labels(svg, f, d, 164);
+  hand(svg, f, R - 16, R + 16, now);
+  centre(svg, d, { r: 92 });
+}
+
+/* 2 — Plan & did: the plan outside, what really happened inside */
+function plandid(svg, slice = false) {
+  const f = face(CX, CY, 24), R = 128, r2 = 104, d = day();
+  svg.appendChild(el('path', { d: f.arc(R, 0, 1439.9), fill: 'none', stroke: 'var(--track)', 'stroke-width': 14 }));
+  svg.appendChild(el('path', { d: f.arc(r2, 0, 1439.9), fill: 'none', stroke: 'var(--track)', 'stroke-width': 20 }));
+  // sleep lives on the "did" ring: it happened
+  svg.appendChild(el('path', { d: f.arc(r2, 0, SLEEP.to), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 20 }));
+  svg.appendChild(el('path', { d: f.arc(r2, 1440 + SLEEP.from, 1439.9), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 20 }));
+  ticks(svg, f, R + 12, 24);
+  d.forEach((x) => {
+    blockArc(svg, f, R, x, x.a + 1.5, x.b - 1.5, 14, { stroke: statusCol(x), 'stroke-opacity': x.missed ? 0.9 : x.a > now ? 0.75 : 0.45, 'stroke-dasharray': x.missed ? '4 3' : null });
+    x.didIv.forEach(([a, b]) => blockArc(svg, f, r2, x, a + 1, b - (x.run ? 0 : 1), 20, { stroke: C[x.cat], filter: x.run ? 'drop-shadow(0 0 6px ' + C[x.cat] + ')' : null }));
+    // the start gap: planned 09:00, began 09:10 — a thin red notch on the did ring
+    if (x.didIv.length && x.didIv[0][0] - x.a >= 5) svg.appendChild(el('path', { d: f.arc(r2, x.a + 1, x.didIv[0][0] - 1), fill: 'none', stroke: 'var(--miss)', 'stroke-width': 3, 'stroke-opacity': 0.9 }));
+  });
+  labels(svg, f, d, 166);
+  hand(svg, f, r2 - 14, R + 10, now);
+  if (slice) sliceCentre(svg, d, 84); else centre(svg, d, { r: 80 });
+  // the score of the day so far, under the dial
+  const plannedSoFar = d.filter((x) => x.a < now).reduce((s, x) => s + Math.min(now, x.b) - x.a, 0), didSoFar = d.reduce((s, x) => s + x.didIv.reduce((t, [a, b]) => t + b - a, 0), 0);
+  svg.appendChild(txt(CX, H - 10, `so far: planned ${hmm(plannedSoFar)} · did ${hmm(didSoFar)}`, 'sub'));
+}
+
+/* 3 — Time Timer: the centre is a slice that shrinks as the block runs */
+function timetimer(svg) {
+  const f = face(CX, CY, 24), R = 136, d = day(), fo = focusOf(d);
+  svg.appendChild(el('path', { d: f.arc(R, 0, 1439.9), fill: 'none', stroke: 'var(--track)', 'stroke-width': 8 }));
+  svg.appendChild(el('path', { d: f.arc(R, 0, SLEEP.to), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 8 }));
+  svg.appendChild(el('path', { d: f.arc(R, 1440 + SLEEP.from, 1439.9), fill: 'none', stroke: 'var(--sleep)', 'stroke-width': 8 }));
+  ticks(svg, f, R + 8, 24);
+  d.forEach((x) => blockArc(svg, f, R, x, x.a + 2, x.b - 2, 8, { stroke: statusCol(x), 'stroke-opacity': x.done ? 0.5 : 1 }));
+  labels(svg, f, d, 168);
+  hand(svg, f, R - 9, R + 9, now);
+  sliceCentre(svg, d, 110);
+}
+
+
+/* 4 — Next 12 hours: a watch face; only what's ahead */
+function next12(svg) {
+  const f = face(CX, CY, 12), R = 124, d = day();
+  svg.appendChild(el('path', { d: f.arc(R, 0, 719.9), fill: 'none', stroke: 'var(--track)', 'stroke-width': 20 }));
+  ticks(svg, f, R + 16, 12);
+  d.filter((x) => x.b > now && x.a < now + 720).forEach((x) => {
+    const a = Math.max(x.a, x.run ? x.from : x.a), b = Math.min(x.b, now + 715);
+    blockArc(svg, f, R, x, Math.max(a, now) + 2, b - 2, 20, { stroke: statusCol(x) });
+  });
+  // the part already behind is shaded: past now and 12 h on it wraps, so it's simply hidden behind the hand
+  const tailEnd = now + 720; svg.appendChild(el('path', { d: f.arc(R + 15, now + 2, tailEnd - 2), fill: 'none', stroke: 'var(--now)', 'stroke-width': 1.5, 'stroke-opacity': 0.25, 'stroke-dasharray': '2 5' }));
+  labels(svg, f, d, 146);
+  // a real clock hand from the centre
+  const [hx, hy] = f.pt(R - 8, now);
+  svg.appendChild(el('line', { x1: CX, y1: CY, x2: hx, y2: hy, stroke: 'var(--now)', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.35 }));
+  hand(svg, f, R - 14, R + 14, now);
+  svg.appendChild(el('circle', { cx: CX, cy: CY, r: 98, fill: 'var(--card)' }));
+  centre(svg, d, { r: 98 });
+}
+
+const DIALS = [
+  ['1', 'Ring', 'What\'s built: all 24 hours, midnight at the bottom; blocks in colour, done thin, missed red; the focus ring inside fills as the block runs.', ring,
+    '<span class="good">Shows the most</span> — sleep, misses, the whole day. <span class="bad">Plan and reality share one ring</span>, so starting late or stopping early doesn\'t show.'],
+  ['2', 'Plan & did', 'Two rings: <b>outside, what the morning planned</b>; <b>inside, what really happened</b> (and sleep). The red notch is the late start. The day\'s honesty, at a glance.', plandid,
+    '<span class="good">Answers "productive or performative?" every day</span>, not just in the look-back. <span class="bad">Busier</span> — two rings to learn.'],
+  ['3', 'Time Timer', 'The day thin around the edge; the middle is a slice that <b>shrinks as the block runs</b> — the classic focus timer. Idle, it falls back to the clock.', timetimer,
+    '<span class="good">The best focus timer</span>: readable from across the desk, no numbers needed. <span class="bad">The day ring gets thin</span> — less to see when nothing runs.'],
+  ['4', 'Next 12 hours', 'A watch face: 12 at the top, the hand where your watch\'s would be, <b>only what\'s still ahead</b>. Lunch is at 12 o\'clock because it\'s at 12.', next12,
+    '<span class="good">Easiest to read</span> — you already know how. <span class="bad">No past</span>: last night, the gym and the miss are gone.'],
+  ['2+3', 'Plan & did, with the slice', 'My pick, drawn: <b>2\'s two rings</b> around <b>3\'s shrinking slice</b>. The rings say how the day is really going; the middle says how long is left in this block.', (svg) => plandid(svg, true),
+    '<span class="good">Honest day + the clearest timer</span>, one picture. <span class="bad">The most to take in</span> on day one — it settles after a few days.'],
+];
+const row = document.getElementById('row');
+const svgs = DIALS.map(([n, name, idea, fn, verdict]) => {
+  const col = document.createElement('div'); col.className = 'col';
+  col.innerHTML = `<h3><span>${n}</span>${name}</h3><p class="idea">${idea}</p><div class="card${n === '2+3' ? ' pick' : ''}"></div><p class="verdict">${verdict}</p>`;
+  const svg = el('svg', { viewBox: `-10 -12 ${W + 20} ${H + 22}` });
+  col.querySelector('.card').appendChild(svg);
+  const lg = document.createElement('div'); lg.className = 'legend';
+  lg.innerHTML = `<span><i style="background:var(--sleep)"></i>sleep</span><span><i style="background:var(--now)"></i>now</span><span><i style="background:var(--miss)"></i>missed</span>${n.startsWith('2') ? '<span><i style="background:#fff3"></i>outer: plan · inner: did</span>' : ''}`;
+  col.querySelector('.card').appendChild(lg);
+  row.appendChild(col);
+  return [svg, fn];
+});
+function draw() { document.getElementById('clock').textContent = hm(now); svgs.forEach(([s, fn]) => { s.replaceChildren(); fn(s); }); }
+document.getElementById('t').addEventListener('input', (e) => { now = +e.target.value; draw(); });
+const runB = document.getElementById('run');
+runB.addEventListener('click', () => { running = !running; runB.setAttribute('aria-pressed', running); runB.textContent = running ? 'Deep work running' : 'Not running'; draw(); });
+let timer = null; const playB = document.getElementById('play');
+playB.addEventListener('click', () => {
+  if (timer) { clearInterval(timer); timer = null; playB.textContent = '▶ Play the day'; playB.setAttribute('aria-pressed', false); return; }
+  playB.textContent = '❚❚ Pause'; playB.setAttribute('aria-pressed', true);
+  timer = setInterval(() => { now = now >= 1430 ? 300 : now + 2; document.getElementById('t').value = now; draw(); }, 40);
+});
+draw();
+</script>
+</body>
+</html>

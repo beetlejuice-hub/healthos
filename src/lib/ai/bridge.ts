@@ -14,9 +14,10 @@
 import { checkChat, checkDescribe, jsonFrom, SCHEMAS, SYSTEM, type AiRequest, type ChatAnswer, type DescribedItem, type Task } from "./tasks";
 
 /** deep: a read or research — the Mac's bigger model and a longer wait. */
-export type BridgeJob = { task: Task; system: string; prompt: string; image?: { mediaType: string; data: string }; web: boolean; deep?: boolean; waitS?: number };
+export type BridgeJob = { task: Task; system: string; prompt: string; image?: { mediaType: string; data: string }; web: boolean; deep?: boolean; waitS?: number; /** a quick one on a faster model (food in words) */ model?: "haiku" };
 
-export const BRIDGE = { aliveMs: 75_000, waitMs: 110_000, deepWaitMs: 280_000, pollMs: 25_000 } as const;
+/** hotMs (owner, 2 Dec: "make ai answers insntant"): how long after the app says it's about to ask the Mac holds its ask open. */
+export const BRIDGE = { aliveMs: 75_000, waitMs: 110_000, deepWaitMs: 280_000, pollMs: 25_000, hotMs: 180_000 } as const;
 /** The reads and research the Mac takes too (PLAN 237; owner, 2 Dec: "2 do" — "let the bridge handle the reads too"). */
 export const BRIDGE_READS = ["digest", "night", "review", "dive", "verdict", "research", "questions", "supplement"] as const;
 
@@ -44,7 +45,7 @@ const CHAT_SHAPE = `{"reply":"your answer in Markdown","proposals":[{"change":"l
 export function bridgeJob(b: AiRequest, today: string): BridgeJob | null {
   if (b.task === "describe") {
     const what = b.text ? (b.lookup ? `Look up: ${b.text}\nThe food lists didn't have it: if it's a shop product, search for its label values; if it's a dish, a typical home recipe.` : `What I had: ${b.text}`) : "What's in this photo? Log it.";
-    return { task: "describe", system: SYSTEM.describe, image: b.image, web: !!b.lookup,
+    return { task: "describe", system: SYSTEM.describe, image: b.image, web: !!b.lookup, ...(b.text && !b.image && !b.lookup ? { model: "haiku" } : {}),
       prompt: `${what}${b.image ? "\nThe photo is the file named below — read it first." : ""}\n\nAnswer with ONLY a JSON object, no prose, in this shape (food items carry per100, unit, count, nutri and micro; drink items ml, caffeineMg, alcoholG, kcal):\n${FOOD_SHAPE}` };
   }
   if (b.task === "chat") {

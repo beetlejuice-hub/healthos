@@ -23,15 +23,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   };
   const st = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}'));
   const sideways = (pg) => pg.evaluate(() => document.documentElement.scrollWidth > 390); // not innerWidth: a mobile viewport widens itself to the content
-  const tile = (pg, name) => pg.locator('.t2-tile', { hasText: name }).innerText();
+  const caf = (pg) => pg.locator('.t2-tile[data-card="caffeine"]');
+  const cafAria = async (pg) => (await caf(pg).getAttribute('aria-label')) ?? '';
 
   // Morning: start the day — sleep is asked, in the yellow card.
   let { ctx, pg } = await open('2026-10-06T07:45:00');
   check('07:45: the Now card is "Start the day"', /Start the day/i.test(await pg.locator('.t2-now').innerText()) && await pg.locator('.t2-now.m-morning').count() === 1);
   check('…and asks about last night\'s sleep', await pg.locator('.t2-now #feel [role=slider][data-name="sleep"]').count() === 1);
-  check('six buttons, always in this order', JSON.stringify(await pg.locator('.t2-pad button b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
-  // PLAN 242 ("do 2"): the stack's count only on its log tile, so no number shows twice
-  check('three numbers on top, the stack not repeated', (await pg.locator('.t2-tile').count()) === 3 && (await pg.locator('.t2-tile', { hasText: 'Stack' }).count()) === 0 && /kcal[\s\S]*2,600[\s\S]*left today/i.test(await tile(pg, 'kcal')));
+  check('six buttons, always in this order', JSON.stringify(await pg.locator('.t2-pad-b b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
+  // PLAN 243 (owner, 2 Dec: "lets brink back the old small icons … for coffe it should show how much mg is in me"): each
+  // icon logs, the number under it opens its card
+  check(`the numbers under the icons: mg in you, kcal eaten, the stack taken (${(await pg.locator('.t2-icn').allInnerTexts()).join(' | ').replace(/\n/g, ' ')})`, (await pg.locator('.t2-tile').count()) === 3 && /^0\s*mg in you$/.test((await caf(pg).innerText()).trim()) && /^0\s*kcal$/.test((await pg.locator('.t2-tile[data-card="fuel"]').innerText()).trim()) && /^0\/5\s*taken$/.test((await pg.locator('.t2-icn').nth(3).innerText()).trim()));
   check('07:45: nothing scrolls sideways', !(await sideways(pg)));
   check('no readiness line (owner, 28 Oct: cut)', await pg.locator('.rd').count() === 0);
   // Today A: no detail cards until a tile is tapped; the card opens right under the tiles, one at a time; a second tap or
@@ -42,7 +44,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await tap('fuel');
   const under = (id) => pg.evaluate((id) => { const s = document.querySelector('.t2-status'), c = document.getElementById(id), p = document.querySelector('.t2-pad'); return !!c && !!(s.compareDocumentPosition(c) & 4) && !!(p.compareDocumentPosition(c) & 4); }, id);
   check('the kcal tile opens the Food card, under the tiles', await pg.locator('#fuel.open .fuel-open').count() === 1 && await under('fuel') && await cards() === 1);
-  check('…and both its tiles say so (kcal and protein)', await pg.locator('.t2-tile[data-card="fuel"][aria-expanded="true"]').count() === 2);
+  check('…and its number says so', await pg.locator('.t2-tile[data-card="fuel"][aria-expanded="true"]').count() === 1);
   await pg.screenshot({ path: OUT + 'today2-morning.png' });
   await tap('caffeine');
   check('the Caffeine tile swaps it for the Caffeine card: one at a time', await pg.locator('#caffeine.open').count() === 1 && await pg.locator('#fuel').count() === 0 && await under('caffeine'));
@@ -60,11 +62,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   let drinks = (await st(pg)).entries.filter((e) => e.kind === 'drink');
   check('one tap logs it', drinks.length === 1 && drinks[0].caffeineMg === 126);
   // sipped and absorbed over the next hour (PLAN 86): "0 mg ↑" now, and counted for bedtime at once
-  const ct = (await tile(pg, 'Caffeine')).replace(/\s+/g, ' '), cm = ct.match(/Caffeine (\d+) mg( ↑)? (\d+) at/i);
-  check(`the caffeine number moves (${ct})`, !!cm && (+cm[1] > 0 || !!cm[2]) && +cm[3] > 0);
+  const ct = await cafAria(pg), cm = ct.match(/Caffeine: (\d+) mg in you now, (\d+) at bedtime/), up = /↑/.test(await caf(pg).innerText());
+  check(`the caffeine number moves (${ct}${up ? ', ↑' : ''})`, !!cm && (+cm[1] > 0 || up) && +cm[2] > 0);
   check('Undo is offered', await pg.getByRole('button', { name: 'Undo' }).count() === 1);
   await pg.getByRole('button', { name: 'Undo' }).click(); await pg.waitForTimeout(250);
-  check('…and takes it back', (await st(pg)).entries.filter((e) => e.kind === 'drink').length === 0 && /Caffeine\s*0\s*mg/i.test(await tile(pg, 'Caffeine')));
+  check('…and takes it back', (await st(pg)).entries.filter((e) => e.kind === 'drink').length === 0 && /^Caffeine: 0 mg in you now, 0 at bedtime$/.test(await cafAria(pg)));
   await pg.locator('.t2-pad button', { hasText: 'Stack' }).click(); await pg.waitForTimeout(600);
   check('Stack opens the checklist under the tiles, in view', await pg.locator('#stack.open .stack-row').count() > 0 && await under('stack') && await pg.locator('#stack').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= -2 && r.top < 400; }));
   await pg.locator('.t2-pad button', { hasText: 'Food' }).click(); await pg.waitForTimeout(200);

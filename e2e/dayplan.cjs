@@ -53,29 +53,33 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
   await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-miss'); await pg.waitForTimeout(400);
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-pm'); await pg.waitForTimeout(400);
   const it = (id) => items.find((x) => x.id === id), rm = (id) => reminders.find((x) => x.id === id);
-  const miss = pg.locator('.yd-miss'), rows = () => miss.locator('.yd-miss-row b').allInnerTexts();
-  const open = async (title) => { await miss.locator('.yd-miss-row', { hasText: title }).click(); await pg.waitForTimeout(100); };
+  // PLAN 243: missed sit in red on "Behind you"; a tap opens the edit sheet with Do it now / I did it / Drop and Tomorrow
+  const miss = pg.locator('.yd-past'), sheet = pg.locator('section.es');
+  const rows = async () => (await miss.locator('.yd-pm').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))).map((a) => /^Missed: (.*?),/.exec(a)[1]);
+  const pm = (title) => miss.locator('.yd-pm', { hasText: title });
+  const open = async (title) => { await pm(title).click(); await sheet.waitFor(); };
+  const shut = async () => { await pg.waitForTimeout(400); if (await sheet.count()) await sheet.locator('.es-x').click(); };
 
   // Missed: today's latest first, then the rollover; the fixed call, the habit's copy and done ones left out
-  check(`Missed · 4 (${(await miss.locator('.yd-miss-h').innerText()).replace(/\s+/g, ' ')})`, /Missed\s*4/i.test(await miss.locator('.yd-miss-h').innerText()));
+  check(`missed 4, on the dial's legend (${(await pg.locator('.dd-missed').innerText()).replace(/\s+/g, ' ')})`, /missed\s*4/i.test(await pg.locator('.dd-missed').innerText()));
   check(`…the two latest, the rest a tap away (${JSON.stringify(await rows())})`, JSON.stringify(await rows()) === '["Stretch","Thesis"]');
   await miss.getByRole('button', { name: '2 more missed ›' }).click();
-  check(`…then yesterday's and Sunday's leftovers (${JSON.stringify(await rows())})`, JSON.stringify(await rows()) === '["Stretch","Thesis","Email Anna","Post office"]' && /yesterday 14:00/.test(await miss.locator('.yd-miss-row', { hasText: 'Email Anna' }).innerText()));
-  check(`…Thesis says when it was (${await miss.locator('.yd-miss-row', { hasText: 'Thesis' }).innerText()})`, /was 09:00–10:00/.test(await miss.locator('.yd-miss-row', { hasText: 'Thesis' }).innerText()));
-  check('…and its row on the day line is red', await pg.locator('.dv-row[data-missed]', { hasText: 'Thesis' }).count() === 1);
+  check(`…then yesterday's and Sunday's leftovers (${JSON.stringify(await rows())})`, JSON.stringify(await rows()) === '["Stretch","Thesis","Email Anna","Post office"]' && /yesterday 14:00/.test(await pm('Email Anna').innerText()));
+  check(`…Thesis says when it was (${await pm('Thesis').getAttribute('aria-label')})`, /was 09:00/.test(await pm('Thesis').getAttribute('aria-label')));
   await pg.screenshot({ path: OUT + 'dayplan-missed.png' });
 
-  await open('Thesis'); await miss.getByRole('button', { name: 'I did it' }).click(); await pg.waitForTimeout(400);
+  await open('Thesis'); await sheet.getByRole('button', { name: 'I did it' }).click(); await shut();
   check(`I did it: Thesis done (${it('thesis').state})`, it('thesis').state === 'done');
-  await open('Stretch'); await miss.getByRole('button', { name: 'Drop' }).click(); await pg.waitForTimeout(400);
+  await open('Stretch'); await sheet.getByRole('button', { name: 'Drop' }).click(); await shut();
   check(`Drop: Stretch skipped (${it('stretch').state})`, it('stretch').state === 'skipped');
-  await open('Post office'); await miss.getByRole('button', { name: 'Tomorrow' }).click(); await pg.waitForTimeout(400);
+  if (!(await pm('Post office').count())) await miss.getByRole('button', { name: /more missed/ }).click().catch(() => {});
+  await open('Post office'); await sheet.getByRole('button', { name: 'Tomorrow' }).click(); await shut();
   check(`Tomorrow: Sunday's errand → tomorrow, no set time (${it('errand').day} ${it('errand').start_min})`, it('errand').day === '2026-12-03' && it('errand').start_min === null);
-  await open('Email Anna'); await miss.getByRole('button', { name: 'Do it now' }).click(); await pg.waitForTimeout(500);
+  await open('Email Anna'); await sheet.getByRole('button', { name: 'Do it now' }).click(); await shut();
   check(`Do it now: yesterday's Email Anna runs today from 11:00 (${it('anna').day} ${it('anna').start_min} ${it('anna').state})`, it('anna').day === D && it('anna').start_min === 660 && it('anna').state === 'running');
-  check('…and Missed is gone', await pg.locator('.yd-miss').count() === 0);
+  check('…and Missed is gone', await pg.locator('.yd-pm').count() === 0 && await pg.locator('.dd-missed').count() === 0);
 
   // reminders: due rent and the dentist later today; ticked, moved
   const rem = pg.locator('.yd-rem');
@@ -88,7 +92,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`Tomorrow moves it (${rm('dent').day})`, rm('dent').day === '2026-12-03' && await pg.locator('.yd-rem').count() === 0);
 
   // + Plan: a reminder for tomorrow, a block on Saturday
-  await pg.getByRole('button', { name: '+ Plan' }).click();
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
   const form = pg.locator('.dv-planform');
   await form.getByRole('radio', { name: 'Reminder' }).click();
   await form.getByLabel('Remind me to').fill('e2e call mum');
@@ -96,7 +100,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await form.getByRole('button', { name: 'Remind me tomorrow' }).click(); await pg.waitForTimeout(400);
   const mum = reminders.find((x) => x.text === 'e2e call mum');
   check(`a reminder for tomorrow, no time (${mum && `${mum.day} ${mum.time_min}`})`, !!mum && mum.day === '2026-12-03' && mum.time_min === null);
-  await pg.getByRole('button', { name: '+ Plan' }).click();
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
   await form.getByLabel('What to plan').fill('e2e swim'); await form.getByLabel('Day', { exact: true }).fill('2026-12-05'); await form.getByLabel('Starts at').fill('07:30');
   await form.getByRole('radio', { name: '1h' }).click();
   await form.getByRole('button', { name: /^Add to Sat 5$/ }).click(); await pg.waitForTimeout(400);

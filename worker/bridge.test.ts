@@ -26,7 +26,7 @@ describe("the bridge", () => {
   it("the Mac's link is the connector's: a wrong secret is turned away", async () => {
     const { mac } = await world();
     expect((await mac("next", { wait: 0 }, "cd".repeat(24))).status).toBe(401);
-    expect(await (await mac("next", { wait: 0 })).json()).toEqual({ none: true });
+    expect(await (await mac("next", { wait: 0 })).json()).toEqual({ none: true, hot: false });
   });
   it("Mac there: food logging goes to it, its answer comes back checked, in the API's shape", async () => {
     const { BAND, mac } = await world();
@@ -83,5 +83,16 @@ describe("the Mac's own link", () => {
     expect((await mac("next", { wait: 0 }, other)).status).toBe(401);
     const st = (await (await BAND.get("u1").fetch(new Request("https://band/bridge-status", { method: "POST", body: "{}" }))).json()) as { alive: boolean };
     expect(st.alive).toBe(true);
+  });
+});
+
+describe("ready when he's about to ask (owner, 2 Dec: \"make ai answers insntant\")", () => {
+  it("a warm from the app makes the Mac's asks hot for three minutes, and wakes one it's holding", async () => {
+    const { BAND, mac, later } = await world();
+    expect(((await (await mac("next", { wait: 0 })).json()) as { hot: boolean }).hot).toBe(false);
+    await BAND.get("u1").fetch(new Request("https://band/bridge-warm", { method: "POST", body: "{}" }));
+    expect(((await (await mac("next", { wait: 0 })).json()) as { hot: boolean }).hot).toBe(true);
+    later(181_000);
+    expect(((await (await mac("next", { wait: 0 })).json()) as { hot: boolean }).hot).toBe(false);
   });
 });

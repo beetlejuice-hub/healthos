@@ -53,7 +53,7 @@ const { chromium, APP, OUT, handle, rate, openCard } = require('./harness.cjs');
   // under a full run's load the card can draw before the coffees are read in: wait for it to have them
   await pg.waitForFunction(() => /\d+ mg now/.test(document.querySelector('#caffeine h3')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
   const sum = await pg.locator('#caffeine h3').innerText();
-  check(`caffeine card keeps the half-life read (${sum.replace(/\s+/g, ' ')})`, /\d+ mg now · \d+ mg at 23:00/.test(sum) && /Caffeine\s*\d+\s*mg\s*\d+ at 23:00/i.test(await pg.locator('.t2-status').innerText()));
+  check(`caffeine card keeps the half-life read (${sum.replace(/\s+/g, ' ')})`, /\d+ mg now · \d+ mg at 23:00/.test(sum) && /^Caffeine: \d+ mg in you now, \d+ at bedtime$/.test(await pg.locator('.t2-tile[data-card="caffeine"]').getAttribute('aria-label') ?? ''));
   const read = pg.getByLabel('Caffeine at bedtime');
   const r1 = await read.innerText();
   check(`card: "Possible effect" with amount, range and the learning line (${r1.split('\n')[0].slice(0, 60)}…)`, /Possible effect · about 3\d mg at 23:00/.test(r1) && /Likely \d+–\d+ mg/.test(r1) && /Rate last night's sleep/.test(r1));

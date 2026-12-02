@@ -51,7 +51,7 @@ const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(
       s.ai = { ...(s.ai || {}), digest: { day: '2026-11-11', at: now, greeting: 'Hi.', items: [] }, night: null, chat: [], experiments: [], researched: [] };
       localStorage.setItem(k, JSON.stringify(s));
     }, [KEY, NOW, D, world]);
-    await pg.reload();
+    await pg.goto(APP + '#insights/week'); await pg.reload(); // PLAN 243: Why today left Today for Insights → Week
     await pg.waitForTimeout(1200);
     return { ctx, pg };
   }

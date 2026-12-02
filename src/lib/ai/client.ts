@@ -70,6 +70,18 @@ export async function refreshAiStatus() {
   } catch { set({ on: false }); }
 }
 
+/**
+ * The app is about to ask (a box focused, a photo being picked): tells the server so his Mac listens closely for a few
+ * minutes and picks the ask up at once instead of on its next look (owner, 2 Dec: "make ai answers insntant"). Once a
+ * minute at most.
+ */
+let warmAt = 0;
+export function warmAi(now = Date.now()) {
+  if (now - warmAt < 60_000 || !status.on) return;
+  warmAt = now;
+  void auth().then((h) => fetch("/api/ai/warm", { method: "POST", headers: h })).catch(() => undefined);
+}
+
 /** `webFailed`: the web searches that failed, by code ("unavailable"…) — the answer came from the data alone. */
 export type AiResult<T> = { ok: true; answer: T; costUsd: number; webFailed?: string[] } | { ok: false; error: string; message: string };
 /** The app's own failures, worded like the server's: plain words, then the code. */

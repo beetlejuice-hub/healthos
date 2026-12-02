@@ -56,7 +56,7 @@ function world() {
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(([k, es]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = es; s.workouts = []; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, w.entries]);
-  await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('text=Settings');
+  await pg.goto(APP + '#insights/week'); await pg.reload(); await pg.waitForSelector('nav.tabs'); // PLAN 243: left Today
   const card = (name) => pg.getByRole('region', { name });
   await card("Last night's bet").waitFor({ timeout: 20000 }).catch(() => {});
   // the band's months of nights come in pieces: wait for the week strip to fill
@@ -79,7 +79,7 @@ function world() {
   const tags = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).entries.filter((e) => e.kind === 'sleep').map((e) => [e.at, e.tags]), KEY);
   check(`"Stressed": last night tagged, for the Sleep page and the bet to learn (${JSON.stringify(tags)})`, tags.length === 1 && tags[0][1].includes('stressed') && /Noted — stressed/.test(await card("Last night's bet").innerText()));
   // in his own words (owner, 11 Nov: "should be able to input custom reason")
-  await pg.reload(); await pg.waitForSelector('text=Settings'); await card("Last night's bet").waitFor({ timeout: 20000 }).catch(() => {});
+  await pg.reload(); await pg.waitForSelector('nav.tabs'); await card("Last night's bet").waitFor({ timeout: 20000 }).catch(() => {});
   await card("Last night's bet").getByRole('button', { name: 'Something else…' }).click();
   await card("Last night's bet").getByLabel('What it was, in your words').fill('neighbours loud, hot');
   await card("Last night's bet").getByRole('button', { name: 'Save' }).click(); await pg.waitForTimeout(300);
@@ -88,7 +88,7 @@ function world() {
 
   // 21:30 after 2 beers
   await pg.evaluate(([k, at]) => { const s = JSON.parse(localStorage.getItem(k)); s.entries.push({ id: 'tb1', kind: 'drink', at, name: 'Beer', ml: 500, caffeineMg: 0, alcoholG: 20, kcal: 215 }, { id: 'tb2', kind: 'drink', at: at + 30 * 60_000, name: 'Beer', ml: 500, caffeineMg: 0, alcoholG: 20, kcal: 215 }); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, new Date('2026-10-27T20:00:00').getTime()]);
-  await pg.clock.setFixedTime(EVENING); await pg.reload(); await pg.waitForSelector('text=Settings');
+  await pg.clock.setFixedTime(EVENING); await pg.reload(); await pg.waitForSelector('nav.tabs');
   await card("Tonight's bet").waitFor({ timeout: 20000 }).catch(() => {});
   await pg.waitForTimeout(1500);
   const ladder = async () => card("Tonight's bet").locator('.fc-ladder li').evaluateAll((ls) => ls.map((l) => [l.querySelector('span').textContent, +l.querySelector('b').textContent]));
@@ -106,7 +106,7 @@ function world() {
 
   // control: the same evening without the beers
   await pg.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.entries = s.entries.filter((x) => !x.id.startsWith('tb')); localStorage.setItem(k, JSON.stringify(s)); }, KEY);
-  await pg.reload(); await pg.waitForSelector('text=Settings');
+  await pg.reload(); await pg.waitForSelector('nav.tabs');
   await card("Tonight's bet").waitFor({ timeout: 20000 }).catch(() => {});
   await pg.waitForTimeout(1500);
   const none = await ladder(), cset = (await card("Tonight's bet").locator('.fc-set').innerText().catch(() => '')).replace(/\s+/g, ' ');

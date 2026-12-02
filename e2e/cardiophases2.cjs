@@ -41,10 +41,10 @@ const RUNS = [run('r1', 10, 24, 2), run('r2', 7, 23, 2), run('r3', 4, 22.5, 2), 
   const card = (await pg.getByRole('article', { name: 'Run: pace and distance' }).innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(`the Run card has it: 4 runs, best 10:30 (${card.slice(0, 90)})`, /4 runs with a distance/.test(card) && /best 10:30/.test(card));
 
-  // Today: the new best
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.t2-data', { timeout: 8000 }).catch(() => {});
+  // Insights → Week (PLAN 243: the reads left Today): the new best
+  await pg.goto(APP + '#insights/week'); await pg.waitForSelector('.t2-data', { timeout: 8000 }).catch(() => {});
   const today = (await pg.locator('.t2-data').innerText().catch(() => '')).replace(/\s+/g, ' ');
-  check(`Today: "New best" (${today})`, /New best\s*Run at 10:30 a mile — 45 s faster than your best before\./i.test(today));
+  check(`Insights → Week: "New best" (${today})`, /New best\s*Run at 10:30 a mile — 45 s faster than your best before\./i.test(today));
 
   // the cardio after lifting, in phases
   const c0 = NOW + 50 * MIN;

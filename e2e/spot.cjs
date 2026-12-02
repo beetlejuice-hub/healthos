@@ -36,9 +36,8 @@ const MIN = 60_000, D = (hm) => new Date(`2026-12-01T${hm}:00`).getTime(), NOW =
   const st = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')));
   const w = st.entries.find((e) => e.kind === 'doing');
   check('Add: a done walk, 17:40–18:05, in his record', w && w.what === 'Walk' && w.at === D('17:40') && w.end === D('18:05'));
-  await pg.locator('.yd-fold').click();
-  const line = await pg.locator('.dv-line').innerText().catch(() => '');
-  check('…on the day line, with its heart rate', /17:40[\s\S]*Walk[\s\S]*25 min[\s\S]*♥ 96/.test(line));
+  const line = await pg.locator('.yd-past').innerText().catch(() => '');
+  check(`…behind you on the day (${line.replace(/\n/g, ' / ')})`, /✓ Walk\s*17:40/.test(line));
   check('the gym session (already a workout) isn\'t asked', await pg.locator('.dv-spot').count() === 0 || !/workout/i.test(await pg.locator('.dv-spot').innerText()));
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

@@ -52,7 +52,7 @@ function world() {
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(() => localStorage.setItem('healthos.ui.tmore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // Today's \"More about today\", open
     await pg.evaluate(([k, w]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = w ? w.entries : []; s.workouts = w ? w.workouts : []; s.supplements = w ? w.supplements : []; s.goals = { ...(s.goals || {}), kcal: 2400, p: 140, c: 250, f: 80 }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, w]);
-    await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('.t2-head'); await pg.waitForTimeout(1500);
+    await pg.goto(APP + '#insights/week'); await pg.reload(); await pg.waitForSelector('.ins-shell'); await pg.waitForTimeout(1500); // PLAN 243: left Today
     return { ctx, pg };
   }
   const card = (pg) => pg.getByRole('region', { name: 'How you compare' });
@@ -71,17 +71,17 @@ function world() {
   await c.locator('.vs-i.bad[data-key="alc"]').click(); await pg.waitForTimeout(900);
   check(`tapping "Drinks 10 a week" opens its trend, lit (${await pg.evaluate(() => location.hash)})`, (await pg.evaluate(() => location.hash)) === '#insights/week' && await pg.locator('[data-trend="drinks"].tw-flash').count() === 1 && await pg.locator('[data-trend="drinks"]').isVisible());
   // …and the AI sees what the card says
+  await pg.goto(APP + '#insights/week'); await card(pg).waitFor({ timeout: 8000 }).catch(() => {});
+  await c.screenshot({ path: OUT + 'howcompare-390.png' });
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#ai');
   await pg.getByRole('button', { name: 'What the AI sees about me' }).click();
   const seen = await pg.locator('.ctx').innerText().catch(() => '');
   check(`the AI sees the stand-outs and the fix (${(seen.match(/## What the app's own maths found[^\n]*\n(- [^\n]*\n?){1,3}/) || [''])[0].slice(0, 200)})`, /## What the app's own maths found/.test(seen) && /- Stands out against everyone: Resting heart 54 bpm — lower than about 90 % of 92,457 Fitbit wearers \(average 65\)\./.test(seen) && /- Behind against everyone: Drinks 10 a week \(140 g\) — 1\.3× the UK's low-risk line of 14 units \(112 g\) a week\. The app's fix: Under 112 g a week/.test(seen));
   await pg.goto(APP + '#today'); await pg.waitForSelector('.t2-head'); await pg.waitForTimeout(800);
-  const order = await pg.evaluate(() => { const w = document.querySelector('section.vsall'), f = document.querySelector('#feel'); return !!w && !!f && (f.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; });
-  check('after the check-in (Today A\'s order kept)', order);
+  check('not on Today any more (PLAN 243: "more about today … can be removed")', await pg.locator('section.vsall').count() === 0);
   const body = await pg.locator('main').innerText();
   check('no game anywhere on Today', !/of 70 left|level \d|This week's focus|spare night|Your card, the race/i.test(body) && await pg.locator('a[href="#game"]').count() === 0);
   check(`390: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
-  await c.screenshot({ path: OUT + 'howcompare-390.png' });
   await ctx.close();
 
   ({ ctx, pg } = await open(320, world()));

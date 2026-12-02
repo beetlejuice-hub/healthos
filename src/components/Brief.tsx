@@ -23,7 +23,8 @@ import type { EntryOf } from "../lib/types";
 
 export type BriefStack = { title: string; body: string; many: boolean; onTook: () => void; onPick: () => void };
 
-export function Brief({ now, moment, cafBed, bed, stack, widget, onStory }: { now: number; moment: Moment; cafBed: number; bed: number; stack: BriefStack | null;
+export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet }: { now: number; moment: Moment; cafBed: number; bed: number; stack: BriefStack | null;
+  /** rows only: no greeting or reading lines (PLAN 243, the home under the dial), but strain building still says so */ quiet?: boolean;
   /** the Sunday story is there (item 12): its row opens it */ onStory?: () => void;
   /** what the lock-screen widget needs besides what's here (item 10, 14 Nov) */ widget?: { stack: { taken: number; total: number }; doses: Dose[]; halfLifeMin: number } }) {
   const band = useBand().data, entries = useStore((s) => s.entries), workouts = useStore((s) => s.workouts), templates = useStore((s) => s.templates);
@@ -40,7 +41,7 @@ export function Brief({ now, moment, cafBed, bed, stack, widget, onStory }: { no
   const b = { moment, ...facts, cafBed, bedClock: clock(bed) };
   // PLAN 227: strain building (HRV under its normal 3+ days with resting heart rate up) says so here first
   const strain = useStrain(now), sw = strain.strain ? `Strain building: HRV under your normal ${strain.s!.below} days${strain.strain.rhrUp != null ? `, resting heart rate +${Math.round(strain.strain.rhrUp)}` : ""}${strain.goes.length ? ` — goes with ${strain.goes[0]}` : ""}.` : null;
-  const line = briefLine(b), watch = sw ?? briefWatch(b);
+  const line = quiet ? null : briefLine(b), watch = sw ?? (quiet ? null : briefWatch(b));
   // the session up next, until 21:00, when none is running or was started today
   const running = workouts.some((w) => w.endedAt == null);
   const dayStart = new Date(now); dayStart.setHours(5, 0, 0, 0);
@@ -65,7 +66,7 @@ export function Brief({ now, moment, cafBed, bed, stack, widget, onStory }: { no
   if (!line && !watch && !stack && !stackDone && !feel && !next && !onStory) return null;
   return (
     <section className="card brief" aria-label="Your brief">
-      <span className="brief-k">{GREET[moment]}</span>
+      {!quiet && <span className="brief-k">{GREET[moment]}</span>}
       {line && <p className="brief-say">{line}</p>}
       {watch && <p className="brief-watch">{watch}</p>}
       {(stack || stackDone || feel || next || onStory) && <div className="brief-now">

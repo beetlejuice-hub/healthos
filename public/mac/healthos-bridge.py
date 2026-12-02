@@ -102,14 +102,15 @@ def limit_reset(text: str, now: float | None = None) -> float | None:
 
 
 def args_for(c: dict, bin_: str, job: dict, lean: bool) -> list[str]:
-    model = c.get("deep") if job.get("deep") else c.get("model")
+    # a quick one the job marks (food in words) on Haiku: it answers in a second or two
+    model = c.get("deep") if job.get("deep") else job.get("model") or c.get("model")
     a = [bin_, "-p", "--output-format", "json", *(["--model", model] if model else [])]
     if lean:
         a += ["--tools", "Read,WebSearch" if job.get("web") else "Read", "--system-prompt", job["system"], "--strict-mcp-config", "--disable-slash-commands"]
     return a + SAFE
 
 
-state = {"lean": True, "paused_until": 0.0, "last_job": 0.0}
+state = {"lean": True, "paused_until": 0.0, "last_job": 0.0, "hot": False}
 
 
 def run_job(c: dict, bin_: str, jid: str, job: dict) -> None:
@@ -178,8 +179,14 @@ def run() -> None:
         try:
             # a quick ask, not a held one (a held request keeps HealthOS's server busy, and that's billed): every 3 s for
             # a few minutes after a job (a chat goes back and forth), every 8 s otherwise
-            time.sleep(3 if time.time() - state["last_job"] < 300 else 8)
-            got = post(c, "next", {"wait": 0}, timeout=20)
+            # while the app says an ask is coming (a box focused, the AI open: "hot"), the ask is held open instead, so the
+            # job reaches here the moment it's sent (owner, 2 Dec: "make ai answers insntant") — only for those minutes
+            if state["hot"]:
+                got = post(c, "next", {"wait": 1}, timeout=40)
+            else:
+                time.sleep(3 if time.time() - state["last_job"] < 300 else 8)
+                got = post(c, "next", {"wait": 0}, timeout=20)
+            state["hot"] = bool(got.get("hot"))
             wait = 5
         except urllib.error.HTTPError as e:
             if e.code == 401:

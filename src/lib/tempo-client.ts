@@ -463,3 +463,29 @@ export async function tempoLength(it: TempoItem, dur: number): Promise<void> { a
 export async function tempoRename(it: TempoItem, title: string, category?: string): Promise<void> { await patch(it.id, { title: title.trim(), ...(category ? { category } : {}) }); await refreshTempo(); }
 export async function tempoNote(it: TempoItem, notes: string): Promise<void> { await patch(it.id, { notes: notes.trim() || null }); await refreshTempo(); }
 export async function tempoSteps(it: TempoItem, steps: { t: string; done: boolean }[]): Promise<void> { await patch(it.id, { steps: steps.length ? steps : null }); await refreshTempo(); }
+
+/* ---- the edit sheet (PLAN 243; owner, 2 Dec: "a page for tasks like an edit page we had in tempo, where i can quickly edit
+ * things like length, category, etc") — each chip writes at once, as Tempo's 1A sheet does ---- */
+/** Off the clock: back to No set time, on its day. */
+export async function tempoNoTime(it: TempoItem): Promise<void> { await patch(it.id, { start_min: null, plan_start_min: null, state: "planned" }); await refreshTempo(); }
+/** Fixed: the re-flow never moves it (Tempo's lock). */
+export async function tempoLock(it: TempoItem, locked: boolean): Promise<void> { await patch(it.id, { locked }); await refreshTempo(); }
+export async function tempoCategory(it: TempoItem, category: string): Promise<void> { await patch(it.id, { category }); await refreshTempo(); }
+
+/** The look-back (PLAN 243): the 14 days before today — every block and its tracked stretches. Read only. */
+export async function loadLookBack(now = Date.now()): Promise<{ items: TempoItem[]; intervals: TempoInterval[] } | null> {
+  const { data: { session } } = await tempo().auth.getSession();
+  if (!session) return null;
+  const day = localDay(now);
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,plan_start_min,locked,day";
+  const { data, error } = await tempo().from("items").select(cols).gte("day", addDays(day, -14)).lt("day", day).limit(2000);
+  if (error) throw error;
+  const items = (data ?? []).map((r) => fromRow(r as Record<string, unknown>));
+  const intervals: TempoInterval[] = [];
+  const ids = items.filter((i) => i.state === "done" || i.state === "running").map((i) => i.id);
+  for (let k = 0; k < ids.length; k += 100) {
+    const iv = await tempo().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", ids.slice(k, k + 100));
+    if (!iv.error) intervals.push(...(iv.data ?? []).map((r) => intervalOf(r as Record<string, unknown>)));
+  }
+  return { items, intervals };
+}

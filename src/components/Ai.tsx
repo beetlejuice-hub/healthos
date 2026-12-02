@@ -10,7 +10,8 @@ import { healthNow } from "../lib/health-client";
 import { SourceLink } from "./SourceLink";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { act, getState, newId, useStore, type Experiment } from "../lib/store";
-import { aiStatusNow, askAi, askRead, bandForRead, chatContext, contextNow, diveContext, leadNow, linksNow, nightContext, refreshAiStatus, useAiStatus } from "../lib/ai/client";
+import { askClaude } from "../lib/claude-client";
+import { aiStatusNow, askAi, askRead, bandForRead, chatContext, contextNow, diveContext, leadNow, linksNow, nightContext, refreshAiStatus, useAiStatus, warmAi } from "../lib/ai/client";
 import { leadLines, withLead } from "../lib/ai/lead";
 import { askChat } from "../lib/ai/chat";
 import { bandNow, bandSettled, onBandSettled, onNights, useBand } from "../lib/band-client";
@@ -329,6 +330,14 @@ const makeQuestions = (day: string) => attempt(`questions:${day}`, async () => {
 export function useAiAuto(userId: string | undefined) {
   const { on } = useAiStatus();
   useEffect(() => { if (userId) void refreshAiStatus(); }, [userId]);
+  // typing anywhere (chat, a food, a question) or opening the AI or Log: the Mac gets ready
+  useEffect(() => {
+    if (!on) return;
+    const hot = (e: Event) => { const t = e.target as HTMLElement | null; if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && /^(text|search|file|)$/.test((t as HTMLInputElement).type)))) warmAi(); };
+    const tab = () => { if (/^#(ai|log)/.test(location.hash)) warmAi(); };
+    document.addEventListener("focusin", hot); addEventListener("hashchange", tab); tab();
+    return () => { document.removeEventListener("focusin", hot); removeEventListener("hashchange", tab); };
+  }, [on]);
   useEffect(() => {
     if (!on) return;
     const tick = () => {
@@ -565,12 +574,19 @@ export function AiScreen() {
   // one thread: the AI's messages and yours, the app's (PLAN 102) and the week reads (PLAN 65), by time
   const thread = [...ai.chat.map((m, i) => ({ at: m.at, key: `c${i}`, m })), ...inbox.map((n) => ({ at: n.at, key: n.id, n })), ...reviews.map((r) => ({ at: r.at, key: `r${r.kind}${r.key}`, r }))].sort((a, b) => a.at - b.at);
 
+  // the Mac asleep and the API key empty: the question waits for Claude on his plan instead (the connector's asks — the
+  // Mac or the daily run answers it) (owner, 2 Dec: "IF I HAVE CREDIT IN CLAUDE SUBSCRIPTION IT SHOULD USE THAT")
+  const [later, setLater] = useState<string | null>(null);
   const send = async (t: string) => {
     const msg = t.trim();
     if (!msg) return;
-    setText(""); setErr(null);
+    setText(""); setErr(null); setLater(null);
     const r = await askChat(msg);
-    if (!r.ok) setErr(r.message);
+    if (!r.ok) { setErr(r.message); if (/^(no-credit|no-key|spend-limit|cap|server-budget)$/.test(r.error)) setLater(msg); }
+  };
+  const askLater = async (msg: string) => {
+    setLater(null);
+    try { await askClaude(msg); setErr("Sent to Claude on your plan — it waits under From Claude (Insights → Week) until Claude answers it there."); } catch (e) { setErr(`Couldn't send it (${e instanceof Error ? e.message : String(e)}).`); }
   };
 
   const byApp = (y: (typeof thread)[number]) => "n" in y || "r" in y || !!y.m?.unprompted;
@@ -629,6 +645,7 @@ export function AiScreen() {
         {current.map((g) => <Fragment key={g.day}>{g.items.map((x) => render(x, index.get(x.key)!))}</Fragment>)}
         {busy > 0 && <div className="msg assistant typing">…</div>}
         {err && <p className="err">{err}</p>}
+        {later && <button type="button" className="pill-btn hi ai-later" onClick={() => void askLater(later)}>Ask Claude later, on your plan</button>}
         <div ref={end} />
       </div>
       {on === false && <AiOff />}

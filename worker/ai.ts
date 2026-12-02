@@ -301,6 +301,11 @@ export async function handleAi(req: Request, env: AiEnv, deps: Deps = { fetch: (
     const mac = await bridgeAlive(env, user.id);
     return json({ usage: await readUsage(user, env, deps, today), cap, budget, on: !!env.ANTHROPIC_API_KEY || mac, bridge: mac, gemini: { free: !!env.GEMINI_FREE_KEY, paid: !!env.GEMINI_API_KEY } });
   }
+  // the app is about to ask (a box focused): the Mac listens closely for a few minutes (owner, 2 Dec: "make ai answers insntant")
+  if (req.method === "POST" && url.pathname === "/api/ai/warm") {
+    if (env.BAND) await hubOf(env, user.id).fetch(new Request("https://band/bridge-warm", { method: "POST", body: "{}" })).catch(() => undefined);
+    return json({ ok: true });
+  }
   if (req.method !== "POST" || url.pathname !== "/api/ai") return json({ error: "not found" }, 404);
 
   let body: AiRequest & { models?: { everyday?: ModelChoice; research?: ModelChoice } };

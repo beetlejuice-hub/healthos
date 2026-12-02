@@ -55,9 +55,10 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const it = (id) => items.find((x) => x.id === id);
 
   // behind: Thesis was due at 10:00
-  const due = await pg.locator('.yd-nc').innerText();
-  check(`behind: Thesis due, "10" min since — the biggest thing on Now (${due.replace(/\n/g, ' / ').slice(0, 90)})`, /Thesis/.test(due) && (await pg.locator('.yd-nc .yd-big b').innerText()) === '10');
-  check('Up next: Walk, Lunch, Read as cards', JSON.stringify(await pg.locator('.yd-after .yd-nx b').allInnerTexts()) === '["Walk","Lunch","Read"]');
+  const due = (await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ');
+  check(`behind: Thesis due, 10 min late — said in the dial's centre (${due})`, /Thesis/.test(await pg.locator('.yd-nc').innerText()) && /Thesis ?10 min late, not started/.test(due));
+  const chips = (await pg.locator('.yd-col .yd-chip button b').allInnerTexts()).filter((x) => ['Walk', 'Lunch', 'Read'].includes(x));
+  check(`the day: Walk, Lunch, Read as blocks (${chips})`, JSON.stringify(chips) === '["Walk","Lunch","Read"]');
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
@@ -68,7 +69,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`…and said once, quietly: "${shift.trim()}"`, /Walk → 11:45/.test(shift));
   const bg = await pg.locator('.yd-nc').evaluate((e) => getComputedStyle(e).backgroundColor);
   check(`Now takes the running block's colour (${bg})`, !/rgba?\(0, 0, 0/.test(bg) && bg !== 'rgba(0, 0, 0, 0)');
-  check(`time left is the biggest thing: ${await pg.locator('.yd-nc .yd-big').innerText()}`, /^1:30\s*left of 1:30/.test(await pg.locator('.yd-nc .yd-big').innerText()));
+  const left = (await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ');
+  check(`time left is the biggest thing, in the dial: ${left}`, /1:30 Thesis ?left of 1:30/.test(left));
   await pg.screenshot({ path: OUT + 'dayflow-running.png' });
 
   // +10 min moves it again
@@ -77,36 +79,39 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.yd-shift button').click(); await pg.waitForTimeout(150);
   check('the note closes', await pg.locator('.yd-shift').count() === 0);
 
-  // No set time: Monday's task and today's, the done one left out
-  const fold = pg.locator('.yd-wait .yd-fold');
-  check(`No set time: 2 waiting (${await fold.innerText()})`, /2 waiting/.test(await fold.innerText()));
-  await fold.click();
-  check('…Call the bank (from Mon) and Tidy desk', JSON.stringify(await pg.locator('.yd-wait-row b').allInnerTexts()) === '["Tidy desk","Call the bank"]' && /from Mon/.test(await pg.locator('.yd-wait-row', { hasText: 'Call the bank' }).innerText()));
-  await pg.locator('.yd-wait-row', { hasText: 'Call the bank' }).click();
-  await pg.getByLabel('Time for Call the bank').fill('13:00');
+  // No set time: Monday's task and today's, the done one left out; a tap opens the edit sheet, Starts → At… puts it in the day
+  const fold = pg.locator('.yd-tray .dv-lab'), tray = pg.locator('.yd-tray');
+  check(`No set time: 2 waiting (${await fold.innerText()})`, /No set time · 2/i.test(await fold.innerText()));
+  const names = await tray.locator('button').allInnerTexts();
+  check(`…Tidy desk and Call the bank (${names.join(' | ').replace(/\n/g, ' ')})`, names.length === 2 && names.some((x) => /Tidy desk/.test(x)) && names.some((x) => /Call the bank/.test(x)));
+  await tray.locator('button', { hasText: 'Call the bank' }).click();
+  const sheet = pg.locator('section.es');
+  await sheet.getByRole('group', { name: 'Starts' }).getByRole('button', { name: 'At…' }).click();
+  await sheet.getByLabel('Starts at').fill('13:00');
   await pg.screenshot({ path: OUT + 'dayflow-nosettime.png' });
-  await pg.locator('.yd-wait').getByRole('button', { name: 'Put it there' }).click(); await pg.waitForTimeout(500);
+  await sheet.getByRole('button', { name: 'Put it there' }).click(); await pg.waitForTimeout(500);
+  if (await sheet.count()) await sheet.locator('.es-x').click();
   check(`Call the bank at 13:00 today; Lunch moves after it to 13:25 (${it('bank').day} ${it('bank').start_min}, lunch ${it('lunch').start_min})`, it('bank').day === D && it('bank').start_min === 780 && it('lunch').start_min === 805);
-  check('…and it leaves No set time', /1 waiting/.test(await fold.innerText()));
+  check('…and it leaves No set time', /No set time · 1/i.test(await fold.innerText()));
 
   // a plan with no time
-  await pg.getByRole('button', { name: '+ Plan' }).click();
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
   await pg.getByLabel('What to plan').fill('e2e errand');
   await pg.locator('.dv-planform .yd-loose').click();
   await pg.locator('.dv-planform').getByRole('button', { name: 'Add to No set time' }).click(); await pg.waitForTimeout(500);
   const errand = items.find((x) => x.title === 'e2e errand');
-  check(`+ Plan, no set time: in Tempo with no time, waiting (${errand && errand.start_min})`, !!errand && errand.start_min === null && /2 waiting/.test(await fold.innerText()));
+  check(`+ Plan, no set time: in Tempo with no time, waiting (${errand && errand.start_min})`, !!errand && errand.start_min === null && /No set time · 2/i.test(await fold.innerText()));
 
   // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
   await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
-  check(`over: the big number says so (${await pg.locator('.yd-nc .yd-big').innerText()})`, /over/.test(await pg.locator('.yd-nc .yd-big').innerText()));
+  check(`over: the dial says so (${await pg.locator('.dd-on').innerText()})`, /over/.test(await pg.locator('.dd-on').innerText()));
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
   check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min}), Call the bank stays 13:00 (${it('bank').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735 && it('bank').start_min === 780);
 
   // the log tiles: today's numbers, names in order
-  check('six tiles, in order', JSON.stringify(await pg.locator('.t2-pad button b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
-  check(`each shows a number (${(await pg.locator('.t2-pad .t2-pad-v').allInnerTexts()).join(' | ')})`, (await pg.locator('.t2-pad .t2-pad-v').count()) === 6);
-  await pg.locator('.t2-pad').screenshot({ path: OUT + 'dayflow-tiles.png' });
+  check('six icons, in order', JSON.stringify(await pg.locator('.t2-pad-b b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
+  check(`each says something under it (${(await pg.locator('.t2-icn').allInnerTexts()).join(' | ').replace(/\n/g, ' ')})`, (await pg.locator('.t2-icn').count()) === 6);
+  await pg.locator('.t2-icons').screenshot({ path: OUT + 'dayflow-tiles.png' });
   await pg.screenshot({ path: OUT + 'dayflow-after.png' });
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

@@ -19,10 +19,10 @@ const T = new Date('2026-10-21T08:00:00').getTime(), D = 864e5;
   await pg.evaluate(([T, D]) => localStorage.setItem('healthos.usage', JSON.stringify({ 'A pattern, with today on it': { seen: 12, used: 0, firstAt: T - 20 * D } })), [T, D]);
   await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('.brief', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(1500);
   await pg.locator('.brief-row[data-row="feel"]').getByRole('button', { name: 'Check in' }).click().catch(() => {});
-  await pg.locator('details.t2-more > summary').click(); await pg.waitForTimeout(1500);
+  await pg.waitForTimeout(1500); // PLAN 243: "More about today" is gone from Today
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#usage');
   const used = await pg.locator('#usage .uc-list:not(.quiet) li').evaluateAll((els) => els.map((e) => e.dataset.key));
-  check(`used: the brief, and the fold opened (${used.join(' | ')})`, used.includes('Your brief') && used.includes('More about today'));
+  check(`used: the brief (${used.join(' | ')})`, used.includes('Your brief'));
   const quiet = await pg.locator('#usage .uc-list.quiet li').evaluateAll((els) => els.map((e) => e.dataset.key));
   check(`never touched: seen 12 times over 20 days, never used (${quiet.join(' | ')})`, quiet.includes('A pattern, with today on it'));
   check('…and nothing is removed by itself', /Nothing is removed by itself/.test(await pg.locator('#usage').innerText()));

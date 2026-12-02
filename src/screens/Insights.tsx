@@ -43,6 +43,13 @@ import { ConnectDots } from "../components/ConnectDots";
 import { LinkMapCard, LookAt } from "../components/LinkMap";
 import { TrendWall } from "../components/TrendWall";
 import { SinceLast } from "../components/SinceLast";
+import { LookBack } from "../components/LookBack";
+import { RecoveryCard } from "../components/RecoveryCard";
+import { ForecastCard } from "../components/Forecast";
+import { FromClaude } from "../components/FromClaude";
+import { HowYouCompare } from "../components/HowYouCompare";
+import { WhyToday } from "../components/WhyToday";
+import { FromYourData } from "../components/FromYourData";
 import { AroundSteps } from "../components/AroundSteps";
 import { YouByDoing } from "../components/YouByDoing";
 import { Nutrients } from "../components/Nutrients";
@@ -214,6 +221,17 @@ export function Insights() {
       {/* PLAN 207: every trend first (owner, 11 Nov: "nice letsgo. build all") */}
       {/* PLAN 225 (owner, 17 Nov: "3"): what changed since the last visit, first */}
       {!nothing && (shown ?? tab) === "week" && <SinceLast now={now} />}
+      {/* PLAN 243: the look-back on the plan (Tempo), then the reads that left Today (owner, 2 Dec: "more about today: i think
+          this can be removed. we should focus more on the actually useful info") */}
+      {(shown ?? tab) === "week" && <LookBack now={now} />}
+      {(shown ?? tab) === "week" && <div className="ins-reads" data-sec="week">
+        <RecoveryCard now={now} />
+        <ForecastCard now={now} />
+        <FromClaude now={now} />
+        <HowYouCompare now={now} />
+        <WhyToday now={now} />
+        <FromYourData now={now} />
+      </div>}
       {/* PLAN 229: a step a measure took, what moved with it, and a test */}
       {!nothing && (shown ?? tab) === "week" && <AroundSteps now={now} />}
       {!nothing && (shown ?? tab) === "week" && <YouByDoing now={now} />}

@@ -4723,3 +4723,15 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    prototypes/home-rethink.html (A dial · B sentence + the day from now, gaps you fill · C gauges + a deck; Up next
    without the timer chips; the edit sheet) — waiting on his pick. Instant AI: the bridge polls every 3–8 s and starts
    a fresh `claude -p` (Sonnet, web on) per ask; flipperbot's quick jobs run Haiku on the Mac you're at.
+   Owner, 2 Dec: "I like B and A's focus timer, the one sentence can be left off. others are good. Look back is good
+   make ai answers insntant, or that 30-60 seconds wait is good if its a bigger job like research or morning read
+   IF I HAVE CREDIT IN CLAUDE SUBSCRIPTION IT SHOULD USE THAT and then do 4".
+   Built 2 Dec: Today = the dial (24 h, focus timer in the middle filling as the block runs, the due block asked about
+   there) + the column from now (done/missed chips, gaps that say what fits with Start / Put at) + the small round log
+   icons (coffee = mg in you) + last night's body as numbers with the usual. Tempo's 1A edit sheet on every block
+   (verbs, Starts, Length, Category, Repeats, Fixed, More, Delete). The reading cards moved to Insights → Week. Look-back
+   on Insights → Week (lib/lookback, e2e/lookback). AI: the app warms the Mac when a box is focused or AI/Log opens —
+   the Mac then holds its ask open for 3 min, so a job reaches it at once; food in words on Haiku; reads/research get
+   their 270 s on the Mac; chat that hits an empty API key offers "Ask Claude later, on your plan".
+   Dial round: prototypes/dials.html (Ring · Plan & did · Time Timer · Next 12 h · pick: Plan & did with the slice) —
+   waiting on his pick.

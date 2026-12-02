@@ -1,0 +1,129 @@
+/**
+ * The edit sheet (PLAN 243; owner, 2 Dec: "pls make a page for tasks like an edit page we had in tempo, where i can quickly
+ * edit things like length, category, etc. rn this feels rushed and out of place pls make it better and easier to use").
+ * Tempo's 1A sheet: tap any block — on the dial, the day, No set time, a missed one — and it slides up. The verbs are one
+ * switch (Start / Done / Skip, or Done / Partial / Break while it runs); every field is a row of chips that writes at once
+ * (no Save): when it starts, its length, its category, whether it repeats, whether it's fixed. Notes, steps, fixing times
+ * and the rest stay one tap away under "More". Delete at the bottom.
+ */
+
+import { useEffect, useState, type CSSProperties } from "react";
+import { breakNow, finishNow, partialNow, startBlock, undoStart } from "../lib/dayactions";
+import { colorOf } from "../lib/dial";
+import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoPlace, tempoRename, tempoSkip, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
+import type { Pattern, Rec } from "../lib/tempohabits";
+import { weekdayOf } from "../lib/tempohabits";
+import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
+import { TaskSheet } from "./TaskSheet";
+
+type Run = (f: () => Promise<string | null>) => void;
+const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
+const lenLabel = (l: number) => (l < 60 ? `${l}m` : l % 60 ? `${Math.floor(l / 60)}h ${l % 60}m` : `${l / 60} h`);
+/** Tempo's own categories when it sent them; these otherwise. */
+const CATS: TempoCat[] = [["work", "work"], ["education", "education"], ["health", "health"], ["admin", "admin"], ["rest", "rest"], ["social", "social"]].map(([key, label]) => ({ key, label, color: "" }));
+
+export function EditSheet({ item, items, intervals, now, nowMin, today, busy, run, onClose, cats, habit, missed }: {
+  item: TempoItem; items: TempoItem[]; intervals: TempoInterval[]; now: number; nowMin: number; today: string; busy: boolean; run: Run; onClose: () => void;
+  cats: TempoCat[]; habit?: Rec; /** missed: its time went by without a start */ missed?: boolean;
+}) {
+  const [title, setTitle] = useState(item.title), [at, setAt] = useState<string | null>(null), [more, setMore] = useState(false);
+  useEffect(() => setTitle(item.title), [item.title]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  const act = (f: () => Promise<string | null>) => { run(f); onClose(); }; // a verb: does it and closes
+  const edit = (f: () => Promise<unknown>) => run(wrap(f)); // a field: writes, the sheet stays
+  const color = colorOf({ cat: item.category, title: item.title, state: "plan" });
+  const planned = item.state === "planned", running = item.state === "running";
+  const saveTitle = () => { const t = title.trim(); if (t && t !== item.title) edit(() => tempoRename(item, t)); else setTitle(item.title); };
+  const atMin = at ? (() => { const x = /^(\d{1,2}):(\d{2})$/.exec(at); return x ? +x[1] * 60 + +x[2] : null; })() : null;
+  const list = cats.length ? cats : CATS;
+  const lenOpts = [15, 30, 60, 120];
+  const setLen = (l: number) => edit(() => tempoLength(item, Math.max(5, Math.min(600, l))));
+  // Repeats: a habit's copy changes the habit; a one-off becomes one (today's copy is the habit's, so the one-off goes)
+  const repeat = (p: Pattern | "once") => {
+    if (habit) { if (p === "once") { if (window.confirm(`Stop repeating "${habit.title}"? Today's copy goes too unless it's started.`)) act(wrap(() => endHabit(habit.id))); } else edit(() => changeHabit(habit.id, { pattern: p })); return; }
+    if (p === "once") return;
+    const wd = weekdayOf(today), coversToday = p === "daily" || (p === "weekdays" && wd >= 1 && wd <= 5);
+    act(wrap(async () => { await addHabit({ title: item.title, category: item.category, atMin: item.start, durMin: item.dur, pattern: p, weekdays: [] }); if (coversToday && planned) await tempoDelete(item.id); }));
+  };
+  const on = habit ? habit.pattern : "once";
+  return (
+    <div className="es-wrap" role="presentation">
+      <button type="button" className="es-back" aria-label="Close the sheet" onClick={onClose} />
+      <section className="es" role="dialog" aria-label={`Edit ${item.title}`} style={{ "--es-c": color } as CSSProperties}>
+        <div className="es-grab" aria-hidden="true" />
+        <div className="es-title">
+          <i aria-hidden="true" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} aria-label="Title" maxLength={80} />
+          <button type="button" className="es-x" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        <p className="es-sub" data-missed={missed || undefined}>{missed ? `Missed · was ${hm(item.start!)}–${hm(item.start! + item.dur)}${item.day && item.day !== today ? ` on ${item.day}` : ""}`
+          : running ? "Running now" : item.state === "done" ? "Done" : item.state === "skipped" ? "Skipped today" : item.start != null ? `${hm(item.start)}–${hm(item.start + item.dur)} · ${dur(item.dur)}` : `No set time · ${dur(item.dur)}`}{habit ? " · habit" : ""}</p>
+
+        <div className="es-verbs" role="group" aria-label="Do it">
+          {planned && <>
+            <button type="button" className="on" disabled={busy} onClick={() => act(() => startBlock(item))}>{missed ? "Do it now" : "Start"}</button>
+            <button type="button" disabled={busy} onClick={() => act(wrap(() => tempoDone(item)))}>{missed ? "I did it" : "Done"}</button>
+            <button type="button" disabled={busy} onClick={() => act(wrap(() => tempoSkip(item.id)))}>{missed ? "Drop" : "Skip"}</button>
+          </>}
+          {running && <>
+            <button type="button" className="on" disabled={busy} onClick={() => act(() => finishNow(item))}>Done</button>
+            <button type="button" disabled={busy} onClick={() => act(() => partialNow(item))}>Partial</button>
+            <button type="button" disabled={busy} onClick={() => act(() => breakNow(item, 10))}>Break</button>
+          </>}
+          {item.state === "done" && <button type="button" disabled={busy} onClick={() => act(() => undoStart(item, true))}>Not done</button>}
+          {item.state === "skipped" && <button type="button" className="on" disabled={busy} onClick={() => act(wrap(() => tempoUnskip(item)))}>Back on the plan</button>}
+        </div>
+
+        {(planned || item.state === "skipped") && <div className="es-f" role="group" aria-label="Starts">
+          <span>Starts</span>
+          <div className="es-opts">
+            <button type="button" disabled={busy} onClick={() => edit(() => tempoPlace(item, Math.floor(nowMin / 5) * 5))}>Now</button>
+            <button type="button" aria-pressed={item.start != null && at == null} onClick={() => setAt(at == null ? (item.start != null ? hm(item.start) : hm(Math.ceil((nowMin + 10) / 15) * 15)) : null)}>{item.start != null ? hm(item.start) : "At…"}</button>
+            <button type="button" aria-pressed={item.start == null} disabled={busy || item.start == null} onClick={() => edit(() => tempoNoTime(item))}>No set time</button>
+            {!item.recurrenceId && <button type="button" disabled={busy} onClick={() => act(wrap(() => tempoTomorrow(item, today)))}>Tomorrow</button>}
+          </div>
+          {at != null && <form className="es-at" onSubmit={(e) => { e.preventDefault(); if (atMin != null) { setAt(null); edit(() => tempoPlace(item, atMin)); } }}>
+            <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Starts at" autoFocus />
+            <button type="submit" className="pill-btn hi" disabled={busy || atMin == null}>Put it there</button>
+          </form>}
+        </div>}
+
+        {item.state !== "done" && <div className="es-f" role="group" aria-label="Length">
+          <span>Length</span>
+          <div className="es-step">
+            <button type="button" aria-label="15 min shorter" disabled={busy || item.dur <= 15} onClick={() => setLen(item.dur - 15)}>−</button>
+            <b>{lenLabel(item.dur)}</b>
+            <button type="button" aria-label="15 min longer" disabled={busy} onClick={() => setLen(item.dur + 15)}>+</button>
+            <div className="es-opts">{lenOpts.map((l) => <button key={l} type="button" aria-pressed={item.dur === l} disabled={busy} onClick={() => setLen(l)}>{lenLabel(l)}</button>)}</div>
+          </div>
+        </div>}
+
+        <div className="es-f" role="group" aria-label="Category">
+          <span>Category</span>
+          <div className="es-opts">{list.map((c) => (
+            <button key={c.key} type="button" className="es-cat" aria-pressed={item.category === c.key} disabled={busy} style={{ "--cc": c.color || colorOf({ cat: c.key, title: "", state: "plan" }) } as CSSProperties} onClick={() => item.category !== c.key && edit(() => tempoCategory(item, c.key))}>{c.label}</button>
+          ))}</div>
+        </div>
+
+        {(planned || habit) && <div className="es-f" role="group" aria-label="Repeats">
+          <span>Repeats</span>
+          <div className="es-opts">
+            {([["daily", "Every day"], ["weekdays", "Weekdays"], ...(on === "weekly" ? [["weekly", "Weekly"]] : []), ["once", habit ? "Stop" : "Once"]] as [Pattern | "once", string][]).map(([p, l]) => (
+              <button key={p} type="button" aria-pressed={on === p} disabled={busy} onClick={() => on !== p && repeat(p)}>{l}</button>))}
+          </div>
+        </div>}
+
+        {(planned || running) && <div className="es-f" role="group" aria-label="Fixed">
+          <span>Fixed</span>
+          <div className="es-opts"><button type="button" aria-pressed={!!item.locked} disabled={busy} onClick={() => edit(() => tempoLock(item, !item.locked))}>{item.locked ? "Locked · the day flows around it" : "Not locked · it moves when the day runs late"}</button></div>
+        </div>}
+
+        <div className="es-more">
+          <button type="button" className="linkish" aria-expanded={more} onClick={() => setMore(!more)}>Notes · Steps · {item.state === "done" ? "Fix times · Continue" : running ? "Break · Started earlier" : "Timer"} {more ? "▴" : "▾"}</button>
+          {item.state !== "running" && <button type="button" className="linkish es-del" disabled={busy} onClick={() => { if (window.confirm(`Delete "${item.title}"?`)) act(wrap(() => tempoDelete(item.id))); }}>Delete</button>}
+        </div>
+        {more && <TaskSheet item={item} items={items} intervals={intervals} now={now} busy={busy} run={run} onClose={() => setMore(false)} />}
+      </section>
+    </div>
+  );
+}

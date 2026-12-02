@@ -129,6 +129,8 @@ export class BandHub {
   private bridgeJobs: { id: string; job: unknown; taken: boolean; done: (r: { text?: string; error?: string }) => void }[] = [];
   private bridgeWaiters: (() => void)[] = [];
   private bridgeAt = 0;
+  /** Until when the app is about to ask (a box focused, the AI open): the Mac holds its ask open then, so a job reaches it at once. */
+  private bridgeHot = 0;
   constructor(state: { storage: Storage }, env?: BandEnv, deps?: { fetch?: typeof fetch; now?: () => number }) {
     this.storage = state.storage;
     this.env = env ?? {};
@@ -419,6 +421,7 @@ export class BandHub {
     // The bridge (PLAN 236): the app's food logging and chat, answered by Claude Code on his Mac while it's there
     if (path === "bridge-ask") return this.bridgeAsk(body.job, Math.min(BRIDGE.deepWaitMs, Number(body.waitMs) || BRIDGE.waitMs));
     if (path === "bridge-key") { await this.storage.put("bridge:key", String(body.hash ?? "")); return json({ ok: true }); }
+    if (path === "bridge-warm") { this.bridgeHot = this.now() + BRIDGE.hotMs; const w = this.bridgeWaiters; this.bridgeWaiters = []; w.forEach((f) => f()); return json({ ok: true }); }
     if (path === "bridge-status") { const at = this.bridgeAt || ((await this.storage.get<number>("bridge:at")) ?? 0); return json({ at: at || null, alive: !!at && this.now() - at < BRIDGE.aliveMs }); }
     if (path === "bridge-next" || path === "bridge-done") {
       const given = String(body.hash ?? "");
@@ -435,7 +438,8 @@ export class BandHub {
       let j = take();
       // nothing yet: with wait, hold the ask a while for one (the Mac's script asks quickly instead — a held request is billed)
       if (!j && Number(body.wait ?? 0) > 0) { await new Promise<void>((res) => { const t = setTimeout(res, BRIDGE.pollMs); this.bridgeWaiters.push(() => { clearTimeout(t); res(); }); }); j = take(); }
-      return json(j ? { id: j.id, job: j.job } : { none: true });
+      const hot = this.bridgeHot > this.now();
+      return json(j ? { id: j.id, job: j.job, hot } : { none: true, hot });
     }
     if (path === "phone-key") { await this.storage.put("phone:key", String(body.hash ?? "")); return json({ ok: true }); }
     if (path === "phone-in") {

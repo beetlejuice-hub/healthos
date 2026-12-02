@@ -67,7 +67,7 @@ function world(lastOut, pastShrug = false) {
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     await pg.evaluate(([es, ws]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = es; s.workouts = ws; localStorage.setItem(k, JSON.stringify(s)); }, [w.entries, w.workouts]);
-    await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
+    await pg.goto(APP + '#insights/week'); await pg.reload(); await pg.waitForSelector('.ins-shell'); // PLAN 243: left Today
     return { ctx, pg, asked };
   }
   const card = (pg) => pg.getByRole('region', { name: 'After last night' });
@@ -93,7 +93,7 @@ function world(lastOut, pastShrug = false) {
   check(`fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await card(pg).evaluate((e) => e.scrollIntoView({ block: 'start' })); await card(pg).screenshot({ path: OUT + 'recovery.png' });
   // 20:00: the evening, the card's done for the day
-  await pg.clock.setFixedTime(new Date('2026-10-18T20:05:00').getTime()); await pg.reload(); await pg.waitForSelector('#feel'); await pg.waitForTimeout(1500);
+  await pg.clock.setFixedTime(new Date('2026-10-18T20:05:00').getTime()); await pg.reload(); await pg.waitForSelector('.ins-shell'); await pg.waitForTimeout(1500);
   check('20:05: no card', await card(pg).count() === 0);
   await ctx.close();
 
@@ -106,7 +106,7 @@ function world(lastOut, pastShrug = false) {
 
   // 3 · control: a quiet Saturday
   ({ ctx, pg } = await open(world(false), '2026-10-18T10:00:00'));
-  await pg.waitForSelector('.hn-score', { state: 'attached', timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(1500); // the band is in (was the readiness card, cut 28 Oct)
+  await pg.waitForSelector('.ins-shell'); await pg.waitForTimeout(1500); // the band is in (was the readiness card, cut 28 Oct)
   check('a quiet Saturday: no card', await card(pg).count() === 0);
   await ctx.close();
 
