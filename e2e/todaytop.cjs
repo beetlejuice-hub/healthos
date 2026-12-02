@@ -1,9 +1,9 @@
 // The top of Today, remade (PLAN 244; owner, 2 Dec: "at morning when i wake up and open the app i should see the morning
 // routine ready to start, below that the stats from sleep, whats recommended for today" · "habits that i am missing a lot
 // are going higher up the list" · "even if i just see that i am not hitting protein goal … or overeating a lot" · "dial is
-// 2+3 … make sure w the dial it looks nice and it wont be cramped (text)"). A fake Tempo with two weeks behind it:
-// 07:32 the morning card (its steps, how often it happens, one tap starts it) → the dial while it runs, the words roomy
-// in the middle → 14:10 Start next puts the habit skipped most on top, the rest one tap each → the bars: protein behind
+// 2+3" — then "lets just scrap this dial idea … doing now: TASK … a collapsable calendar-like view … custom numbers").
+// A fake Tempo with two weeks behind it: 07:32 the morning card (its steps, how often it happens, one tap starts it) →
+// Doing now and the day as a calendar, a typed length → 14:10 Start next puts the habit skipped most on top, the rest one tap each → the bars: protein behind
 // the line, then calories over after a big meal.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
@@ -84,30 +84,47 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const ms = items.find((x) => x.id === 'morning').steps;
   check(`ticking a step writes it to Tempo (${JSON.stringify(ms && ms.map((x) => x.done))})`, !!ms && ms[0].done === true && ms[1].done === false);
 
-  // Start → the dial, the words roomy in the middle
+  // Start → Doing now: the name, the time left, of how long — no dial
   await morning.getByRole('button', { name: 'Start · 30 min' }).click(); await pg.waitForTimeout(600);
   check('Start: the routine is running in Tempo', items.find((x) => x.id === 'morning').state === 'running');
-  await pg.waitForSelector('.dd-c', { timeout: 5000 }).catch(() => {});
-  const name = await pg.locator('.dd-name').innerText().catch(() => ''), sub = await pg.locator('.dd-sub').innerText().catch(() => '');
-  check(`the dial: time left, the name, of how long (${await pg.locator('.dd-t').innerText().catch(() => '')} · ${name} · ${sub})`, /^0:30$/.test(await pg.locator('.dd-t').innerText().catch(() => '')) && name === 'Morning routine' && sub === 'left of 0:30');
-  check('…the slice for the time left', await pg.locator('.dd-slice').count() === 1);
-  check('…the key in words under it', /outside the plan · inside what happened/.test(await pg.locator('.dd-key').innerText().catch(() => '')));
+  const now = pg.getByRole('region', { name: 'Doing now' });
+  await now.waitFor({ timeout: 5000 }).catch(() => {});
+  const big = (await now.locator('.yd-big').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(`Doing now: the name, the time left, of how long (${await now.locator('h1').innerText().catch(() => '')} · ${big})`, await now.locator('h1').innerText().catch(() => '') === 'Morning routine' && /^0:30 left of 0:30$/.test(big));
+  check('…and no dial anywhere', await pg.locator('.dd, .dd-c').count() === 0);
+  check(`…the kicker says what it is (${await now.locator('.yd-nc-top').innerText().catch(() => '')})`, /Doing now/i.test(await now.locator('.yd-nc-top .dv-lab').innerText().catch(() => '')) && /07:32/.test(await now.locator('.yd-nc-range').innerText().catch(() => '')));
+  // the calendar: the running block filled up to now, the amber line, a block's tap opens its sheet
+  const cal = pg.locator('.dc');
+  check('the day as a calendar: the running block, the now line', await cal.locator('.dc-b[data-s="running"]', { hasText: 'Morning routine' }).count() === 1 && await cal.locator('.dc-now').count() === 1);
+  check('…folded: Deep work at 09:00 is in view, Reading at 22:00 is not', await cal.locator('.dc-b', { hasText: 'Deep work' }).count() === 1 && await cal.locator('.dc-b', { hasText: 'Reading' }).count() === 0);
+  await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-cal.png' });
+  await cal.getByRole('button', { name: /^The whole day/ }).click(); await pg.waitForTimeout(200);
+  check('the whole day: Reading at 22:00 too, the fold remembered', await cal.locator('.dc-b', { hasText: 'Reading' }).count() === 1 && await pg.evaluate(() => localStorage.getItem('healthos.day.cal')) === '1');
+  await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-cal-open.png' });
+  await cal.getByRole('button', { name: 'Just the next few hours ▴' }).click(); await pg.waitForTimeout(200);
+  await cal.locator('.dc-b', { hasText: 'Deep work' }).click(); await pg.waitForTimeout(300);
+  check('tap a block: its edit sheet', await pg.getByRole('dialog', { name: 'Edit Deep work' }).count() === 1);
+  // custom numbers: type 50 in the length, it's set
+  const ln = pg.getByRole('dialog', { name: 'Edit Deep work' }).getByLabel('Length, minutes');
+  await ln.fill('50'); await ln.press('Enter'); await pg.waitForTimeout(500);
+  check(`a typed length writes it (${items.find((x) => x.id === 'deep').dur_min})`, items.find((x) => x.id === 'deep').dur_min === 50);
+  await pg.getByRole('dialog', { name: 'Edit Deep work' }).screenshot({ path: OUT + 'todaytop-edit.png' });
+  await pg.getByRole('dialog', { name: 'Edit Deep work' }).getByRole('button', { name: 'Close', exact: true }).click(); await pg.waitForTimeout(200);
 
-  // a long name: two lines at most, inside the disc, nothing spilling
+  // a long name: two lines at most, nothing spilling
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
   await pg.clock.setFixedTime(new Date(`${D}T17:02:00`)); await pg.reload(); await pg.waitForSelector('.tt-next');
   await pg.getByRole('region', { name: 'Start next' }).getByRole('button', { name: /^Start · / }).first().click().catch(() => {}); await pg.waitForTimeout(600);
   const fit = await pg.evaluate(() => {
-    const c = document.querySelector('.dd-c'), n = document.querySelector('.dd-name'), disc = document.querySelector('.dd-disc');
-    if (!c || !n || !disc) return null;
-    const d = disc.getBoundingClientRect(), r = d.width / 2, cx = d.left + r, cy = d.top + r;
-    const lh = parseFloat(getComputedStyle(n).lineHeight), lines = Math.round(n.getBoundingClientRect().height / lh);
-    const corners = [...c.querySelectorAll('b, span')].flatMap((e) => { const b = e.getBoundingClientRect(); return [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]]; });
-    const out = corners.filter(([x, y]) => Math.hypot(x - cx, y - cy) > r + 1).length;
-    return { text: n.textContent, lines, out, fs: parseFloat(getComputedStyle(n).fontSize), t: parseFloat(getComputedStyle(document.querySelector('.dd-t')).fontSize) };
+    const h = document.querySelector('.yd-nc h1'), card = document.querySelector('.yd-nc');
+    if (!h || !card) return null;
+    const lh = parseFloat(getComputedStyle(h).lineHeight), lines = Math.round(h.getBoundingClientRect().height / lh);
+    const wide = [...card.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > card.getBoundingClientRect().right + 1).length;
+    return { text: h.textContent, lines, wide, fs: parseFloat(getComputedStyle(h).fontSize) };
   });
-  check(`a long name sits in two lines inside the disc (${JSON.stringify(fit)})`, !!fit && /Thesis/.test(fit.text) && fit.lines <= 2 && fit.out === 0 && fit.fs >= 13 && fit.t >= 30);
-  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-dial.png' });
+  check(`a long name sits in two lines, nothing out of the card (${JSON.stringify(fit)})`, !!fit && /Thesis/.test(fit.text) && fit.lines <= 2 && fit.wide === 0 && fit.fs >= 20);
+  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-now.png' });
+  await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-cal-run.png' });
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
 
   // 14:10 · nothing running: Start next, the habit skipped most on top
@@ -125,8 +142,19 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('calories: on the line', await pg.locator('.tt-bar[data-id="kcal"]').getAttribute('data-s') === 'ok');
   await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-next.png' });
   await pg.getByRole('region', { name: 'Today so far' }).screenshot({ path: OUT + 'todaytop-bars.png' });
+  // custom numbers where you start something and where you plan it
+  await next.getByRole('button', { name: 'Something else' }).click(); await pg.waitForTimeout(200);
+  check('Something else: any number of minutes, typed', await pg.getByLabel('Timer, minutes').count() === 1);
+  await pg.getByLabel('Timer, minutes').fill('40'); await pg.waitForTimeout(100);
+  check('…the typed one is the one chosen', await pg.locator('.ts-lens .min-in[data-on]').count() === 1 && await pg.locator('.ts-lens [aria-checked="true"]').count() === 0);
+  await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-sheet.png' });
+  await next.getByRole('button', { name: 'Close' }).click(); await pg.waitForTimeout(100);
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(150);
+  await pg.getByLabel('How long, minutes').fill('35');
+  await pg.locator('.dv-planform').screenshot({ path: OUT + 'todaytop-plan.png' });
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(100);
   await next.getByRole('button', { name: 'Start Gym' }).click(); await pg.waitForTimeout(600);
-  check('a row\'s Start starts that one', items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.dd-name').innerText().catch(() => '') === 'Gym');
+  check(`a row's Start starts that one, at its own length (${items.find((x) => x.id === 'gym').dur_min})`, items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.yd-nc h1').innerText().catch(() => '') === 'Gym' && items.find((x) => x.id === 'gym').dur_min === 60);
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
 
   // 16:40 · a big late lunch: calories over, said in numbers, no scolding

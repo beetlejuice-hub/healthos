@@ -13,7 +13,7 @@
  * Every one writes Tempo the way Tempo's own buttons do (lib/tempo-client, lib/dayactions).
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { backNow, breakNow, continueRun, fixTimes, partialNow, startedEarlier, startFor, undoStart } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, LENGTHS } from "../lib/tasklog";
 import { tempoDelete, tempoExtend, tempoLength, tempoMove, tempoNote, tempoRename, tempoSkip, tempoSteps, tempoTomorrow, tempoUnskip } from "../lib/tempo-client";
@@ -23,7 +23,26 @@ import { finishNow } from "../lib/dayactions";
 const MIN = 60_000;
 const clockOf = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const minOf = (t: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
-const lenLabel = (l: number) => (l < 60 ? `${l}m` : `${l / 60}h`.replace(".5h", "½h"));
+const lenLabel = (l: number) => (l < 60 ? `${l}m` : l % 30 ? `${Math.floor(l / 60)}h ${l % 60}m` : `${l / 60}h`.replace(".5h", "½h"));
+
+/**
+ * Any number of minutes (owner, 2 Dec: "make task editing smoother, custom numbers"): type it, Enter or tap away and
+ * it's set. `live` sets it on every keystroke (a picker that hasn't written anything yet).
+ */
+export function MinInput({ value, onSet, label, live = false, on = false, max = 600 }: { value: number | null; onSet: (n: number) => void; label: string; live?: boolean; on?: boolean; max?: number }) {
+  const [v, setV] = useState(value != null ? String(value) : "");
+  useEffect(() => setV(value != null ? String(value) : ""), [value]);
+  const ok = (x: string) => { const n = Math.round(Number(x)); return x.trim() !== "" && Number.isFinite(n) && n >= 1 && n <= max ? n : null; };
+  const commit = () => { const n = ok(v); if (n == null) setV(value != null ? String(value) : ""); else if (n !== value) onSet(n); };
+  return (
+    <label className="min-in" data-on={on || undefined}>
+      <input type="number" inputMode="numeric" min={1} max={max} step={1} value={v} placeholder="—" aria-label={label}
+        onChange={(e) => { setV(e.target.value); if (live) { const n = ok(e.target.value); if (n != null) onSet(n); } }}
+        onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />
+      <span>min</span>
+    </label>
+  );
+}
 
 /** How long: the planned length first, the usual ones, or open (no timer). */
 export function LengthPick({ value, planned, onChange, label = "Timer" }: { value: number | "open"; planned?: number; onChange: (v: number | "open") => void; label?: string }) {
@@ -33,6 +52,7 @@ export function LengthPick({ value, planned, onChange, label = "Timer" }: { valu
       <span className="ts-k">{label}</span>
       {opts.map((l) => <button key={l} type="button" role="radio" aria-checked={value === l} onClick={() => onChange(l)}>{lenLabel(l)}</button>)}
       <button type="button" role="radio" aria-checked={value === "open"} onClick={() => onChange("open")}>open</button>
+      <MinInput label={`${label}, minutes`} live value={typeof value === "number" && !opts.includes(value) ? value : null} on={typeof value === "number" && !opts.includes(value)} onSet={onChange} />
     </div>
   );
 }

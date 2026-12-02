@@ -4752,3 +4752,9 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    (morning card till noon, Start next, Today recommended, the bars), DayDial = plan outside / what happened inside /
    time-left slice round a disc with the time, a 2-line name, break or 2nd run. Old log icons kept. Steps bar needs the
    band, phone bar the Shortcut; steps goal fixed at 9,000 for now. e2e: todaytop; day suites now in run.sh.
+   Redone 2 Dec (owner: "ts looks so awful and confusing a bit also idk why gym is only 25 min.... Fuck man lets just
+   scrap this dial idea, lets just have a collapsable calendar-style daily view, keep the doing now page/button that shows
+   what i am doing, make task editing smoother, custom numbers" + "i really like tempo style"): dial deleted. Doing now
+   card (name, time left, bar) or the Start next options; DayCal = Tempo-style calendar, folded to the next ~4 h, opens to
+   the whole day, red now line, free slots tap to plan, blocks tap to edit (lib/daycal lanes). Typed minutes in the edit
+   sheet, Something else and + Plan (MinInput). Gym ran 25 min: a planned row now starts at its own length.

@@ -14,11 +14,11 @@ import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone,
 import type { Pattern, Rec } from "../lib/tempohabits";
 import { weekdayOf } from "../lib/tempohabits";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
-import { TaskSheet } from "./TaskSheet";
+import { MinInput, TaskSheet } from "./TaskSheet";
 
 type Run = (f: () => Promise<string | null>) => void;
 const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
-const lenLabel = (l: number) => (l < 60 ? `${l}m` : l % 60 ? `${Math.floor(l / 60)}h ${l % 60}m` : `${l / 60} h`);
+const lenLabel = (l: number) => (l < 60 ? `${l}m` : l % 60 === 30 ? `${Math.floor(l / 60)}½h` : l % 60 ? `${Math.floor(l / 60)}h ${l % 60}m` : `${l / 60}h`);
 /** Tempo's own categories when it sent them; these otherwise. */
 const CATS: TempoCat[] = [["work", "work"], ["education", "education"], ["health", "health"], ["admin", "admin"], ["rest", "rest"], ["social", "social"]].map(([key, label]) => ({ key, label, color: "" }));
 
@@ -36,7 +36,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
   const saveTitle = () => { const t = title.trim(); if (t && t !== item.title) edit(() => tempoRename(item, t)); else setTitle(item.title); };
   const atMin = at ? (() => { const x = /^(\d{1,2}):(\d{2})$/.exec(at); return x ? +x[1] * 60 + +x[2] : null; })() : null;
   const list = cats.length ? cats : CATS;
-  const lenOpts = [15, 30, 60, 120];
+  const lenOpts = [15, 30, 45, 60, 90];
   const setLen = (l: number) => edit(() => tempoLength(item, Math.max(5, Math.min(600, l))));
   // Repeats: a habit's copy changes the habit; a one-off becomes one (today's copy is the habit's, so the one-off goes)
   const repeat = (p: Pattern | "once") => {
@@ -91,9 +91,9 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         {item.state !== "done" && <div className="es-f" role="group" aria-label="Length">
           <span>Length</span>
           <div className="es-step">
-            <button type="button" aria-label="15 min shorter" disabled={busy || item.dur <= 15} onClick={() => setLen(item.dur - 15)}>−</button>
-            <b>{lenLabel(item.dur)}</b>
-            <button type="button" aria-label="15 min longer" disabled={busy} onClick={() => setLen(item.dur + 15)}>+</button>
+            <button type="button" aria-label="5 min shorter" disabled={busy || item.dur <= 5} onClick={() => setLen(item.dur - 5)}>−</button>
+            <MinInput label="Length, minutes" value={item.dur} on onSet={setLen} />
+            <button type="button" aria-label="5 min longer" disabled={busy} onClick={() => setLen(item.dur + 5)}>+</button>
             <div className="es-opts">{lenOpts.map((l) => <button key={l} type="button" aria-pressed={item.dur === l} disabled={busy} onClick={() => setLen(l)}>{lenLabel(l)}</button>)}</div>
           </div>
         </div>}
@@ -115,7 +115,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
 
         {(planned || running) && <div className="es-f" role="group" aria-label="Fixed">
           <span>Fixed</span>
-          <div className="es-opts"><button type="button" aria-pressed={!!item.locked} disabled={busy} onClick={() => edit(() => tempoLock(item, !item.locked))}>{item.locked ? "Locked · the day flows around it" : "Not locked · it moves when the day runs late"}</button></div>
+          <div className="es-opts"><button type="button" aria-pressed={!!item.locked} disabled={busy} onClick={() => edit(() => tempoLock(item, !item.locked))}>{item.locked ? "Locked · the day flows around it" : "Moves if the day runs late"}</button></div>
         </div>}
 
         <div className="es-more">

@@ -32,7 +32,7 @@ export function MorningCard({ item, miss, busy, onStart, onNotToday, onSteps, on
         <button type="button" className="pill-btn hi" disabled={busy} onClick={onStart}>Start · {dur(item.dur)}</button>
         <button type="button" className="pill-btn" disabled={busy} onClick={onNotToday}>Not today</button>
       </div>
-      <p className="tt-note">{item.start != null ? `Planned ${hm(item.start)}. ` : ""}One tap starts the timer{steps.length ? "; tick the steps as you go" : ""}.</p>
+      {item.start != null && <p className="tt-note">Planned {hm(item.start)}</p>}
     </section>
   );
 }
@@ -69,7 +69,6 @@ export function StartNextCard({ picks, busy, sheet, empty = "Nothing left on the
         ))}
       </div>}
       {rest.length > 4 && <button type="button" className="linkish tt-more" onClick={() => setAll(!all)}>{all ? "Fewer" : `${rest.length - 4} more ›`}</button>}
-      <p className="tt-note">Order: due now → what you skip most → high priority → what fits the free time → the rest by time.</p>
     </section>
   );
 }

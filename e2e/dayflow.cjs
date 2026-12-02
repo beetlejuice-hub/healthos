@@ -57,8 +57,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // behind: Thesis was due at 10:00
   const next = pg.getByRole('region', { name: 'Start next' }), due = (await next.innerText()).replace(/\s+/g, ' ');
   check(`behind: Thesis first in Start next, 10 min late (${due.slice(0, 80)})`, await next.locator('.tt-title').innerText() === 'Thesis' && /Late/.test(await next.locator('.tt-tag').innerText()) && /10 min late/.test(await next.locator('.tt-why').innerText()));
-  const chips = (await pg.locator('.yd-col .yd-chip button b').allInnerTexts()).filter((x) => ['Walk', 'Lunch', 'Read'].includes(x));
-  check(`the day: Walk, Lunch, Read as blocks (${chips})`, JSON.stringify(chips) === '["Walk","Lunch","Read"]');
+  const chips = (await pg.locator('.dc .dc-b b').allInnerTexts()).filter((x) => ['Thesis', 'Walk', 'Lunch', 'Read'].includes(x));
+  check(`the day as a calendar: Thesis, Walk, Lunch in the next hours, Read (21:00) past the fold (${chips})`, JSON.stringify(chips) === '["Thesis","Walk","Lunch"]' && /The whole day · 1 more/.test(await pg.locator('.dc-toggle').innerText()));
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
@@ -69,8 +69,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`…and said once, quietly: "${shift.trim()}"`, /Walk → 11:45/.test(shift));
   const bg = await pg.locator('.yd-nc').evaluate((e) => getComputedStyle(e).backgroundColor);
   check(`Now takes the running block's colour (${bg})`, !/rgba?\(0, 0, 0/.test(bg) && bg !== 'rgba(0, 0, 0, 0)');
-  const left = (await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ');
-  check(`time left is the biggest thing, in the dial: ${left}`, /1:30 Thesis ?left of 1:30/.test(left));
+  const left = (await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ');
+  check(`time left is the biggest thing: ${left}`, /^1:30 left of 1:30$/.test(left) && await pg.locator('.yd-nc h1').innerText() === 'Thesis');
   await pg.screenshot({ path: OUT + 'dayflow-running.png' });
 
   // +10 min moves it again
@@ -81,7 +81,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
   await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
-  check(`over: the dial says so (${(await pg.locator('.dd-c').innerText()).replace(/\s+/g, ' ')})`, /^\+0:20$/.test(await pg.locator('.dd-t').innerText()) && /over · planned 1:40/.test(await pg.locator('.dd-sub').innerText()));
+  check(`over: Doing now says so (${(await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')})`, /^0:20 over · planned 1:40$/.test((await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')) && await pg.locator('.yd-nc[data-state="over"]').count() === 1);
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
   check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735);
 

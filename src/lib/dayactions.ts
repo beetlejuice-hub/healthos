@@ -30,9 +30,10 @@ export async function finishNow(item?: TempoItem): Promise<string | null> {
 
 /** "Now doing": a planned block by its name starts that block; anything else is logged, and goes into Tempo as it runs —
  *  for `dur` minutes (the timer; PLAN 238), or open-ended. */
-export async function logDoing(what: string, cat: string, planned: TempoItem[], dur = 30, openEnded = false): Promise<string | null> {
+export async function logDoing(what: string, cat: string, planned: TempoItem[], durIn?: number, openEnded = false): Promise<string | null> {
   const match = planned.find((i) => i.state === "planned" && i.title.trim().toLowerCase() === what.trim().toLowerCase());
-  if (match) return startFor(match, dur, openEnded);
+  if (match) return startFor(match, durIn ?? match.dur, openEnded); // no length picked: its own
+  const dur = durIn ?? 25;
   const at = Date.now();
   closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
