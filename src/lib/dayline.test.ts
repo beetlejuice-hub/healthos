@@ -78,11 +78,6 @@ describe("contextOf", () => {
     expect(c.kcal).toBe(205); expect(c.caffeineMg).toBe(95);
     expect(c.feel).toEqual({ k: "focus", v: 7 });
   });
-  it("phone minutes inside it, when the phone is tracked", () => {
-    const phone = [{ app: "Instagram", from: t("10:10"), to: t("10:22") }, { app: "X", from: t("11:30"), to: t("11:40") }];
-    expect(contextOf(b, hr, entries, t("12:00"), phone).phoneMin).toBe(12);
-    expect(contextOf(b, hr, entries, t("12:00")).phoneMin).toBeNull();
-  });
   it("no band, no number", () => {
     expect(contextOf(b, [], entries, t("12:00")).bpm).toBeNull();
   });

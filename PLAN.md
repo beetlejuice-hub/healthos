@@ -4510,7 +4510,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      mode; (5) evening replay. Open: retire the Tempo app, or keep both?
 
 232. [x] **The phone, blocks it spots, notes by meaning** (owner, 1 Dec: "transformers.js … yes · 1 lets do · 2 yes")
-   - **The phone (idea 7)**: lib/phone (sessions from opens/closes — a new open ends the last, a missed close ends itself at
+   - **The phone (idea 7)** (removed 2 Dec, PLAN 246): lib/phone (sessions from opens/closes — a new open ends the last, a missed close ends itself at
      2 h; minutes; usual = median of the last 14 days with data, from 5; his line usual + 30, else 2 h; drift = a 20-min
      stretch, 4 opens in 15 min, or past the line while a feed is open; the nudge in his own "what helps" words, rotated).
      Worker /api/phone (key / in / pack / quiet / data; events in BandHub, 60 days): the answer to an open carries the
@@ -4779,3 +4779,8 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      posted today so it doesn't repeat. Cloud routine "HealthOS checkup", hourly 9:17–21:17 Bucharest, posts only when
      worth it. Its view of food/plan/notes is as fresh as the app's last open; the band is live.
    - Still open: Tempo's own Worker keeps sending its notifications from Tempo's database — owner turns them off.
+
+246. [x] **Phone tracking removed** (owner, 2 Dec: "lets remove the phone usage stuff, everything that has it built in").
+   Gone: Settings → Phone (the Shortcut key), the Worker's /api/phone and its nudges/pushes, drifting card, phone bar and
+   "phone N min in it"/flow chips on the Day card, phone arcs on the dial, phone as a pattern-question factor (PLAN 232's
+   phone half). Kept: the "Phone before sleep" answer in the sleep check (his own tap, not tracking).

@@ -1,17 +1,16 @@
 /**
  * The dial (PLAN 233; owner, 1 Dec: "i like A and C … easily visible understandable but keep data and logging options").
  * The whole day as a 24-hour clock, midnight at the bottom: the plan on the outer ring, what really happened on the inner
- * one — sleep, each block coloured by what it was, phone sessions in coral on top — and now as the hand. Arcs as SVG
+ * one — sleep, each block coloured by what it was — and now as the hand. Arcs as SVG
  * paths, each knowing its block so a tap can say what it was. Pure.
  */
 
 import type { Block } from "./dayline";
-import type { PhoneSession } from "./phone";
 
 export const DIAL = { size: 320, outer: 136, inner: 116, outerW: 10, innerW: 16 } as const;
 const MIN = 60_000;
 
-export type Arc = { id: string; d: string; color: string; title?: string; kind: "plan" | "real" | "phone" | "sleep" | "now" };
+export type Arc = { id: string; d: string; color: string; title?: string; kind: "plan" | "real" | "sleep" | "now" };
 
 /** A colour for what a block is (colour only means something). */
 export function colorOf(b: Pick<Block, "cat" | "title" | "state">): string {
@@ -40,7 +39,7 @@ export function arcPath(a: number, b: number, r: number): string {
   return `M${p[0].toFixed(1)} ${p[1].toFixed(1)} A${r} ${r} 0 ${large} 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
 }
 
-export function dialArcs(o: { blocks: Block[]; phone: PhoneSession[] | null; sleep: { start: number; end: number }[]; dayStart: number; now: number }): Arc[] {
+export function dialArcs(o: { blocks: Block[]; sleep: { start: number; end: number }[]; dayStart: number; now: number }): Arc[] {
   const m = (t: number) => (t - o.dayStart) / MIN;
   const out: Arc[] = [];
   for (const s of o.sleep) { const d = arcPath(m(s.start), m(Math.min(s.end, o.now)), DIAL.inner); if (d) out.push({ id: `sleep:${s.start}`, d, color: "color-mix(in srgb, var(--supp) 35%, var(--c-track))", title: "Sleep", kind: "sleep" }); }
@@ -49,6 +48,5 @@ export function dialArcs(o: { blocks: Block[]; phone: PhoneSession[] | null; sle
     const end = b.to ?? o.now, d = arcPath(m(b.from), m(end), DIAL.inner);
     if (d) out.push({ id: b.id, d, color: colorOf(b), title: b.title, kind: b.state === "running" ? "now" : "real" });
   }
-  for (const s of o.phone ?? []) { const d = arcPath(m(s.from), m(s.to ?? o.now), DIAL.inner); if (d) out.push({ id: `phone:${s.from}`, d, color: "var(--hr)", title: `${s.app}`, kind: "phone" }); }
   return out;
 }

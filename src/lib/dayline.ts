@@ -11,7 +11,6 @@
  */
 
 import type { HrMinute } from "./band";
-import { minutesIn, type PhoneSession } from "./phone";
 import type { TempoItem } from "./tempoday";
 import type { Entry, EntryOf } from "./types";
 
@@ -88,11 +87,9 @@ export type BlockContext = {
   /** How he felt after it: the first check-in from 5 min before its end to 45 min after. */
   feel: { k: Ask; v: number } | null;
   kcal: number; caffeineMg: number;
-  /** Minutes on the phone inside it (the Shortcut's opens and closes, PLAN 232); null without them. */
-  phoneMin: number | null;
 };
 
-export function contextOf(b: Block, hr: HrMinute[], entries: Entry[], now: number, phone?: PhoneSession[] | null): BlockContext {
+export function contextOf(b: Block, hr: HrMinute[], entries: Entry[], now: number): BlockContext {
   const to = b.to ?? now;
   const pts = hr.filter((m) => m[0] >= b.from && m[0] < to).map((m) => ({ t: m[0], v: m[1] }));
   const bpm = pts.length >= 3 ? Math.round(pts.reduce((a, p) => a + p.v, 0) / pts.length) : null;
@@ -106,7 +103,7 @@ export function contextOf(b: Block, hr: HrMinute[], entries: Entry[], now: numbe
     if (e.kind === "food") kcal += e.macros.kcal;
     if (e.kind === "drink") { kcal += e.kcal; caf += e.caffeineMg; }
   }
-  return { bpm, hrMin: pts.length, hr: pts, feel: f && fk ? { k: fk, v: f[fk]! } : null, kcal: Math.round(kcal), caffeineMg: Math.round(caf), phoneMin: phone ? minutesIn(phone, b.from, to, now) : null };
+  return { bpm, hrMin: pts.length, hr: pts, feel: f && fk ? { k: fk, v: f[fk]! } : null, kcal: Math.round(kcal), caffeineMg: Math.round(caf) };
 }
 
 /** The open Now-doing entry (no end, the newest), if any. */

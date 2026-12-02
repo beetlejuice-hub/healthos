@@ -116,7 +116,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`the day: done behind you (deep work, walk, one more), lunch next in the calendar, the evening past the fold (${line.replace(/\n/g, ' / ').slice(0, 160)})`, /✓ 1 more/.test(line) && /✓ Deep work/.test(line) && /✓ Walk/.test(line) && await pg.locator('.dc-b', { hasText: 'Lunch' }).count() === 1 && /The whole day · \d+ more/.test(line));
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
   await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
-  check(`nothing needs you: no card; the rest of deep work is on now (${(await next.innerText()).replace(/\n/g, ' / ').slice(0, 60)})`, await pg.locator('.dcard .dv-ask, .dcard .dv-drift').count() === 0 && await next.locator('.tt-title').innerText() === 'Deep work' && await pg.locator('.yd-nc').count() === 0);
+  check(`nothing needs you: no card; the rest of deep work is on now (${(await next.innerText()).replace(/\n/g, ' / ').slice(0, 60)})`, await pg.locator('.dcard .dv-ask').count() === 0 && await next.locator('.tt-title').innerText() === 'Deep work' && await pg.locator('.yd-nc').count() === 0);
   await pg.screenshot({ path: OUT + 'day-line.png', fullPage: true }); await pg.evaluate(() => window.scrollTo(0, 0)); await pg.screenshot({ path: OUT + 'day-top.png' });
   // planning, here (Tempo inside): + Plan, move, delete
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();

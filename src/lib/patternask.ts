@@ -1,8 +1,7 @@
 /**
- * Questions from patterns (PLAN 236; owner, 1 Dec, "2 is good" — "Your focus dropped 3 days running, same days as 2 h+
- * phone — notice that?"). When how the day went (focus, mood, energy, the sleep rating) has been low for 3 days or more
+ * Questions from patterns (PLAN 236; owner, 1 Dec, "2 is good" — "Your focus dropped 3 days running … — notice that?"). When how the day went (focus, mood, energy, the sleep rating) has been low for 3 days or more
  * in a row, up to today, and one thing was out of his usual on every one of those days — short nights, late caffeine,
- * drinks, fewer steps, more phone — it asks whether he noticed. A question, not a finding: his answer is kept (it's what
+ * drinks, fewer steps — it asks whether he noticed. A question, not a finding: his answer is kept (it's what
  * the record of these questions is scored on), and "something else" becomes a note the AI reads.
  *
  * How it keeps from crying wolf: "low" is his own bottom 30 % (and at least a point under his middle), the run has to
@@ -20,7 +19,7 @@ export const PATTERN = { minRun: 3, maxRun: 7, lowPct: 0.3, chance: 0.01, histor
 
 export type Side = "high" | "low";
 export type PatternQ = {
-  key: string; outcome: OutcomeKey; factor: FactorKey | "phone"; side: Side; days: string[];
+  key: string; outcome: OutcomeKey; factor: FactorKey; side: Side; days: string[];
   /** "Your focus has been low 3 days running (Sat–Mon)." */
   lead: string;
   /** "Those were also your 3 days with the most late caffeine the day before — 180 mg, 220 mg, 150 mg." */
@@ -29,7 +28,7 @@ export type PatternQ = {
   base: number; chance: number;
 };
 
-type Fkey = FactorKey | "phone";
+type Fkey = FactorKey;
 const SAY: Record<Fkey, Partial<Record<Side, string>>> = {
   asleep: { low: "short nights before them" },
   bed: { high: "later bedtimes than usual the night before", low: "earlier bedtimes than usual the night before" },
@@ -41,9 +40,8 @@ const SAY: Record<Fkey, Partial<Record<Side, string>>> = {
   steps: { low: "fewer steps than usual the day before", high: "more steps than usual the day before" },
   trained: { high: "training the day before", low: "no training the day before" },
   hrv: { low: "lower HRV those mornings" },
-  phone: { high: "more phone time than usual" },
 };
-const fmtOf = (f: Fkey) => (f === "phone" ? (v: number) => (v >= 60 ? `${Math.floor(v / 60)} h ${String(Math.round(v % 60)).padStart(2, "0")}` : `${Math.round(v)} min`) : FACTORS[f].fmt);
+const fmtOf = (f: Fkey) => FACTORS[f].fmt;
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const wd = (day: string) => { const [y, m, d] = day.split("-").map(Number); return WD[new Date(y, m - 1, d, 12).getDay()]; };
@@ -63,17 +61,17 @@ export function lowRun(rows: DayRow[], k: OutcomeKey, today: string): { days: st
   return null;
 }
 
-/** The one question worth asking now, or null. `phone`: minutes on the phone by day, when it's tracked. `asked`: keys answered. */
-export function patternQuestion(rows: DayRow[], today: string, o: { phone?: Record<string, number>; asked?: ReadonlySet<string> } = {}): PatternQ | null {
+/** The one question worth asking now, or null. `asked`: keys answered. */
+export function patternQuestion(rows: DayRow[], today: string, o: { asked?: ReadonlySet<string> } = {}): PatternQ | null {
   const asked = o.asked ?? new Set<string>(), from = addDays(today, -PATTERN.history);
   let best: PatternQ | null = null;
   for (const k of Object.keys(OUTCOMES) as OutcomeKey[]) {
     const run = lowRun(rows, k, today);
     if (!run) continue;
     const inRun = new Set(run.days);
-    const factors: Fkey[] = [...(Object.keys(SAY) as Fkey[]).filter((f) => f !== "phone"), ...(o.phone ? ["phone" as const] : [])];
+    const factors = Object.keys(SAY) as Fkey[];
     for (const f of factors) {
-      const val = (r: DayRow): number | null => (f === "phone" ? o.phone?.[r.day] ?? null : r[f]);
+      const val = (r: DayRow): number | null => r[f];
       const other = rows.filter((r) => r.day >= from && r.day <= today && !inRun.has(r.day)).map(val).filter((v): v is number => v != null);
       if (other.length < PATTERN.minOther) continue;
       // the whole run, or its last days when an earlier one was low for its own reasons (noise joins runs too)
@@ -85,7 +83,7 @@ export function patternQuestion(rows: DayRow[], today: string, o: { phone?: Reco
         if (!SAY[f][side]) continue;
         // the line: the least extreme of the run's days; every other day at least that far out counts against it (a
         // yes/no thing: yes for high, no for low). It has to be past his middle, or it isn't "more" or "less" at all.
-        const binary = f !== "phone" && FACTORS[f].binary, mid = quantile(other, 0.5), vs = runVals as number[];
+        const binary = FACTORS[f].binary, mid = quantile(other, 0.5), vs = runVals as number[];
         const line = binary ? 0.5 : side === "high" ? Math.min(...vs) : Math.max(...vs);
         if (!binary && (side === "high" ? line <= mid : line >= mid)) continue;
         const on = (v: number) => (binary ? (side === "high" ? v >= line : v < line) : side === "high" ? v >= line : v <= line);

@@ -239,48 +239,6 @@ export async function handleClaude(req: Request, env: Env, f: typeof fetch = fet
 }
 
 /**
- * The phone (PLAN 232). An iPhone Shortcut automation ("when Instagram… is opened / is closed") posts here; the answer to
- * an open carries a nudge in his own words when he's drifting, for the Shortcut to show. Each account's events, pack and
- * key hash live in its BandHub:
- *   POST /api/phone/key   → { key, url } (signed in; a new key replaces the old — only its hash is kept)
- *   POST /api/phone/in    (Authorization: Bearer <account>.<secret>) ← { event: "open" | "close", app? } → { ok, nudge }
- *   POST /api/phone/pack  ← { helps, line, tz, block } (signed in: what a nudge may say)
- *   POST /api/phone/quiet ← { until } (signed in: "not now", "on purpose")
- *   POST /api/phone/focus ← { until } (signed in: focus mode — a feed opened before then gets a nudge at once)
- *   GET  /api/phone/data  → { evs, key, quiet, last } (signed in)
- */
-export async function handlePhone(req: Request, env: Env, f: typeof fetch = fetch): Promise<Response> {
-  if (!env.BAND) return json({ error: "the phone isn't set up on this server" }, 503);
-  const url = new URL(req.url), op = url.pathname.replace(/^\/api\/phone\/?/, "");
-  const hub = (id: string) => env.BAND!.get(env.BAND!.idFromName(id));
-  const to = (path: string, body: unknown) => new Request(`https://band/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  if (op === "in") {
-    if (req.method !== "POST") return json({ error: "POST only" }, 405);
-    const [id, secret] = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim().split(".");
-    if (!id || !secret || !/^[\w-]{2,64}$/.test(id) || !/^[0-9a-f]{48}$/.test(secret)) return json({ error: "wrong key — make a new one in HealthOS → Settings → Phone" }, 401);
-    const raw = await req.text(), type = req.headers.get("content-type") ?? "";
-    if (raw.length > 2048) return json({ error: "too big" }, 413);
-    let post: unknown = null;
-    try { post = JSON.parse(raw); } catch { /* a Shortcut left on Form */ }
-    if (post == null && /form/i.test(type)) { try { post = Object.fromEntries([...(await new Response(raw, { headers: { "content-type": type } }).formData()).entries()].map(([k, v]) => [k, String(v)])); } catch { post = null; } }
-    return hub(id).fetch(to("phone-in", { hash: await sha256(secret), post: post ?? {} }));
-  }
-  if (!["key", "pack", "quiet", "focus", "data"].includes(op)) return json({ error: "not found" }, 404);
-  const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
-  if (!user) return json({ error: "sign in first" }, 401);
-  if (op === "data") return hub(user.id).fetch(new Request("https://band/phone-data"));
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  if (op === "key") {
-    const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    await hub(user.id).fetch(to("phone-key", { hash: await sha256(secret) }));
-    return json({ key: `${user.id}.${secret}`, url: `${url.origin}/api/phone/in` });
-  }
-  const raw = await req.text();
-  if (raw.length > 8192) return json({ error: "too big" }, 413);
-  return hub(user.id).fetch(new Request(`https://band/phone-${op}`, { method: "POST", headers: { "content-type": "application/json" }, body: raw }));
-}
-
-/**
  * The lock-screen widget (owner, 14 Nov, item 10: "Can we do lock screen widget?"). Scriptable on his iPhone reads a small
  * snapshot the app leaves whenever it's open (lib/widget); the caffeine is worked out at the moment it asks. Each account's
  * snapshot and key hash live in its BandHub:
@@ -370,7 +328,6 @@ export default {
     if (url.pathname.startsWith("/api/band/") || url.pathname === "/api/google/callback") return handleBand(req, env);
     if (url.pathname.startsWith("/api/health/")) return handleHealth(req, env);
     if (url.pathname.startsWith("/api/places/")) return handlePlaces(req, env);
-    if (url.pathname.startsWith("/api/phone/")) return handlePhone(req, env);
     if (url.pathname.startsWith("/api/claude/") || url.pathname === "/mcp" || url.pathname.startsWith("/mcp/") || url.pathname.startsWith("/bridge/")) return handleClaude(req, env);
     if (url.pathname === "/api/widget" || url.pathname.startsWith("/api/widget/")) return handleWidget(req, env);
     if (url.pathname === "/now" || url.pathname === "/now/") {

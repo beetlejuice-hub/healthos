@@ -28,15 +28,6 @@ describe("questions from patterns", () => {
     expect(q!.lead).toBe("Your focus has been low 3 days running (Sun–Tue).");
     expect(q!.also).toMatch(/^All 3 also had late caffeine the day before — 240 mg late caffeine each time\. On your other days that's about \d in 10\.$/);
   });
-  it("planted, phone: low mood on his 3 biggest phone days", () => {
-    seed = 23;
-    const rows = days(), phone: Record<string, number> = {};
-    for (const r of rows) phone[r.day] = 60 + Math.round(rnd() * 60);
-    for (const r of rows.slice(-4, -1)) { r.mood = 3; phone[r.day] = 190; }
-    const q = patternQuestion(rows, TODAY, { phone });
-    expect(q).toMatchObject({ outcome: "mood", factor: "phone", side: "high" });
-    expect(q!.also).toMatch(/more phone time than usual — 3 h 10 each time/);
-  });
   it("a run that ended days ago isn't asked about; nor is one answered already", () => {
     seed = 11;
     const rows = days();

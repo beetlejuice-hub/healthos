@@ -8,26 +8,15 @@
 import { useMemo, useState } from "react";
 import { addThreads } from "../lib/ai/said";
 import { patternQuestion } from "../lib/patternask";
-import { sessionsOf, minutesIn } from "../lib/phone";
-import { usePhone } from "../lib/phone-client";
 import { act, newId, useStore } from "../lib/store";
-import { addDays, localDay } from "../lib/time";
 import { useDayTable } from "./useDayTable";
 
 export function PatternAsk({ now }: { now: number }) {
   const { rows, today } = useDayTable(now);
-  const entries = useStore((s) => s.entries), phone = usePhone();
+  const entries = useStore((s) => s.entries);
   const [said, setSaid] = useState<string | null>(null), [other, setOther] = useState<string | null>(null);
   const asked = useMemo(() => new Set(entries.filter((e) => e.kind === "answer" && e.key.startsWith("pattern:")).map((e) => (e as { key: string }).key)), [entries]);
-  // phone minutes by day, only for days the Shortcut sent anything (a day with none may be the Shortcut off, not zero)
-  const perDay = useMemo(() => {
-    if (!phone.evs.length) return undefined;
-    const ss = sessionsOf(phone.evs, now), out: Record<string, number> = {};
-    const seen = new Set(phone.evs.map((e) => localDay(e.t)));
-    for (let d = addDays(today, -60); d <= today; d = addDays(d, 1)) if (seen.has(d)) { const a = new Date(`${d}T00:00:00`).getTime(); out[d] = minutesIn(ss, a, a + 86_400_000, now); }
-    return out;
-  }, [phone.evs, now, today]);
-  const q = useMemo(() => patternQuestion(rows, today, { phone: perDay, asked }), [rows, today, perDay, asked]);
+  const q = useMemo(() => patternQuestion(rows, today, { asked }), [rows, today, asked]);
   if (said) return <div className="card pattern-ask"><p className="note" aria-live="polite">{said}</p></div>;
   if (!q) return null;
   const answer = (a: "yes" | "no" | "other", text?: string) => {

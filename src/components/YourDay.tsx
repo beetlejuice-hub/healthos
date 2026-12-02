@@ -4,9 +4,9 @@
  * make it collapsable … the arch … from left (morning) - middle (midday, top point of arch), then night … fun, creative
  * and visual" + "add a quick custom button where i can search or add a task what i did"). One card at the top of Today:
  * the waking day as the sun's path (lib/arch) — the plan on the outer band, what happened on the inner one in its
- * colour, the phone in coral, the sun (the moon after dark) at now — with what you're doing inside it; Done / Switch /
- * Focus, or Start, or one tap on what's happening; Next and "+ What I did"; the one thing that needs you (drifting, a
- * block that just ended, a block the band spotted); and the day as a list, folded, with + Plan. Tempo is inside: every
+ * colour, the sun (the moon after dark) at now — with what you're doing inside it; Done / Switch /
+ * Focus, or Start, or one tap on what's happening; Next and "+ What I did"; the one thing that needs you (a block that
+ * just ended, a block the band spotted); and the day as a list, folded, with + Plan. Tempo is inside: every
  * start, end and plan goes into Tempo's own database.
  */
 
@@ -37,10 +37,6 @@ import type { TempoItem } from "../lib/tempoday";
 import { dur, hm, tempoNow } from "../lib/tempoday";
 import { addDays, localDay } from "../lib/time";
 import { colorOf } from "../lib/dial";
-import { flowOf } from "../lib/flow";
-import { driftOf, minutesIn, sessionsOf, usualOf, type Drift } from "../lib/phone";
-import { phoneQuiet, sendPhonePack, setPhoneFocus, usePhone } from "../lib/phone-client";
-import { helpsFor, notesOf } from "../lib/notes";
 
 const SKIP_KEY = "healthos.day.skipped";
 const MIN = 60_000;
@@ -68,25 +64,16 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
   const pending = pendingCheck(blocks, entries, now, skipped);
   const hr = band?.hr ?? [];
   const liveBpm = (() => { const last = hr[hr.length - 1]; return last && now - last[0] < 15 * MIN ? Math.round(last[1]) : null; })();
-  // the phone (PLAN 232)
-  const ph = usePhone();
-  const phone = useMemo(() => (ph.key ? sessionsOf(ph.evs, now) : null), [ph.key, ph.evs, now]);
   const dayStart = new Date(`${day}T00:00:00`).getTime();
-  const { line } = useMemo(() => (phone ? usualOf(phone, Array.from({ length: 14 }, (_, k) => new Date(`${addDays(day, -1 - k)}T00:00:00`).getTime()), now) : { line: 120 }), [phone, day, now]);
-  const phoneToday = phone ? minutesIn(phone, dayStart, now, now) : null;
-  const drift = phone ? driftOf(phone, now, { dayStart, line, quietUntil: ph.quiet }) : null;
-  const helps = useMemo(() => helpsFor(["phone", "drift", "head", "focus"], notesOf(entries), 4), [entries]);
-  useEffect(() => { if (ph.key) void sendPhonePack({ helps: helps.map((h) => h.text), line, block: running?.title ?? null }); }, [ph.key, helps, line, running?.title]);
   // blocks the band spotted (idea 6)
   const rhr = band?.rhr?.[day] ?? band?.rhr?.[addDays(day, -1)] ?? null;
   const spots = useMemo(() => (band ? spotBlocks({ steps: band.steps ?? [], hr: band.hr ?? [], rhr, taken: blocks, workouts, from: dayStart, now, dismissed: skipped }) : []), [band, rhr, blocks, workouts, dayStart, now, skipped]);
   const [focus, setFocus] = useState(() => { try { return localStorage.getItem(FOCUS_KEY); } catch { return null; } });
-  const setFocusOn = (id: string | null) => { setFocus(id); try { if (id) localStorage.setItem(FOCUS_KEY, id); else localStorage.removeItem(FOCUS_KEY); } catch { /* private */ } void setPhoneFocus(id && runningTempo ? Date.now() + Math.max(5, (runningTempo.start ?? nowMin) + runningTempo.dur - nowMin) * MIN : id ? Date.now() + 60 * MIN : null); };
+  const setFocusOn = (id: string | null) => { setFocus(id); try { if (id) localStorage.setItem(FOCUS_KEY, id); else localStorage.removeItem(FOCUS_KEY); } catch { /* private */ } };
   useEffect(() => { if (focus && running && running.id !== focus) setFocusOn(null); }, [focus, running?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const planEnd = runningTempo ? (runningTempo.start ?? nowMin) + runningTempo.dur : null;
   const leftMin = planEnd != null ? Math.max(0, planEnd - nowMin) : null;
   const inMin = running ? Math.round((now - running.from) / MIN) : 0;
-  const runPhone = running && phone ? minutesIn(phone, running.from, now, now) : null;
   const [planning, setPlanning] = useState(false), [past, setPast] = useState<{ what?: string; from: number; to: number } | null>(null);
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setErr(await f()); setBusy(false); setSheet(false); };
   const skip = (id: string) => { const s = [...skipped, id].slice(-40); setSkipped(s); try { localStorage.setItem(SKIP_KEY, JSON.stringify(s)); } catch { /* private */ } };
@@ -152,7 +139,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
   const [calOpen, setCalOpen] = useState(() => { try { return localStorage.getItem(CAL_KEY) === "1"; } catch { return false; } });
   const [lining, setLining] = useState<string[] | null>(null); // Line up: the picked, in order
 
-  if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} phoneIn={runPhone} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
+  if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
 
   // B's column (owner, 2 Dec: "I like B"): the day from now — what's behind on one line, then each block with the free
   // time between them as real slots, each showing what fits
@@ -191,8 +178,6 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
     { id: "kcal", label: "Calories", val: food.kcal, goal: goals.kcal, unit: "kcal", kind: "atMost" },
     ...(stepsToday != null ? [{ id: "steps", label: "Steps", val: stepsToday, goal: STEPS_GOAL, unit: "", kind: "atLeast" as const,
       note: (g: number, st: string) => (st === "behind" ? `${g.toLocaleString("en-GB")} behind · about a ${Math.max(5, Math.round(g / 100 / 5) * 5)}-min walk` : null) }] : []),
-    ...(phoneToday != null ? [{ id: "phone", label: "Phone", val: phoneToday, goal: line, unit: "min", kind: "atMost" as const,
-      note: (g: number, st: string) => (st === "near" ? `${g} min to your line` : st === "over" ? `${g} min over your line` : null) }] : []),
   ];
 
   return (<>
@@ -206,10 +191,8 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
         <button type="button" className="yd-nc-title" onClick={() => (runningTempo ? openEdit(runningTempo.id) : setFocusOn(running.id))} aria-label={`${running.title}: edit`}><h1>{running.title}</h1></button>
         <div className="yd-big"><b>{timer ? hmm(Math.abs(timer.left)) : hmm(inMin)}</b><span>{timer ? (timer.left < 0 ? `over · planned ${hmm(timer.total)}` : `left of ${hmm(timer.total)}`) : "so far · no end set"}</span></div>
         {timer && <div className="yd-bar" data-over={timer.left < 0 || undefined}><i style={{ width: `${Math.round(timer.pct * 100)}%` }} /></div>}
-        {(liveBpm != null || runPhone != null || flowOf(running, phone, now) != null) && <div className="yd-nc-chips">
+        {(liveBpm != null || (runRuns && runRuns.nth > 1)) && <div className="yd-nc-chips">
           {liveBpm != null && <span><Heart /> {liveBpm}</span>}
-          {runPhone != null && <span>phone {runPhone} min in it</span>}
-          {flowOf(running, phone, now) != null && <span>flow {flowOf(running, phone, now)}%</span>}
           {runRuns && runRuns.nth > 1 && <span>{dur(runRuns.total)} all runs</span>}
         </div>}
         {timer && timer.left < 0 && !paused && runningTempo && <div className="yd-over">Time's up — <button type="button" className="linkish" onClick={() => void run(async () => { try { await tempoExtend(runningTempo, 10); return null; } catch (e) { return String(e); } })}>+10 min</button><button type="button" className="linkish" onClick={() => void run(async () => { try { await tempoExtend(runningTempo, 30); return null; } catch (e) { return String(e); } })}>+30</button></div>}
@@ -234,8 +217,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l == null ? undefined : l === "open" ? 60 : l, l === "open"))} />}
       {err && <p className="err">{err}</p>}
       {/* the one thing that needs you */}
-      {drift ? <DriftCard d={drift} block={running?.title} helps={helps.map((h) => h.text)} onReset={() => { void phoneQuiet(Date.now() + 30 * MIN); void run(() => logDoing("Reset", "rest", t.items, 10)); }} onQuiet={(m) => void phoneQuiet(Date.now() + m * MIN)} />
-        : pending ? <BlockAsk key={pending.block.id} block={pending.block} ask={pending.ask} ctx={contextOf(pending.block, hr, entries, now, phone)} onSkip={() => skip(pending.block.id)} />
+      {pending ? <BlockAsk key={pending.block.id} block={pending.block} ask={pending.ask} ctx={contextOf(pending.block, hr, entries, now)} onSkip={() => skip(pending.block.id)} />
         : spots.length ? <SpotCard s={spots[0]} onAdd={() => void run(() => addSpotted(SPOT_NAME[spots[0].kind], spots[0].from, spots[0].to))} onOther={() => { setPast({ from: spots[0].from, to: spots[0].to }); skip(spots[0].id); }} onNo={() => skip(spots[0].id)} />
         : null}
     </section>
@@ -295,22 +277,22 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
 const FOCUS_KEY = "healthos.focus", CAL_KEY = "healthos.day.cal";
 const short = (t: string) => (t.length < 18 ? t : `${t.slice(0, 16)}…`);
 
-/** Focus (idea 9): just the block and its time; everything else waits. A feed opened now gets the Shortcut's nudge. */
-function FocusView({ title, leftMin, inMin, total, bpm, phoneIn, onLeave, onDone }: { title: string; leftMin: number | null; inMin: number; total: number | null; bpm: number | null; phoneIn: number | null; onLeave: () => void; onDone: () => void }) {
+/** Focus (idea 9): just the block and its time; everything else waits. */
+function FocusView({ title, leftMin, inMin, total, bpm, onLeave, onDone }: { title: string; leftMin: number | null; inMin: number; total: number | null; bpm: number | null; onLeave: () => void; onDone: () => void }) {
   const L = 2 * Math.PI * 96, frac = total ? Math.min(1, inMin / total) : 0;
   return (
     <div className="dv-focus" role="dialog" aria-label="Focus">
-      <span className="dv-lab dv-on">Focus{phoneIn != null ? " · phone guard on" : ""}</span>
+      <span className="dv-lab dv-on">Focus</span>
       <div className="dv-focus-mid">
         <span className="dv-focus-title">{title}</span>
         <div className="dv-focus-ring">
           <svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="96" fill="none" stroke="var(--c-card)" strokeWidth="8" /><circle cx="110" cy="110" r="96" fill="none" stroke="var(--ok)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(L * frac).toFixed(1)} ${L.toFixed(1)}`} transform="rotate(-90 110 110)" /></svg>
           <b>{leftMin != null ? hmm(leftMin) : hmm(inMin)}</b>
         </div>
-        <small>{leftMin != null ? "left" : "so far"}{bpm != null ? ` · ♥ ${bpm}` : ""}{phoneIn != null ? ` · phone ${phoneIn} min in it` : ""}</small>
+        <small>{leftMin != null ? "left" : "so far"}{bpm != null ? ` · ♥ ${bpm}` : ""}</small>
       </div>
       <div className="dv-btns"><button type="button" className="pill-btn hi" onClick={onDone}>Done</button><button type="button" className="pill-btn" onClick={onLeave}>Leave focus</button></div>
-      <small className="dv-focus-note">Nothing else shows until you leave. Heart rate and phone are still counted.</small>
+      <small className="dv-focus-note">Nothing else shows until you leave. Heart rate is still counted.</small>
     </div>
   );
 }
@@ -395,22 +377,6 @@ function PlanForm({ start, today, day: day0, onAdd, onRemind, onClose }: { start
       </div>
       <div className="dv-btns"><button type="submit" className="pill-btn hi" disabled={!ok}>{kind === "remind" ? `Remind me ${dayWord}` : loose ? (day === today ? "Add to No set time" : `Add to ${dayWord}, no set time`) : day === today ? "Add to the day" : `Add to ${dayWord}`}</button><button type="button" className="pill-btn" onClick={onClose}>Cancel</button></div>
     </form>
-  );
-}
-
-/** Drifting (idea 7): what it saw, his own words, and three ways out — none of them a scolding. */
-function DriftCard({ d, block, helps, onReset, onQuiet }: { d: Drift; block?: string; helps: string[]; onReset: () => void; onQuiet: (min: number) => void }) {
-  const what = d.kind === "long" ? `${d.min} min on ${d.app}${block ? `, inside ${block}` : ""}` : d.kind === "often" ? `${d.opens} opens in 15 min${block ? `, inside ${block}` : ""}` : `${hmm(d.min)} on the phone today — past your ${hmm(d.line)}`;
-  return (
-    <section className="dv-drift" aria-label="Drifting">
-      <b>{what}</b>
-      {helps.length > 0 ? <ul>{helps.slice(0, 2).map((h) => <li key={h}>“{h}”</li>)}</ul> : <p>Write what resets you in Notes ("a walk clears my head") and it'll show here.</p>}
-      <div className="dv-btns">
-        <button type="button" className="pill-btn hi" onClick={onReset}>Reset, 10 min</button>
-        <button type="button" className="pill-btn" onClick={() => onQuiet(45)}>On purpose</button>
-        <button type="button" className="pill-btn" onClick={() => onQuiet(30)}>Not now</button>
-      </div>
-    </section>
   );
 }
 

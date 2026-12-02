@@ -22,7 +22,6 @@ import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthim
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
 import { bandSince, mcpAnswer, mcpPost, plainLine, PUSHED_KINDS, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
-import { driftOf, FOCUS_GAP_MIN, focusText, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
 import { BRIDGE } from "../src/lib/ai/bridge";
 import type { Places } from "../src/lib/timeline";
 
@@ -382,8 +381,6 @@ export class BandHub {
     }
     // Apple Health in (PLAN 184): the key's hash (a new one replaces the old), what the Shortcut posts, what the app pulls
     if (path === "health-key") { await this.storage.put("health:key", String(body.hash ?? "")); return json({ ok: true }); }
-    // The phone (PLAN 232): the Shortcut's opens and closes, the app's pack (his "what helps" words, his line, the day's
-    // start), quiet times; a nudge in the answer to an open (the Shortcut shows it), and a push for a long stretch.
     // Claude's connector (PLAN 233): the key's hash, the app's snapshot (the AI's context + notes), and the MCP answers
     if (path === "claude-key") { await this.storage.put("claude:key", String(body.hash ?? "")); return json({ ok: true }); }
     if (path === "claude-snap") {
@@ -447,38 +444,6 @@ export class BandHub {
       const hot = this.bridgeHot > this.now();
       return json(j ? { id: j.id, job: j.job, hot } : { none: true, hot });
     }
-    if (path === "phone-key") { await this.storage.put("phone:key", String(body.hash ?? "")); return json({ ok: true }); }
-    if (path === "phone-in") {
-      const hash = await this.storage.get<string>("phone:key"), given = String(body.hash ?? "");
-      if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ error: "wrong key — make a new one in HealthOS → Settings → Phone" }, 401);
-      const post = (body.post ?? {}) as Record<string, unknown>, raw = String(post.event ?? post.ev ?? "").toLowerCase();
-      const ev: PhoneEv["ev"] | null = /open/.test(raw) ? "open" : /clos/.test(raw) ? "close" : null;
-      if (!ev) return json({ error: 'say "event": "open" or "close"' }, 400);
-      const app = typeof post.app === "string" ? post.app.slice(0, 40) : undefined, now = this.now();
-      const evs = [...((await this.storage.get<PhoneEv[]>("phone:evs")) ?? []).filter((e) => e.t >= now - PHONE.keepDays * DAY), { t: now, ev, ...(app ? { app } : {}) }].slice(-PHONE.maxEvents);
-      await this.storage.put("phone:evs", evs);
-      if (ev === "close") return json({ ok: true, nudge: "" });
-      // focus mode: a feed opened gets the nudge at once (one per 5 min)
-      const focus = (await this.storage.get<number>("phone:focus")) ?? 0, lastF = (await this.storage.get<number>("phone:lastFocus")) ?? 0;
-      if (focus > now && now - lastF >= FOCUS_GAP_MIN * 60_000) {
-        const pack = (await this.storage.get<{ block: string | null }>("phone:pack")) ?? { block: null };
-        await this.storage.put("phone:lastFocus", now);
-        return json({ ok: true, nudge: focusText(app, pack.block, Math.max(1, Math.round((focus - now) / 60_000))) });
-      }
-      const nudge = await this.phoneNudge(evs, now);
-      // a long stretch gets a push if it's still open in 20 minutes (the band's alarm is moved up for it)
-      const cur = (await this.storage.getAlarm?.()) ?? null, check = now + PHONE.longMin * 60_000 + 30_000;
-      if (cur == null || cur > check) await this.storage.setAlarm(check);
-      return json({ ok: true, nudge });
-    }
-    if (path === "phone-pack") {
-      const helps = (Array.isArray(body.helps) ? body.helps : []).filter((h): h is string => typeof h === "string").map((h) => h.slice(0, 160)).slice(0, 12);
-      await this.storage.put("phone:pack", { helps, line: Number(body.line) || PHONE.defaultLineMin, tz: Number(body.tz) || 0, block: typeof body.block === "string" ? body.block.slice(0, 60) : null });
-      return json({ ok: true });
-    }
-    if (path === "phone-focus") { const until = Number(body.until); await this.storage.put("phone:focus", Number.isFinite(until) ? until : 0); return json({ ok: true }); }
-    if (path === "phone-quiet") { const until = Number(body.until); await this.storage.put("phone:quiet", Number.isFinite(until) ? until : 0); return json({ ok: true }); }
-    if (path === "phone-data") return json({ evs: (await this.storage.get<PhoneEv[]>("phone:evs")) ?? [], key: !!(await this.storage.get<string>("phone:key")), quiet: (await this.storage.get<number>("phone:quiet")) ?? null, last: (await this.storage.get("phone:lastNudge")) ?? null });
     if (path === "health-in") {
       const hash = await this.storage.get<string>("health:key"), given = String(body.hash ?? "");
       if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ error: "wrong key — make a new one in HealthOS → Settings → Apple Health" }, 401);
@@ -599,28 +564,8 @@ export class BandHub {
     return json({ error: "not found" }, 404);
   }
 
-  /** The phone's nudge now, if he's drifting and it's not quiet; remembered so the next is 30 min away at least. */
-  private async phoneNudge(evs: PhoneEv[], now: number): Promise<string> {
-    const pack = (await this.storage.get<{ helps: string[]; line: number; tz: number; block: string | null }>("phone:pack")) ?? { helps: [], line: PHONE.defaultLineMin, tz: 0, block: null };
-    const quiet = (await this.storage.get<number>("phone:quiet")) ?? 0, last = (await this.storage.get<{ at: number; n: number }>("phone:lastNudge")) ?? { at: 0, n: 0 };
-    const local = now + pack.tz * 3600_000, dayStart = now - (local % DAY);
-    const d = driftOf(sessionsOf(evs, now), now, { dayStart, line: pack.line, quietUntil: Math.max(quiet, last.at + PHONE.quietMin * 60_000) });
-    if (!d) return "";
-    await this.storage.put("phone:lastNudge", { at: now, n: last.n + 1 });
-    return nudgeText(d, pack.helps, last.n + 1, pack.block ?? undefined);
-  }
-
   /** Every 15 minutes while connected. A revoked sign-in stops the pulls; the alarm then only wakes for the reconnect push. */
   async alarm(): Promise<void> {
-    // the phone first: a stretch still open 20 min on gets a push (PLAN 232), whatever the band is doing
-    const evs = await this.storage.get<PhoneEv[]>("phone:evs");
-    if (evs?.length) {
-      const nudge = await this.phoneNudge(evs, this.now()), user = await this.storage.get<string>("user");
-      if (nudge && user && this.env.PUSH) {
-        const push = this.env.PUSH.get(this.env.PUSH.idFromName(user));
-        await push.fetch(new Request("https://push/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Reset?", body: nudge, url: "/#day", tag: "phone-drift" }) })).catch(() => null);
-      }
-    }
     const a = await this.auth();
     if (!a) return;
     if (!a.broken) await this.pull();
