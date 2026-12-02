@@ -10,11 +10,34 @@ do $$ begin
   end if;
 end $$;
 
-do $$ begin
-  if not exists (select 1 from pg_type where typname = 'interval_kind') then create type interval_kind as enum ('work', 'break'); end if;
-  if not exists (select 1 from pg_type where typname = 'item_kind') then create type item_kind as enum ('task', 'buffer', 'break'); end if;
-  if not exists (select 1 from pg_type where typname = 'item_state') then create type item_state as enum ('planned', 'running', 'done', 'skipped'); end if;
-  if not exists (select 1 from pg_type where typname = 'recur_pattern') then create type recur_pattern as enum ('daily', 'weekdays', 'weekly'); end if;
+-- This database can hold an early copy of some of Tempo's tables (items, recurrences, settings with older columns; seen
+-- 2 Dec). Until this file has run once (tempo_move is its last table), anything by Tempo's names — tables, their types,
+-- apply_reflow — is moved aside, untouched, to the schema pre_tempo, so the current ones can be made.
+do $$
+declare t text;
+begin
+  if to_regclass('public.tempo_move') is null then
+    create schema if not exists pre_tempo;
+    foreach t in array array['must_ticks','musts','log_events','reminders','intervals','recurrence_exceptions','items','recurrences','day_hours','goals','categories','settings'] loop
+      if to_regclass('public.' || t) is not null then execute format('alter table public.%I set schema pre_tempo', t); end if;
+    end loop;
+    foreach t in array array['interval_kind','item_kind','item_state','recur_pattern'] loop
+      if exists (select 1 from pg_type y join pg_namespace n on n.oid = y.typnamespace where n.nspname = 'public' and y.typname = t) then
+        execute format('alter type public.%I set schema pre_tempo', t);
+      end if;
+    end loop;
+    drop function if exists public.apply_reflow(jsonb, jsonb, uuid[]);
+  end if;
+end $$;
+
+do $$
+declare
+  have text[] := array(select y.typname::text from pg_type y join pg_namespace n on n.oid = y.typnamespace where n.nspname = 'public');
+begin
+  if not 'interval_kind' = any(have) then create type public.interval_kind as enum ('work', 'break'); end if;
+  if not 'item_kind' = any(have) then create type public.item_kind as enum ('task', 'buffer', 'break'); end if;
+  if not 'item_state' = any(have) then create type public.item_state as enum ('planned', 'running', 'done', 'skipped'); end if;
+  if not 'recur_pattern' = any(have) then create type public.recur_pattern as enum ('daily', 'weekdays', 'weekly'); end if;
 end $$;
 
 create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
@@ -58,7 +81,7 @@ create table if not exists public.recurrences (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   title text not null, category text not null default 'work', at_min integer, dur_min integer not null,
-  pattern recur_pattern not null default 'daily', weekdays smallint[] not null default '{}',
+  pattern public.recur_pattern not null default 'daily', weekdays smallint[] not null default '{}',
   locked boolean not null default false, priority smallint not null default 2, active boolean not null default true,
   created_at timestamptz not null default now(), until_day date, from_day date, notes text, steps jsonb,
   per_week smallint check (per_week >= 1 and per_week <= 6),
@@ -77,9 +100,9 @@ create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   day date, title text not null, category text not null default 'work',
-  kind item_kind not null default 'task', locked boolean not null default false,
+  kind public.item_kind not null default 'task', locked boolean not null default false,
   plan_start_min integer, plan_dur_min integer not null default 30, start_min integer, dur_min integer not null default 30,
-  actual_start timestamptz, actual_end timestamptz, state item_state not null default 'planned',
+  actual_start timestamptz, actual_end timestamptz, state public.item_state not null default 'planned',
   estimate_min integer, priority smallint not null default 2 check (priority >= 1 and priority <= 3),
   due_date date, recurrence_id uuid references public.recurrences(id) on delete set null,
   pomodoro jsonb, sort integer not null default 0,
@@ -102,7 +125,7 @@ create index if not exists items_loose_idx on public.items (user_id, day) where 
 create index if not exists items_parent_idx on public.items (parent_id) where parent_id is not null;
 create index if not exists items_backlog_idx on public.items (user_id, sort) where day is null;
 create unique index if not exists items_one_per_recurrence_per_day on public.items (user_id, day, recurrence_id) where recurrence_id is not null;
-create unique index if not exists items_one_auto_buffer_per_day on public.items (user_id, day) where kind = 'buffer' and auto;
+create unique index if not exists items_one_auto_buffer_per_day on public.items (user_id, day) where kind = 'buffer'::public.item_kind and auto;
 drop trigger if exists items_touch on public.items;
 create trigger items_touch before update on public.items for each row execute function public.touch_updated_at();
 
@@ -110,12 +133,12 @@ create table if not exists public.intervals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   item_id uuid not null references public.items(id) on delete cascade,
-  kind interval_kind not null default 'work',
+  kind public.interval_kind not null default 'work',
   started_at timestamptz not null default now(), ended_at timestamptz,
   created_at timestamptz not null default now(), planned_min integer, kept_going boolean not null default false,
   constraint break_length_sane check (planned_min is null or (planned_min > 0 and planned_min <= 480)),
   constraint interval_not_backwards check (ended_at is null or ended_at >= started_at),
-  constraint only_breaks_are_timed check (planned_min is null or kind = 'break')
+  constraint only_breaks_are_timed check (planned_min is null or kind = 'break'::public.interval_kind)
 );
 create index if not exists intervals_user_started on public.intervals (user_id, started_at);
 create index if not exists intervals_item on public.intervals (item_id);
