@@ -59,7 +59,8 @@ function world(withVo2) {
       await pg.touchscreen.tap(box.x + box.width * 0.995, box.y + box.height / 2); await pg.waitForTimeout(100);
       const tap = await sec.locator('.vo2-hov-note').innerText();
       check(`${tag}: a tap says that day's value (${tap})`, /^Wed 21 Oct: 4\d\.\d · good$/.test(tap));
-      await pg.touchscreen.tap(box.x + box.width * ((89 - 40.5) / 90), box.y + box.height / 2); await pg.waitForTimeout(100);
+      const box2 = await sec.locator('svg rect').last().boundingBox(); // the page can move under the first tap (cards loading above)
+      await pg.touchscreen.tap(box2.x + box2.width * ((89 - 40.5) / 90), box2.y + box2.height / 2); await pg.waitForTimeout(100);
       const est = await sec.locator('.vo2-hov-note').innerText();
       check(`${tag}: …and an estimate says so (${est})`, /^\w{3} 1[01] Sept?: 4\d\.\d · good · an estimate$/.test(est));
       check(`${tag}: fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);

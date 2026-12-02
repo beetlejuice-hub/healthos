@@ -64,6 +64,7 @@ function world({ days, everyMin = 1, seed = 1 }) {
     const [t0, t1] = (await cv.getAttribute('data-view')).split(',').map(Number), [L, R] = (await cv.getAttribute('data-plot')).split(',').map(Number);
     const [state, nc, ng, top, h, range] = (await cv.getAttribute('data-hr')).split(',');
     const [lo, hi] = (range || '').split('-').map(Number);
+    await cv.scrollIntoViewIfNeeded(); await pg.waitForTimeout(100);
     const box = await cv.boundingBox();
     return { cv, t0, t1, L, R, state, nc: +nc, ng: +ng, top: +top, h: +h, lo, hi, box, xOf: (t) => box.x + L + ((t - t0) / (t1 - t0)) * (box.width - L - R) };
   };

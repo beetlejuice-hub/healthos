@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { pace, startNext } from "./startnext";
+import type { TempoItem } from "./tempoday";
+
+const b = (id: string, start: number | null, dur: number, x: Partial<TempoItem> = {}): TempoItem =>
+  ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", ...x });
+const H = (h: number, m = 0) => h * 60 + m;
+
+// Arnold's real day at 14:10 (Tempo, 2 Dec): what's left and the 14-day counts
+const day = [
+  b("Morning routine", H(7, 30), 30, { recurrenceId: "rM", state: "done" }),
+  b("Lunch break", H(15), 60, { recurrenceId: "rL", category: "rest" }),
+  b("Business schemes", H(16, 25), 180, { recurrenceId: "rB", priority: 1 }),
+  b("Scroll", H(19, 25), 30, { recurrenceId: "rS" }),
+  b("Reading", H(22), 30, { recurrenceId: "rR" }),
+  b("Wall-stare", null, 10, { recurrenceId: "rW" }),
+  b("GYM", null, 120, { recurrenceId: "rG" }),
+  b("fahordas", null, 30, { recurrenceId: "rF" }),
+  b("Buffer", null, 15, { kind: "buffer" }),
+];
+const miss = { rM: { done: 1, planned: 14 }, rL: { done: 4, planned: 14 }, rB: { done: 2, planned: 14 }, rS: { done: 1, planned: 14 }, rR: { done: 10, planned: 14 }, rW: { done: 0, planned: 14 }, rG: { done: 3, planned: 14 }, rF: { done: 1, planned: 14 } };
+
+describe("startNext", () => {
+  it("puts the most-skipped habits first when nothing is due, the rarest on top", () => {
+    const r = startNext(day, H(14, 10), miss);
+    expect(r[0].item.title).toBe("Wall-stare");
+    expect(r[0].why).toBe("the one you skip most: 0 of 14 · fits before Lunch break");
+    expect(r.slice(0, 6).map((p) => p.item.title)).toEqual(["Wall-stare", "fahordas", "Scroll", "Business schemes", "GYM", "Lunch break"]);
+    expect(r.find((p) => p.item.title === "Buffer")).toBeUndefined();
+    expect(r.find((p) => p.item.title === "Morning routine")).toBeUndefined();
+  });
+  it("what's due or late beats everything", () => {
+    const r = startNext(day, H(15, 12), miss);
+    expect(r[0].item.title).toBe("Lunch break");
+    expect(r[0].why).toBe("12 min late");
+    expect(startNext(day, H(14, 57), miss)[0].why).toBe("due now");
+  });
+  it("a block long gone is missed, not startable", () => {
+    const r = startNext([b("Early", H(8), 30), b("Later", H(18), 30)], H(12));
+    expect(r.map((p) => p.item.title)).toEqual(["Later"]);
+  });
+  it("without counts: high priority, then what fits the free time, then by time", () => {
+    const r = startNext([b("Late thing", H(20), 30), b("Big", null, 200), b("Short", null, 20), b("Key", H(18), 60, { priority: 1 })], H(16));
+    expect(r.map((p) => [p.item.title, p.tier])).toEqual([["Key", 3], ["Short", 4], ["Late thing", 5], ["Big", 5]]);
+    expect(r[1].why).toBe("fits before Key");
+    expect(r[3].why).toBe("no set time");
+  });
+  it("a habit done often isn't pushed, and too few days don't count", () => {
+    const r = startNext([b("Read", H(22), 30, { recurrenceId: "r" }), b("New", H(21), 30, { recurrenceId: "n" })], H(16), { r: { done: 10, planned: 14 }, n: { done: 0, planned: 2 } });
+    expect(r.map((p) => p.tier)).toEqual([5, 5]);
+  });
+});
+
+describe("pace", () => {
+  it("protein at 14:10: behind the line, by how much", () => {
+    const p = pace("atLeast", 62, 160, H(14, 10));
+    expect(p.byNow).toBe(72);
+    expect(p.state).toBe("behind");
+    expect(p.gap).toBe(10);
+    expect(pace("atLeast", 70, 160, H(14, 10)).state).toBe("ok");
+    expect(pace("atLeast", 160, 160, H(9)).state).toBe("done");
+  });
+  it("calories and phone: over past the goal, near from 85 %", () => {
+    expect(pace("atMost", 3050, 2600, H(16, 40))).toMatchObject({ state: "over", gap: 450 });
+    expect(pace("atMost", 104, 120, H(14, 10))).toMatchObject({ state: "near", gap: 16 });
+    expect(pace("atMost", 1480, 2600, H(14, 10)).state).toBe("ok");
+  });
+  it("the line is flat before waking and full after bed; a usual curve replaces the straight one", () => {
+    expect(pace("atLeast", 0, 160, H(6)).byNow).toBe(0);
+    expect(pace("atLeast", 0, 160, H(23, 30)).byNow).toBe(160);
+    const usual = Array.from({ length: 24 }, (_, h) => (h < 12 ? 0 : 1)); // by the end of each hour: all eaten 12–13
+    expect(pace("atLeast", 0, 160, H(12, 30), { usual }).byNow).toBe(80);
+    expect(pace("atLeast", 0, 160, H(13), { usual }).byNow).toBe(160);
+  });
+});

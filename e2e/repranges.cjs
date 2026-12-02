@@ -37,7 +37,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // the session: 10/9/9 last time → same 40, aim for 10
   await pg.locator('.dcard', { hasText: 'Upper' }).getByRole('button', { name: /^Start/ }).first().click(); await pg.waitForSelector('.tile.cur');
-  const skip = pg.getByRole('button', { name: 'Skip warm-up' }); if (await skip.count()) { await skip.click(); await pg.waitForTimeout(150); }
+  const skip = pg.getByRole('button', { name: 'Skip warm-up' }); await skip.waitFor({ timeout: 3000 }).catch(() => {}); if (await skip.count()) { await skip.click(); await pg.waitForTimeout(150); }
   const hint = async () => (await pg.locator('.tile.cur .hint').innerText()).replace(/\s+/g, ' ');
   const kg = () => pg.getByLabel('Weight in kg', { exact: true }).inputValue(), reps = () => pg.getByLabel('Reps', { exact: true }).inputValue();
   check(`inside the range: same 40 kg, aim one rep more — 10 (${await kg()} × ${await reps()} · ${await hint()})`, await kg() === '40' && await reps() === '10' && /10\/9\/9 last time, inside 8–12: same 40 kg, aim for 10 a set/.test(await hint()));
@@ -52,7 +52,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.evaluate(([k, T]) => { const s = JSON.parse(localStorage.getItem(k)); s.templates[0].exercises[0] = { name: 'Lateral raise', sets: 3, reps: 8, repsMax: 12, restSec: 60 };
     s.workouts.push({ id: 'w2', template: 'Upper', startedAt: T - 60e3, endedAt: null, plan: [{ name: 'Lateral raise', sets: 3, reps: 8, repsMax: 12, restSec: 60 }] }); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, T]);
   await pg.reload(); await pg.waitForSelector('.tile.cur');
-  const sk2 = pg.getByRole('button', { name: 'Skip warm-up' }); if (await sk2.count()) { await sk2.click(); await pg.waitForTimeout(150); }
+  const sk2 = pg.getByRole('button', { name: 'Skip warm-up' }); await sk2.waitFor({ timeout: 3000 }).catch(() => {}); if (await sk2.count()) { await sk2.click(); await pg.waitForTimeout(150); }
   check(`every set reached 12: +2 kg and back to 8 (${await kg()} × ${await reps()} · ${await hint()})`, await kg() === '42' && await reps() === '8' && /every set reached 12, the top of 8–12 \((12\/12\/12|12)\), so \+2 kg and back to 8/.test(await hint()));
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

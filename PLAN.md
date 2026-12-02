@@ -4735,3 +4735,16 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    their 270 s on the Mac; chat that hits an empty API key offers "Ask Claude later, on your plan".
    Dial round: prototypes/dials.html (Ring · Plan & did · Time Timer · Next 12 h · pick: Plan & did with the slice) —
    waiting on his pick.
+244. [ ] **Today remade: open it, start something, see where you stand** (owner, 2 Dec: "lean more into the observer
+   effect i explained before, like even if i just see that i am not hitting protein goal, or not hittting steps, or
+   overeating a lot, that will subconciusly make me drift more towards the set goal. this applies for everything.
+   screentime too" + "it should be easy for me to just ipen the app, start a task (day planned, plus the no-set time
+   tasks are visible, and also habits that i am missing a lot are going higher up the list (smart sorting, higher
+   priority is recommended to start first)) … at morning when i wake up and open the app i should ssee the morning
+   routine ready to start, below that the stats from sleep, whats recommended for today, etc. and obv the logging
+   thats made easy").
+   Mocked 2 Dec: prototypes/today-remade.html (07:32 morning routine ready + last night + recommended · 14:10 Start next
+   + ranked list · 16:40 the running dial; under each, four bars with a "by now" line: protein, kcal, steps, phone).
+   Logic: lib/startnext (startNext: due/late → most-missed habits → high priority → fits the gap → by time; pace:
+   behind/near/over against where you'd be by now). Waiting on his OK to build the page. dials.html made static (it
+   was blank in the preview).
