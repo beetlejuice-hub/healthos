@@ -83,7 +83,7 @@ async function seed(pg, url, write, arg) {
 async function openCard(pg, id) {
   if (await pg.locator(`#${id}`).count() === 0) {
     await pg.waitForSelector('.t2-status');
-    await pg.locator(`.t2-status .t2-tile[data-card="${id}"]`).first().click();
+    await pg.locator(id === 'stack' ? '.t2-pad .p-stack' : `.t2-status .t2-tile[data-card="${id}"]`).first().click();
     await pg.locator(`#${id}`).waitFor({ timeout: 3000 }).catch(() => {});
   }
   const head = pg.locator(`#${id}.fold:not(.open) > .fold-head`);

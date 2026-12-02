@@ -448,7 +448,7 @@ describe("/api/ai", () => {
       return [res.status, b.error, b.message];
     };
     expect(await said({ status: 400, type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits." }))
-      .toEqual([402, "no-credit", "The Anthropic account is out of credit — top it up in the Anthropic console, under Billing. Nothing AI works until then. (no-credit)"]);
+      .toEqual([402, "no-credit", "Your Mac didn't pick this up, so it went to the API key — and that account (console.anthropic.com → Billing) has no credit. Your Claude plan is separate: it only answers through the Mac, so wake the Mac or top up the API. (no-credit)"]);
     expect((await said({ status: 400, type: "invalid_request_error", message: "You have reached your specified workspace API usage limits. You will regain access on 2026-11-01." }))[1]).toBe("spend-limit");
     expect((await said({ status: 401, type: "authentication_error", message: "invalid x-api-key" }))[1]).toBe("bad-key");
     expect((await said({ status: 400, type: "invalid_request_error", message: "messages.0: something odd" }))[2]).toBe("Anthropic turned this request down. (ai-error 400: messages.0: something odd)");

@@ -4,6 +4,7 @@
  */
 
 import { behindReminders } from "./behind";
+import { remindPushes } from "./remind";
 import { supabase } from "../supabase";
 import { getState, subscribe as onStore } from "../store";
 import { DEFAULT_NOTIFY, plan } from "./plan";
@@ -77,7 +78,7 @@ export async function syncPlan(force = false): Promise<void> {
   if (!isOn()) return;
   const s = getState();
   const timer = timerReminder(Date.now()); // the running task's (PLAN 238)
-  const behind = behindReminders(Date.now()); // blocks not started 10 min after their time (PLAN 241)
+  const behind = [...behindReminders(Date.now()), ...remindPushes(Date.now())]; // blocks not started 10 min after their time (PLAN 241); Tempo's reminders (PLAN 240)
   const reminders = [...plan({ now: Date.now(), entries: s.entries, supplements: s.supplements, bedMinute: s.settings.bedMinute, prefs: s.settings.notify ?? DEFAULT_NOTIFY, halfLifeMin: s.settings.halfLifeMin }), ...(timer ? [timer] : []), ...behind].sort((a, b) => a.at - b.at);
   const body = JSON.stringify(reminders);
   let last: string | null = null;

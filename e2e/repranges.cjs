@@ -27,7 +27,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // the editor: "8-12"
   await pg.getByRole('button', { name: 'Edit Upper' }).click();
   const box = pg.getByLabel('Reps for Lateral raise');
-  await box.click(); await box.press('Control+a'); await pg.keyboard.type('8-12', { delay: 40 });
+  await box.click(); await box.press('ControlOrMeta+a'); await pg.keyboard.type('8-12', { delay: 40 });
   check(`typed as a range, kept as typed (${await box.inputValue()})`, await box.inputValue() === '8-12');
   await pg.getByRole('button', { name: 'Save day' }).click(); await pg.waitForTimeout(200);
   const ex = (await st()).templates.find((t) => t.id === 'up').exercises[0];

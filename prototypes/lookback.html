@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Look back — where the week went</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f1012; --card:#1a1c20; --card2:#23262b; --track:#2d3036; --ink:#f3f3f1; --ink2:#a2a4a9; --dim:#7c7f86;
+    --did:#7fd1b0; --plan:#3a3e46; --miss:#ff5d5d; --warm:#f6c35b; --f:"Barlow",system-ui,sans-serif; --fc:"Barlow Condensed","Arial Narrow",sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08090a; color:var(--ink); font-family:var(--f); padding:28px 20px 60px; }
+  header.page { max-width:1180px; margin:0 auto 22px; }
+  header.page h1 { font:700 26px var(--f); margin:0 0 6px; letter-spacing:-.01em; }
+  header.page p { margin:0; color:var(--ink2); font-size:15px; max-width:760px; line-height:1.45; }
+  header.page q { color:var(--ink); font-style:italic; }
+  .row { display:flex; gap:26px; flex-wrap:wrap; justify-content:center; max-width:1180px; margin:0 auto; align-items:flex-start; }
+  .phone { width:390px; background:var(--bg); border-radius:38px; padding:18px 16px 26px; box-shadow:0 0 0 10px #17181b, 0 30px 80px -30px #000; }
+  .cap { text-align:center; color:var(--dim); font-size:13px; margin:14px 0 0; }
+  .k { font:600 11.5px var(--f); letter-spacing:.12em; text-transform:uppercase; color:var(--ink2); }
+  .k span { letter-spacing:0; text-transform:none; color:var(--dim); font-weight:500; margin-left:6px; }
+  .tabs { display:flex; gap:18px; margin:4px 4px 16px; font-size:14px; color:var(--dim); }
+  .tabs b { color:var(--ink); border-bottom:2px solid var(--warm); padding-bottom:3px; }
+  .card { background:var(--card); border-radius:20px; padding:16px; margin-bottom:12px; }
+  .headline { font:600 19px/1.3 var(--f); margin:6px 0 4px; }
+  .headline em { font-style:normal; color:var(--warm); }
+  .sub { color:var(--ink2); font-size:13.5px; margin:0; line-height:1.4; }
+  /* week strip */
+  .strip { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin:16px 0 6px; align-items:end; height:132px; }
+  .day { display:flex; flex-direction:column; align-items:center; gap:6px; height:100%; justify-content:flex-end; cursor:pointer; }
+  .bar { position:relative; width:100%; border-radius:8px; background:var(--plan); overflow:hidden; }
+  .bar i { position:absolute; left:0; right:0; bottom:0; background:var(--did); border-radius:0 0 8px 8px; }
+  .day small { font-size:11.5px; color:var(--dim); }
+  .day[data-on] small { color:var(--ink); font-weight:700; }
+  .day[data-on] .bar { box-shadow:0 0 0 2px var(--ink); }
+  .day .flag { font-size:10px; color:var(--warm); height:12px; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--dim); }
+  .legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; vertical-align:0; }
+  .line { margin-top:12px; padding:12px 14px; border-radius:14px; background:var(--card2); font-size:14.5px; line-height:1.4; }
+  .line b { font-weight:700; }
+  .line small { display:block; color:var(--dim); font-size:12px; margin-top:4px; }
+  /* real vs busy */
+  .split { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:12px; }
+  .split div { background:var(--card2); border-radius:14px; padding:10px 10px 9px; }
+  .split b { display:block; font:700 26px/1 var(--fc); }
+  .split small { color:var(--ink2); font-size:12px; line-height:1.25; display:block; margin-top:4px; }
+  .split .was { color:var(--dim); font-size:11px; }
+  /* leaks */
+  .parts { margin-top:12px; display:grid; gap:9px; }
+  .part { display:grid; grid-template-columns:84px 1fr 52px; gap:10px; align-items:center; font-size:13.5px; }
+  .part .tr { height:10px; background:var(--plan); border-radius:6px; overflow:hidden; }
+  .part .tr i { display:block; height:100%; background:var(--did); border-radius:6px; }
+  .part[data-leak] .tr i { background:var(--miss); }
+  .part span:last-child { text-align:right; color:var(--ink2); font-variant-numeric:tabular-nums; }
+  .never { margin-top:6px; }
+  .nv { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid #ffffff0d; }
+  .nv:first-child { border-top:0; }
+  .nv div { flex:1; min-width:0; }
+  .nv b { font-weight:600; font-size:15px; }
+  .nv small { display:block; color:var(--dim); font-size:12px; }
+  .nv button { border:1px solid var(--track); background:transparent; color:var(--ink2); border-radius:999px; font:600 12.5px var(--f); padding:7px 11px; }
+  .nv button.hi { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .gap { border-left:3px solid var(--warm); }
+  .gap .sub { color:var(--ink); }
+  .gap .acts { display:flex; gap:8px; margin-top:10px; }
+  .gap button { border:0; border-radius:999px; font:600 13px var(--f); padding:9px 14px; background:var(--card2); color:var(--ink); }
+  .gap button.hi { background:var(--warm); color:#1a1408; }
+  /* day detail */
+  .tl { margin-top:10px; display:grid; gap:2px; }
+  .tl div { display:grid; grid-template-columns:46px 4px 1fr auto; gap:10px; align-items:center; padding:7px 0; font-size:14px; }
+  .tl s { color:var(--dim); text-decoration:none; }
+  .tl u { text-decoration:none; height:22px; border-radius:3px; background:var(--plan); }
+  .tl [data-did] u { background:var(--did); }
+  .tl [data-did] b { font-weight:600; }
+  .tl div > span:last-child { color:var(--dim); font-size:12.5px; }
+  .tl [data-did] > span:last-child { color:var(--did); }
+  /* notes column */
+  .notes { width:360px; color:var(--ink2); font-size:14.5px; line-height:1.5; }
+  .notes h2 { color:var(--ink); font:700 17px var(--f); margin:0 0 8px; }
+  .notes h3 { color:var(--ink); font:600 14px var(--f); margin:18px 0 4px; letter-spacing:.02em; }
+  .notes ol, .notes ul { padding-left:18px; margin:6px 0; }
+  .notes li { margin:5px 0; }
+  .notes b { color:var(--ink); }
+  .notes .pick { background:#1a1c20; border-radius:14px; padding:12px 14px; margin-top:14px; border-left:3px solid var(--did); }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Look back: where the week went</h1>
+  <p>For <q>see where i slacked the most, if i was really productive or just performative</q>. Every number below is from your real Tempo days, 19 Nov – 1 Dec, read only. It answers three questions: how much of the plan happened, what was real work versus routine, and where it leaks. It says it plainly and doesn't nag.</p>
+</header>
+
+<div class="row">
+  <!-- Phone 1: the week -->
+  <div>
+    <div class="phone">
+      <div class="tabs"><b>Week</b><span>Trends</span><span>Findings</span></div>
+
+      <div class="card">
+        <div class="k">Last 7 days <span>25 Nov – 1 Dec</span></div>
+        <p class="headline">You planned <em>5⅔ h</em> for every hour you did.</p>
+        <p class="sub">The week before it was 2 h. The plan stayed the same size; the doing shrank after Tuesday the 24th.</p>
+        <div class="strip" id="strip"></div>
+        <div class="legend"><span><i style="background:var(--plan)"></i>planned</span><span><i style="background:var(--did)"></i>done</span><span style="color:var(--warm)">• not logged</span></div>
+        <div class="line" id="line"></div>
+      </div>
+
+      <div class="card">
+        <div class="k">Real or busy <span>this week vs the week before</span></div>
+        <div class="split">
+          <div><b>0 h</b><small>timed work</small><small class="was">was 25 h</small></div>
+          <div><b>1¾ h</b><small>made something (work, uni, admin)</small><small class="was">was 9 h</small></div>
+          <div><b>12</b><small>routines ticked</small><small class="was">was 22</small></div>
+        </div>
+        <p class="sub" style="margin-top:10px">Timed work fell to nothing and real work to a fifth, while routines kept getting ticked at about half the rate. That's what looking busy looks like here: the easy boxes get ticked and the hard ones don't.</p>
+      </div>
+
+      <div class="card">
+        <div class="k">Where it leaks <span>done of planned, 2 weeks</span></div>
+        <div class="parts">
+          <div class="part"><span>Morning</span><span class="tr"><i style="width:12%"></i></span><span>3 / 25</span></div>
+          <div class="part" data-leak><span>12:00–18:00</span><span class="tr"><i style="width:15%"></i></span><span>10 / 66</span></div>
+          <div class="part"><span>Evening</span><span class="tr"><i style="width:49%"></i></span><span>19 / 39</span></div>
+        </div>
+        <p class="sub" style="margin-top:10px">Evenings hold (Reading and Night Routine 9 of 13 each). <b style="color:var(--ink)">The afternoon is the slack</b>: 66 blocks planned, 10 done.</p>
+      </div>
+
+      <div class="card">
+        <div class="k">Never happens <span>2 weeks</span></div>
+        <div class="never">
+          <div class="nv"><div><b>Wall-stare, calm mind</b><small>0 of 13 · 16:00</small></div><button>Move</button><button class="hi">Drop</button></div>
+          <div class="nv"><div><b>Morning routine</b><small>1 of 13 · 07:30</small></div><button class="hi">Move</button><button>Drop</button></div>
+          <div class="nv"><div><b>fahordas + kinti munka</b><small>1 of 13 · 14:30</small></div><button class="hi">Move</button><button>Drop</button></div>
+          <div class="nv"><div><b>Intentional Social Media Scroll</b><small>1 of 13 · 19:30</small></div><button>Move</button><button class="hi">Drop</button></div>
+        </div>
+        <p class="sub" style="margin-top:4px">A plan full of blocks that never happen makes every day look like a failure. Cut them and the plan starts telling the truth.</p>
+      </div>
+    </div>
+    <p class="cap">Insights → Week. One card, reads top to bottom in under a minute.</p>
+  </div>
+
+  <!-- Phone 2: a tapped day + the not-logged prompt -->
+  <div>
+    <div class="phone">
+      <div class="tabs"><b>Week</b><span>Trends</span><span>Findings</span></div>
+      <div class="card gap">
+        <div class="k">Not logged <span>Sun 30 Nov</span></div>
+        <p class="sub" style="margin-top:6px">Nothing logged on Sunday, so it can't be judged either way. Not logging isn't the same as slacking. Fill it in from memory?</p>
+        <div class="acts"><button class="hi">What I did</button><button>It was a rest day</button></div>
+      </div>
+      <div class="card">
+        <div class="k">Mon 1 Dec <span>tapped from the strip</span></div>
+        <p class="headline" style="font-size:17px">Planned 6⅔ h, did 1⅔ h. 23 min outside at 15:10, then only the evening routine.</p>
+        <div class="tl">
+          <div><span>07:30</span><u></u><s>Morning routine</s><span>—</span></div>
+          <div><span>15:00</span><u></u><s>Lunch break</s><span>—</span></div>
+          <div data-did><span>15:10</span><u></u><b>outside</b><span>23 min</span></div>
+          <div><span>16:25</span><u></u><s>Business schemes · 3 h</s><span>—</span></div>
+          <div><span>19:25</span><u></u><s>Intentional Social Media Scroll</s><span>—</span></div>
+          <div data-did><span>21:15</span><u></u><b>Night Routine</b><span>done</span></div>
+          <div data-did><span>22:00</span><u></u><b>Reading</b><span>done</span></div>
+          <div><span>no time</span><u></u><s>Life schemes · GYM · fahordas · Wall-stare</s><span>—</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="k">Sunday 20:00 <span>the one push</span></div>
+        <p class="sub" style="margin-top:6px;color:var(--ink)">“Your week: 5⅔ h planned per hour done (2 h the week before). The afternoon is where it went. 4 blocks never happen. Tap to look.”</p>
+        <p class="sub" style="margin-top:6px">Once a week. Off in Settings.</p>
+      </div>
+    </div>
+    <p class="cap">Tap a day → what was planned vs what happened, in order.</p>
+  </div>
+
+  <!-- Notes -->
+  <div class="notes">
+    <h2>What I'd build</h2>
+    <ol>
+      <li><b>Week strip:</b> planned against done for each day, and one honest line for whichever day you tap. The lines come from rules, not AI: free, the same every time, and never preachy.</li>
+      <li><b>Real or busy:</b> timed work, then things made (work, uni, admin), then routines ticked, each next to last week. That's the answer to “productive or performative”: are the hard blocks getting done, or just the easy ticks?</li>
+      <li><b>Where it leaks:</b> done-rate by part of the day. For you right now it's 12:00–18:00.</li>
+      <li><b>Never happens:</b> blocks at ≤1 of 13 get Move or Drop, so the plan gets honest instead of piling up red.</li>
+      <li><b>Not logged ≠ slacked.</b> An empty day asks you to fill it in from memory (+ What I did) or mark it a rest day. It doesn't count as a zero.</li>
+    </ol>
+    <h3>Defaults I picked</h3>
+    <ul>
+      <li>Lives on <b>Insights → Week</b>. Today stays about today.</li>
+      <li>One <b>Sunday 20:00</b> push, which you can turn off.</li>
+      <li>Timers left running over 12 h aren't counted. Your 27 Nov timer ran 113 h.</li>
+      <li>Says it plainly: no streaks, scores or grades.</li>
+    </ul>
+    <div class="pick"><b>What the data says already:</b> this past week the timer stopped (25 h → 0 h) and things made fell from 9 h to under 2 h, but Reading and Night Routine kept getting ticked. Whatever the look-back shows, the real lever is probably the afternoon block. It's a wall of 6 things, and only 1 or 2 of them ever happen.</div>
+  </div>
+</div>
+
+<script>
+  // real Tempo days, 25 Nov – 1 Dec (planned min, done min, flag)
+  const days = [
+    ['Tue', 825, 75, '', 'Planned 13¾ h, did 1¼ h. Evening routine held; nothing between 12:00 and 18:00 started.'],
+    ['Wed', 375, 75, '', 'Planned 6¼ h, did 1¼ h. Reading and Night Routine; the rest of the plan sat untouched.'],
+    ['Thu', 465, 164, '!', 'Planned 7¾ h, did 2¾ h. A work timer was left running for 4 days and isn\'t counted.'],
+    ['Fri', 375, 75, '', 'Planned 6¼ h, did 1¼ h. Same as Wednesday: only the evening happened.'],
+    ['Sat', 375, 75, '', 'Planned 6¼ h, did 1¼ h. A weekend with the weekday plan on it: worth a lighter one?'],
+    ['Sun', 375, 0, '•', 'Nothing logged, so it can\'t be judged. Fill it in, or call it a rest day.'],
+    ['Mon', 398, 98, '', 'Planned 6⅔ h, did 1⅔ h. 23 min outside, then the evening routine; 4 blocks never got a time.'],
+  ];
+  const max = 825, strip = document.getElementById('strip'), line = document.getElementById('line');
+  const show = (k) => {
+    [...strip.children].forEach((c, j) => c.toggleAttribute('data-on', j === k));
+    const d = days[k]; line.innerHTML = `<b>${d[0]}</b> · ${d[4]}<small>tap another day</small>`;
+  };
+  days.forEach((d, k) => {
+    const el = document.createElement('div'); el.className = 'day';
+    el.innerHTML = `<span class="flag">${d[3]}</span><span class="bar" style="height:${Math.round(d[1] / max * 96)}px"><i style="height:${Math.round(d[2] / d[1] * 100)}%"></i></span><small>${d[0]}</small>`;
+    el.onclick = () => show(k); strip.appendChild(el);
+  });
+  show(0);
+</script>
+</body>
+</html>

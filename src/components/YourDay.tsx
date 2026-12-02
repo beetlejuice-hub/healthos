@@ -21,7 +21,11 @@ import { setAhead } from "../lib/push/behind";
 import { syncPlan } from "../lib/push/client";
 import { SPOT_NAME, spotBlocks, type Spot } from "../lib/spotted";
 import { act, useStore } from "../lib/store";
-import { dismissShift, loadHabits, tempoExtend, tempoPlan, useTempoDay } from "../lib/tempo-client";
+import { dismissShift, loadHabits, tempoExtend, tempoPlan, tempoRemind, useTempoDay } from "../lib/tempo-client";
+import { ComingUp, Missed, Reminders } from "./DayPlan";
+import { missedOf } from "../lib/missed";
+import { nearReminders, reminderPushes } from "../lib/reminders";
+import { setRemind } from "../lib/push/remind";
 import { NoSetTime } from "./NoSetTime";
 import { habitsToday, upNext } from "../lib/upnext";
 import type { TempoItem } from "../lib/tempoday";
@@ -131,13 +135,26 @@ export function YourDay({ now }: { now: number }) {
   const waiting = useMemo(() => [...t.items.filter((i) => i.start == null && i.state === "planned" && i.kind === "task" && !i.recurrenceId), ...(t.waiting ?? [])]
     .filter((i, k, a) => a.findIndex((x) => x.id === i.id) === k), [t.items, t.waiting]);
 
+  // PLAN 240 items 4–5: missed (today's and the last week's leftovers), reminders, the next 7 days
+  const missed = useMemo(() => missedOf(t.items, t.left ?? [], nowMin, day), [t.items, t.left, nowMin, day]);
+  const missedIds = useMemo(() => new Set(missed.filter((m) => m.from === "today").map((m) => m.id)), [missed]);
+  const rems = useMemo(() => nearReminders(t.reminders ?? [], day, nowMin, 0), [t.reminders, day, nowMin]);
+  const remKey = (t.reminders ?? []).map((r) => `${r.id}${r.day}${r.timeMin}${r.doneAt ? 1 : 0}`).join();
+  useEffect(() => {
+    if (t.status !== "ok") return;
+    const list = reminderPushes(t.reminders ?? [], (d) => new Date(`${d}T00:00:00`).getTime(), Date.now(), [day, addDays(day, 1)]);
+    if (setRemind(list)) void syncPlan(true).catch(() => undefined);
+  }, [remKey, t.status, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [planDay, setPlanDay] = useState<string | null>(null);
+  const planOn = (d: string) => { setPlanDay(d); setPlanning(true); setLineOpen(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); };
+
   if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} phoneIn={runPhone} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
 
   return (
     <section className="card dcard dv-now" data-sky={skyOf(nowMin)} aria-label="Your day">
       {/* the sun's path: the plan named on it, the next one glowing, habits as rings */}
       <div className="yd-arch">
-        <Arch blocks={blocks} phone={phone} dayStart={dayStart} nowMin={(now - dayStart) / MIN} sel={sel} onSel={(id) => setSel(sel === id ? null : id)} nextId={up.next?.id ?? null} named={up.coming.map((i) => i.id)} habits={habits.map((h) => ({ id: h.item.id, at: h.item.start, done: h.done }))} />
+        <Arch missed={missedIds} blocks={blocks} phone={phone} dayStart={dayStart} nowMin={(now - dayStart) / MIN} sel={sel} onSel={(id) => setSel(sel === id ? null : id)} nextId={up.next?.id ?? null} named={up.coming.map((i) => i.id)} habits={habits.map((h) => ({ id: h.item.id, at: h.item.start, done: h.done }))} />
         <div className="yd-in">
           {selBlock ? <button type="button" className="dv-sel" onClick={() => setSel(null)}>
             <span className="dv-lab">{clockOf(selBlock.from)}{selBlock.to ? `–${clockOf(selBlock.to)}` : " – now"}</span>
@@ -221,6 +238,9 @@ export function YourDay({ now }: { now: number }) {
         : spots.length ? <SpotCard s={spots[0]} onAdd={() => void run(() => addSpotted(SPOT_NAME[spots[0].kind], spots[0].from, spots[0].to))} onOther={() => { setPast({ from: spots[0].from, to: spots[0].to }); skip(spots[0].id); }} onNo={() => skip(spots[0].id)} />
         : null}
 
+      {tempoOn && rems.length > 0 && <Reminders list={rems} today={day} busy={busy} run={(f) => void run(f)} />}
+      {tempoOn && missed.length > 0 && <Missed rows={missed} today={day} busy={busy} run={(f) => void run(f)} />}
+
       {habits.length > 0 && <div className="yd-habits" role="group" aria-label="Habits today">{habits.map((h) => (
         <button key={h.item.id} type="button" className="yd-habit" data-done={h.done || undefined} disabled={h.done || busy || h.item.state !== "planned"} onClick={() => startItem(h.item)} aria-label={h.done ? `${h.item.title}: done` : `Start ${h.item.title}`}>
           <i aria-hidden="true" />
@@ -235,20 +255,23 @@ export function YourDay({ now }: { now: number }) {
           <button type="button" className="yd-fold" aria-expanded={lineOpen} onClick={toggleLine}>The day <span>{doneN} done · {toCome} to come</span><i aria-hidden="true">{lineOpen ? "▴" : "▾"}</i></button>
           <span className="yd-line-add">
             <button type="button" className="linkish" aria-expanded={!!past} onClick={() => setPast(past ? null : { from: Math.floor((now - 60 * MIN) / (15 * MIN)) * 15 * MIN, to: Math.floor(now / (5 * MIN)) * 5 * MIN })}>+ What I did</button>
-            {tempoOn && <button type="button" className="pill-btn" aria-expanded={planning} onClick={() => { setPlanning(!planning); setLineOpen(true); }}>+ Plan</button>}
+            {tempoOn && <button type="button" className="pill-btn" aria-expanded={planning} onClick={() => { setPlanDay(null); setPlanning(!planning); setLineOpen(true); }}>+ Plan</button>}
           </span>
         </div>
         {past && <PastForm key={`${past.from}${past.what ?? ""}`} entries={entries} init={past} onClose={() => setPast(null)} onSave={(w, a, z) => { setPast(null); void run(() => addPast(w, catOf(w), a, z)); }} />}
-        {planning && <PlanForm start={nextFree(blocks, dayStart, now)} onClose={() => setPlanning(false)} onAdd={(title, m, l) => void run(async () => { try { await tempoPlan(title, catOf(title), m, l, day); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })} />}
+        {planning && <PlanForm key={planDay ?? day} start={nextFree(blocks, dayStart, now)} today={day} day={planDay ?? day} onClose={() => setPlanning(false)}
+          onAdd={(title, m, l, d) => void run(async () => { try { await tempoPlan(title, catOf(title), m, l, d); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })}
+          onRemind={(text, d, m) => void run(async () => { try { await tempoRemind(text, d, m); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })} />}
         {lineOpen && blocks.length > 0 && <ol>{withDrift(blocks, phone, now).map((b) => {
           const item = b.tempoId ? t.items.find((i) => i.id === b.tempoId) : undefined;
           const rr = item ? runsOf(item, t.items, intervals, now) : null;
-          return <LineRow key={b.id} b={b} now={now} open={open === b.id} onToggle={() => setOpen(open === b.id ? null : b.id)} hr={hr} entries={entries} phone={phone} next={!!item && item.id === up.next?.id}
+          return <LineRow key={b.id} b={b} now={now} missed={!!b.tempoId && missedIds.has(b.tempoId)} open={open === b.id} onToggle={() => setOpen(open === b.id ? null : b.id)} hr={hr} entries={entries} phone={phone} next={!!item && item.id === up.next?.id}
             runs={rr && rr.pieces.length > 1 ? (item!.actualStart ? `${ordinal(rr.nth)} run · ${dur(rr.total)} in all` : `the rest · ${dur(rr.total)} done so far`) : null}
             sheet={item ? <TaskSheet item={item} items={t.items} intervals={intervals} now={now} busy={busy} run={(f) => { setOpen(null); void run(f); }} onClose={() => setOpen(null)} /> : null} />;
         })}</ol>}
         {lineOpen && !blocks.length && <p className="yd-empty">{tempoOn ? "Nothing on the day yet — + Plan, or start something above." : "Start something above, or connect Tempo in Settings for your plan."}</p>}
       </section>
+      {tempoOn && <ComingUp items={t.ahead ?? []} reminders={t.reminders ?? []} today={day} onPlan={planOn} />}
     </section>
   );
 }
@@ -261,7 +284,7 @@ function withDrift(blocks: Block[], phone: PhoneSession[] | null, now: number): 
 }
 
 /** The sun's path: plan outside, the day inside in its colours, the phone in coral, the sun (or moon) at now. */
-function Arch({ blocks, phone, dayStart, nowMin, sel, onSel, nextId, named, habits }: { blocks: Block[]; phone: PhoneSession[] | null; dayStart: number; nowMin: number; sel: string | null; onSel: (id: string) => void; nextId: string | null; named: string[]; habits: { id: string; at: number | null; done: boolean }[] }) {
+function Arch({ missed, blocks, phone, dayStart, nowMin, sel, onSel, nextId, named, habits }: { missed: Set<string>; blocks: Block[]; phone: PhoneSession[] | null; dayStart: number; nowMin: number; sel: string | null; onSel: (id: string) => void; nextId: string | null; named: string[]; habits: { id: string; at: number | null; done: boolean }[] }) {
   const m = (t: number) => (t - dayStart) / MIN;
   const [sx, sy] = archPoint(nowMin, ARCH.rReal);
   const moon = nowMin >= 1170 || nowMin < 360;
@@ -280,7 +303,8 @@ function Arch({ blocks, phone, dayStart, nowMin, sel, onSel, nextId, named, habi
         const d = archPath(m(b.from), m(b.to ?? dayStart + nowMin * MIN), plan ? ARCH.rPlan : ARCH.rReal);
         if (!d) return null;
         // planned: in its own colour (PLAN 237: "better visible on day arch"), the next one glowing; done: the inner band
-        const c = colorOf(b), next = !!b.tempoId && b.tempoId === nextId;
+        // missed (PLAN 240 item 4: "missed goes red")
+        const c = b.tempoId && missed.has(b.tempoId) ? "var(--miss, #ff5d5d)" : colorOf(b), next = !!b.tempoId && b.tempoId === nextId;
         return <g key={b.id}>
           {plan && next && <path d={d} fill="none" stroke={c} strokeOpacity=".28" strokeWidth={ARCH.wPlan + 12} strokeLinecap="round" className="yd-glow" />}
           <path d={d} fill="none" stroke={plan ? (b.state === "skipped" ? "var(--c-dim)" : c) : c} strokeOpacity={plan ? (next ? 1 : b.state === "skipped" ? .4 : .7) : 1} strokeWidth={plan ? ARCH.wPlan + (next ? 3 : 0) : ARCH.wReal} strokeLinecap={plan ? "round" : "butt"} className={`yd-arc${b.state === "running" ? " now" : ""}${sel === b.id ? " sel" : ""}${next ? " next" : ""}`} onClick={() => onSel(b.id)}><title>{b.title}</title></path>
@@ -385,18 +409,18 @@ function BlockAsk({ block, ask, ctx, onSkip }: { block: Block; ask: keyof typeof
   );
 }
 
-function LineRow({ b, now, open, onToggle, hr, entries, phone, next, runs, sheet }: { b: Block; now: number; open: boolean; onToggle: () => void; hr: Parameters<typeof contextOf>[1]; entries: Parameters<typeof contextOf>[2]; phone: PhoneSession[] | null; next?: boolean; runs?: string | null; sheet?: ReactNode }) {
+function LineRow({ b, now, open, onToggle, hr, entries, phone, next, runs, sheet, missed }: { missed?: boolean; b: Block; now: number; open: boolean; onToggle: () => void; hr: Parameters<typeof contextOf>[1]; entries: Parameters<typeof contextOf>[2]; phone: PhoneSession[] | null; next?: boolean; runs?: string | null; sheet?: ReactNode }) {
   const ctx = b.state === "plan" || b.state === "skipped" ? null : contextOf(b, hr, entries, now, phone);
   const flow = ctx ? flowOf(b, phone, now) : null;
   const drift = b.cat === "phone";
-  const chips = (ctx && !drift ? [ctx.bpm != null ? `♥ ${ctx.bpm} avg` : null, ctx.feel ? `${ctx.feel.k} ${ctx.feel.v} after` : null, flow != null ? `flow ${flow}%` : null, ctx.phoneMin ? `phone ${ctx.phoneMin} min` : null, ctx.kcal ? `${ctx.kcal} kcal` : null, ctx.caffeineMg ? `${ctx.caffeineMg} mg caffeine` : null, b.unplanned ? "not planned" : null] : drift ? ["phone, not planned"] : next ? ["up next"] : []).concat(runs ? [runs] : []).filter(Boolean) as string[];
+  const chips = (ctx && !drift ? [ctx.bpm != null ? `♥ ${ctx.bpm} avg` : null, ctx.feel ? `${ctx.feel.k} ${ctx.feel.v} after` : null, flow != null ? `flow ${flow}%` : null, ctx.phoneMin ? `phone ${ctx.phoneMin} min` : null, ctx.kcal ? `${ctx.kcal} kcal` : null, ctx.caffeineMg ? `${ctx.caffeineMg} mg caffeine` : null, b.unplanned ? "not planned" : null] : drift ? ["phone, not planned"] : missed ? ["missed"] : next ? ["up next"] : []).concat(runs ? [runs] : []).filter(Boolean) as string[];
   const len = b.to != null ? dur(Math.round((b.to - b.from) / MIN)) : "now";
   const line = ctx && ctx.hr.length >= 3 ? (() => {
     const lo = Math.min(...ctx.hr.map((p) => p.v)) - 3, hi = Math.max(...ctx.hr.map((p) => p.v)) + 3, t0 = ctx.hr[0].t, t1 = ctx.hr[ctx.hr.length - 1].t || t0 + 1;
     return ctx.hr.map((p) => `${(((p.t - t0) / Math.max(1, t1 - t0)) * 280).toFixed(1)},${(38 - ((p.v - lo) / Math.max(1, hi - lo)) * 36).toFixed(1)}`).join(" ");
   })() : null;
   return (
-    <li className="dv-row" data-state={b.state} data-cat={b.cat} data-next={next || undefined}>
+    <li className="dv-row" data-state={b.state} data-cat={b.cat} data-next={next || undefined} data-missed={missed || undefined}>
       <span className="dv-time">{clockOf(b.from)}</span>
       <span className="dv-rail" aria-hidden="true" style={drift ? { background: "var(--cat-phone)" } : b.state === "done" || b.state === "running" ? { background: colorOf(b) } : { background: colorOf(b), opacity: next ? .9 : .35 }} />
       <button type="button" className="dv-blk" onClick={onToggle} aria-expanded={open} disabled={!ctx && !sheet}>
@@ -412,20 +436,33 @@ function LineRow({ b, now, open, onToggle, hr, entries, phone, next, runs, sheet
   );
 }
 
-/** "+ Plan": a block for today — its name, when, how long. Into Tempo. */
-function PlanForm({ start, onAdd, onClose }: { start: number; onAdd: (title: string, startMin: number | null, durMin: number) => void; onClose: () => void }) {
-  const [title, setTitle] = useState(""), [t, setT] = useState(hm(start)), [len, setLen] = useState(30), [loose, setLoose] = useState(false);
+/** "+ Plan": a block — its name, which day, when, how long — or a reminder (PLAN 240 item 5: "planning tomorrow / the
+ *  week"). Into Tempo. */
+function PlanForm({ start, today, day: day0, onAdd, onRemind, onClose }: { start: number; today: string; day: string; onAdd: (title: string, startMin: number | null, durMin: number, day: string) => void; onRemind: (text: string, day: string, timeMin: number | null) => void; onClose: () => void }) {
+  const [title, setTitle] = useState(""), [t, setT] = useState(day0 === today ? hm(start) : "09:00"), [len, setLen] = useState(30), [loose, setLoose] = useState(false);
+  const [kind, setKind] = useState<"block" | "remind">("block"), [day, setDay] = useState(day0);
   const min = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; })();
+  const tmr = addDays(today, 1), dayWord = day === today ? "today" : day === tmr ? "tomorrow" : new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
+  const ok = !!title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today && (loose || min != null);
   return (
-    <form className="dv-planform" onSubmit={(e) => { e.preventDefault(); if (title.trim() && (loose || min != null)) onAdd(title.trim(), loose ? null : min, len); }}>
-      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What: thesis, gym, call mum…" aria-label="What to plan" maxLength={80} />
-      <div className="dv-planrow">
-        {/* PLAN 241: or no set time — it waits in No set time till you start it or give it a time */}
-        <button type="button" className="yd-loose" aria-pressed={loose} onClick={() => setLoose(!loose)}>{loose ? "No set time" : "Any time"}</button>
-        {!loose && <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="Starts at" />}
-        <div className="dv-lens" role="radiogroup" aria-label="How long">{[15, 30, 45, 60, 90, 120].map((l) => <button key={l} type="button" role="radio" aria-checked={len === l} onClick={() => setLen(l)}>{l < 60 ? `${l}m` : `${l / 60}h`.replace(".5h", "½h")}</button>)}</div>
+    <form className="dv-planform" onSubmit={(e) => { e.preventDefault(); if (!ok) return; if (kind === "remind") onRemind(title.trim(), day, loose ? null : min); else onAdd(title.trim(), loose ? null : min, len, day); }}>
+      <div className="yd-kind" role="radiogroup" aria-label="Plan a">
+        <button type="button" role="radio" aria-checked={kind === "block"} onClick={() => setKind("block")}>Block</button>
+        <button type="button" role="radio" aria-checked={kind === "remind"} onClick={() => setKind("remind")}>Reminder</button>
       </div>
-      <div className="dv-btns"><button type="submit" className="pill-btn hi" disabled={!title.trim() || (!loose && min == null)}>{loose ? "Add to No set time" : "Add to the day"}</button><button type="button" className="pill-btn" onClick={onClose}>Cancel</button></div>
+      <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "remind" ? "Remind me to… call the bank, buy oats" : "What: thesis, gym, call mum…"} aria-label={kind === "remind" ? "Remind me to" : "What to plan"} maxLength={kind === "remind" ? 240 : 80} />
+      <div className="dv-planrow yd-days" role="group" aria-label="Which day">
+        <button type="button" aria-pressed={day === today} onClick={() => setDay(today)}>Today</button>
+        <button type="button" aria-pressed={day === tmr} onClick={() => setDay(tmr)}>Tomorrow</button>
+        <input type="date" value={day} min={today} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
+      </div>
+      <div className="dv-planrow">
+        {/* PLAN 241: or no set time — a block waits in No set time; a reminder with no time comes in the morning */}
+        <button type="button" className="yd-loose" aria-pressed={loose} onClick={() => setLoose(!loose)}>{loose ? (kind === "remind" ? "Any time that day" : "No set time") : "At a time"}</button>
+        {!loose && <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="Starts at" />}
+        {kind === "block" && <div className="dv-lens" role="radiogroup" aria-label="How long">{[15, 30, 45, 60, 90, 120].map((l) => <button key={l} type="button" role="radio" aria-checked={len === l} onClick={() => setLen(l)}>{l < 60 ? `${l}m` : `${l / 60}h`.replace(".5h", "½h")}</button>)}</div>}
+      </div>
+      <div className="dv-btns"><button type="submit" className="pill-btn hi" disabled={!ok}>{kind === "remind" ? `Remind me ${dayWord}` : loose ? (day === today ? "Add to No set time" : `Add to ${dayWord}, no set time`) : day === today ? "Add to the day" : `Add to ${dayWord}`}</button><button type="button" className="pill-btn" onClick={onClose}>Cancel</button></div>
     </form>
   );
 }

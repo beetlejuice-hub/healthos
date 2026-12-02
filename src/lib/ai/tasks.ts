@@ -684,7 +684,7 @@ export type AiAnswer<T extends Task> = T extends "describe" ? { items: Described
  * words — "(no-credit)" — so a screenshot says exactly which.
  */
 export const AI_ERRORS = {
-  "no-credit": "The Anthropic account is out of credit — top it up in the Anthropic console, under Billing. Nothing AI works until then.",
+  "no-credit": "Your Mac didn't pick this up, so it went to the API key — and that account (console.anthropic.com → Billing) has no credit. Your Claude plan is separate: it only answers through the Mac, so wake the Mac or top up the API.",
   "spend-limit": "The spend limit set in the Anthropic console is reached — raise it there, under Limits.",
   "bad-key": "The Anthropic key was rejected — check ANTHROPIC_API_KEY in Cloudflare.",
   "no-key": "The AI is off: add ANTHROPIC_API_KEY in Cloudflare.",

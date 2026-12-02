@@ -67,7 +67,7 @@ const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(
   const t = flat(await bw.innerText().catch(() => ''));
   check(`the card: 3 of 5 off, 2nd morning (${t.slice(0, 160)})`, await bw.getAttribute('data-off') === '3' && /3 of 5 off · 2nd morning/i.test(t) && /Your body looks like it's working on something — resting heart rate, HRV and skin temperature are off your usual, 2 mornings running\./.test(t));
   const off = await bw.locator('li.off').evaluateAll((l) => l.map((e) => e.dataset.id).sort().join(','));
-  check(`marked off: resting heart rate, HRV, skin (${off}); breathing, oxygen usual`, off === 'hrv,rhr,skin' && /Breathing usual/.test(t) && /Blood oxygen usual/.test(t));
+  check(`marked off: resting heart rate, HRV, skin (${off}); breathing, oxygen usual`, off === 'hrv,rhr,skin' && /Breathing\s*[\d.]+\/min\s*usual [\d.]+\/min/.test(t) && /Blood oxygen\s*\d+ %\s*usual \d+ %/.test(t) && /Resting heart rate\s*\d+ bpm\s*\+\d+ bpm vs usual/.test(t));
   check(`its record on you (${flat(await bw.locator('.bw-track').innerText().catch(() => ''))})`, /Its record on you: It showed up 3 times before: 2 before you logged feeling ill, 1 after drinks, a big day or a short night\. Of the 2 times you logged feeling ill, it came first twice\./.test(t));
   check(`goes with: yesterday evening's 3 strong beers = 4 standard drinks (${flat(await bw.locator('.bw-why').innerText().catch(() => ''))})`, /Goes with: 4 drinks the evening before/.test(t));
   await bw.getByRole('button', { name: 'No, fine' }).click(); await pg.waitForTimeout(300);

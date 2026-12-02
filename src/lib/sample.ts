@@ -48,7 +48,8 @@ export function makeSample(now = Date.now(), days = 60, o: { effects?: boolean; 
   let split = 0, prevProtein: number | null = null;
   const clamp = (v: number) => Math.max(1, Math.min(10, Math.round(v)));
   for (let k = days; k >= 1; k--) {
-    const base = today - k * DAY, dow = new Date(base).getDay(), t = (h: number, m = 0, jitter = 0) => base + (h * 60 + m + g() * jitter) * MIN;
+    // local midnight k days back (not k × 24 h: across a clock change that lands an hour off, PLAN 242)
+    const base = startOfDay(today - k * DAY + 12 * 60 * MIN), dow = new Date(base).getDay(), t = (h: number, m = 0, jitter = 0) => base + (h * 60 + m + g() * jitter) * MIN;
     const prog = (days - k) / days, yProtein = prevProtein;
     // the morning's rating of last night: caffeine left at 23:00 and the evening's alcohol pull it down (most mornings rated)
     if (r() < .88) {

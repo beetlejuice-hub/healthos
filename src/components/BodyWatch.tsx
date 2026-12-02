@@ -8,6 +8,14 @@
 import { act, getState } from "../lib/store";
 import { useBodyWatch, watchKey } from "./useBodyWatch";
 import { Fold } from "./Folds";
+import { NIGHT } from "../lib/nightcheck";
+import type { WatchSignal } from "../lib/bodywatch";
+
+/** The number itself, not just "usual" (owner, 2 Dec: "do not just say usual, say the number too"). */
+const num = (s: WatchSignal, v: number) => {
+  const [unit, dp] = s.id === "rhr" ? [" bpm", 0] : s.id === "hrv" ? [" ms", 0] : [NIGHT[s.id].unit, NIGHT[s.id].dp];
+  return `${dp ? v.toFixed(dp) : Math.round(v)}${unit}`;
+};
 
 const STEP = { rhr: 3, hrv: 10, skin: 0.5, breath: 1, spo2: 1.5 } as const;
 
@@ -40,7 +48,7 @@ export function BodyWatch({ now }: { now: number }) {
           <li key={s.id} data-id={s.id} className={bad ? "off" : ""}>
             <span>{s.name}</span>
             <span className="bw-bar" aria-hidden="true"><i style={right ? { left: "50%", width: `${size}%` } : { right: "50%", width: `${size}%` }} /></span>
-            <b>{bad ? s.say : "usual"}</b>
+            <b>{num(s, s.value)}<small>{bad ? `${s.say} vs usual` : `usual ${num(s, s.usual)}`}</small></b>
           </li>
         );
       })}</ul>

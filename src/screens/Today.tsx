@@ -233,7 +233,7 @@ export function Today() {
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
       {storyOpen && story.length >= 2 && <WeekStory cards={story} onClose={() => { setStoryOpen(false); if (location.hash === "#today/story") history.replaceState(null, "", "#today"); }} />}
 
-      <Status kcal={totals.kcal} goalKcal={s.goals.kcal} protein={totals.p} goalP={s.goals.p} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} bed={bed} stack={stack} opened={opened} onTile={tile} />
+      <Status kcal={totals.kcal} goalKcal={s.goals.kcal} protein={totals.p} goalP={s.goals.p} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} bed={bed} opened={opened} onTile={tile} />
       {opened === "stack" && <Stack now={now} onClose={close} />}
       {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
       {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}

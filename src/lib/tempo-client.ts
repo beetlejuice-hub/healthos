@@ -19,6 +19,7 @@ import { splitPartial, nextGap, rootOf, workedMin } from "./tasklog";
 import { dueOn, habitPatch, newHabitRow, recOf, rowFor, settingsOf, settingsRow, type HabitDraft, type Rec, type TempoSettings } from "./tempohabits";
 import { addDays, localDay } from "./time";
 import { reflowAfter } from "./dayflow";
+import { reminderOf, type Reminder } from "./reminders";
 
 export const TEMPO = {
   url: import.meta.env.VITE_TEMPO_URL || "https://kimgduafvfmyrgxskqiu.supabase.co",
@@ -34,7 +35,11 @@ const tempo = () => (client ??= createClient(TEMPO.url, TEMPO.key, { auth: { per
 export type DayShift = { at: number; moved: { title: string; to: number }[]; off: string[] };
 export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?: string; items: TempoItem[]; intervals?: TempoInterval[]; at?: number; error?: string; shift?: DayShift;
   /** No set time (PLAN 241): tasks from earlier days or none, waiting for a slot — Tempo's own list. */
-  waiting?: TempoItem[] };
+  waiting?: TempoItem[];
+  /** PLAN 240 item 4: the last week's one-off blocks left planned with a time (the rollover, shown under Missed). */
+  left?: TempoItem[];
+  /** PLAN 240 item 5: Tempo's reminders not ticked (and ticked in the last day, for undo), and the next 7 days' plan. */
+  reminders?: Reminder[]; ahead?: TempoItem[] };
 let state: TempoDayState = { status: "loading", items: [] };
 let madeFor = "";
 const subs = new Set<(s: TempoDayState) => void>();
@@ -80,7 +85,17 @@ export async function refreshTempo(now = Date.now()): Promise<void> {
     if (parents.length) { const ps = await tempo().from("items").select("id,recurrence_id").in("id", parents); habitRoots = new Set(((ps.data ?? []) as { id: string; recurrence_id: string | null }[]).filter((x) => x.recurrence_id).map((x) => x.id)); }
     waiting = rows.filter((r) => !(typeof r.parent_id === "string" && habitRoots.has(r.parent_id))).map(fromRow);
   }
-  set({ status: "ok", email: session.user.email, items, intervals, waiting, at: now, ...(state.shift && now - state.shift.at < SHIFT_MS ? { shift: state.shift } : {}) });
+  // the rollover: the last 7 days' one-off blocks still planned with a time; the next 7 days; the reminders (PLAN 240)
+  const [l, a, rm] = await Promise.all([
+    tempo().from("items").select(cols).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).not("start_min", "is", null).gte("day", addDays(day, -7)).lt("day", day),
+    tempo().from("items").select(cols).eq("state", "planned").neq("kind", "buffer").gt("day", day).lte("day", addDays(day, 7)),
+    tempo().from("reminders").select("id,text,day,time_min,done_at").or(`done_at.is.null,done_at.gte.${new Date(now - 86_400_000).toISOString()}`).order("day"),
+  ]);
+  const inRange = (from: string, to: string) => (r: Record<string, unknown>) => typeof r.day === "string" && r.day >= from && r.day <= to;
+  const left = l.error ? state.left ?? [] : ((l.data ?? []) as Record<string, unknown>[]).filter(inRange(addDays(day, -7), addDays(day, -1))).filter((r) => r.start_min != null && r.state === "planned").map(fromRow);
+  const ahead = a.error ? state.ahead ?? [] : ((a.data ?? []) as Record<string, unknown>[]).filter(inRange(addDays(day, 1), addDays(day, 7))).filter((r) => r.state === "planned").map(fromRow);
+  const reminders = rm.error ? state.reminders ?? [] : ((rm.data ?? []) as Record<string, unknown>[]).map(reminderOf);
+  set({ status: "ok", email: session.user.email, items, intervals, waiting, left, ahead, reminders, at: now, ...(state.shift && now - state.shift.at < SHIFT_MS ? { shift: state.shift } : {}) });
 }
 
 /* ------------------------------------------------------------------ the re-flow (PLAN 241) */
@@ -166,14 +181,17 @@ export async function tempoStart(item: TempoItem, at = new Date()): Promise<void
   const wasRunning = state.items.some((i) => i.state === "running" && i.id !== item.id);
   await stopRunning(at, item.id, item.dur);
   if (wasRunning) await refreshTempo(at.getTime()); // the paused one's rest is placed now: re-flow around it
-  const nowMin = nowMinOf(at), moved = item.start == null || nowMin < item.start || nowMin - item.start >= 5;
+  // one left from an earlier day (Missed, PLAN 240) comes to today, like one with no time
+  const today = localDay(at.getTime()), other = !!item.day && item.day !== today && item.start != null;
+  const nowMin = nowMinOf(at), moved = other || item.start == null || nowMin < item.start || nowMin - item.start >= 5;
   const patch: Record<string, unknown> = { state: "running", actual_start: at.toISOString(), actual_end: null };
-  if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur, day: localDay(at.getTime()) });
+  if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur, day: today });
+  else if (other) Object.assign(patch, { start_min: nowMin, day: today });
   else if (moved) patch.start_min = nowMin;
   const { error } = await tempo().from("items").update(patch).eq("id", item.id);
   if (error) throw error;
   await openWork(item.id, at, uid);
-  if (moved) await reflow(withIt(item), item.id, nowMin, item.dur, at);
+  if (moved) await reflow(withIt(other ? { ...item, start: null } : item), item.id, nowMin, item.dur, at);
   await refreshTempo(at.getTime());
 }
 
@@ -418,6 +436,28 @@ export async function tempoFixTimes(it: TempoItem, from: number, to: number): Pr
 }
 export async function tempoUnskip(it: TempoItem): Promise<void> { await patch(it.id, { state: "planned" }); await refreshTempo(); }
 /** To tomorrow, without a time (Tempo's strip places it). */
+/* ------------------------------------------------------------------ reminders (PLAN 240 item 5) */
+
+export async function tempoRemind(text: string, day: string, timeMin: number | null): Promise<void> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const { error } = await tempo().from("reminders").insert({ user_id: uid, text: text.trim(), day, time_min: timeMin });
+  if (error) throw error;
+  await refreshTempo();
+}
+/** Ticked (or un-ticked: null). */
+export async function tempoRemindDone(id: string, done: boolean): Promise<void> {
+  const { error } = await tempo().from("reminders").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
+  if (error) throw error;
+  await refreshTempo();
+}
+export async function tempoRemindDay(id: string, day: string): Promise<void> {
+  const { error } = await tempo().from("reminders").update({ day }).eq("id", id);
+  if (error) throw error;
+  await refreshTempo();
+}
+/** A missed one dropped: skipped, as Tempo's Drop. */
+export async function tempoDrop(it: TempoItem): Promise<void> { await patch(it.id, { state: "skipped" }); await refreshTempo(); }
+
 export async function tempoTomorrow(it: TempoItem, today = localDay(Date.now())): Promise<void> { await patch(it.id, { day: addDays(today, 1), start_min: null, plan_start_min: null, state: "planned" }); await refreshTempo(); }
 export async function tempoLength(it: TempoItem, dur: number): Promise<void> { await patch(it.id, { dur_min: dur, plan_dur_min: dur }); await refreshTempo(); }
 export async function tempoRename(it: TempoItem, title: string, category?: string): Promise<void> { await patch(it.id, { title: title.trim(), ...(category ? { category } : {}) }); await refreshTempo(); }

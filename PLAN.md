@@ -4665,7 +4665,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    oldest cut first past ~7k characters) and reads it on its own when there are 200+ new characters and 12 h have
    passed (or "Read it now"), as a chat call (so through the Mac when it's on); what it noticed shows at the top.
    REVAMP-PROMPT.md: the hand-off for a modern, more usable look across the app (Today first).
-240. [ ] **Tempo retires into HealthOS** (owner, 2 Dec: "tempo should be retired i think if its inside healthis"). Tempo
+240. [x] **Tempo retires into HealthOS** (owner, 2 Dec: "tempo should be retired i think if its inside healthis"). Tempo
    stays deployed as the database (its Supabase) and a fallback; no new Tempo features. What HealthOS still lacks, in
    this order:
    1. The re-flow (Tempo's lib/cascade + lib/rehome): a run that goes long, a late start or a long break moves the rest
@@ -4692,3 +4692,34 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - The connector: healthos_today leads with the band's nights/RHR/HRV newer than the app's snapshot (3).
    Next: the look back — "where i slacked the most, if i was really productive or just performative": planned vs done,
    flow and phone inside blocks, by day and week. Brainstorm first. Then 240's 4–5 (missed blocks, rollover, reminders).
+
+242. [x] **Missed, rollover, reminders, plan any day; tiles; local TZ** (owner, 2 Dec: "do 1, 2, 3, 4"). Done 2 Dec:
+   - 240's 4: Missed on Today — blocks whose time passed unstarted, red on the day line, + the last 7 days' one-off
+     leftovers; two shown, the rest a tap away; Do it now / I did it / Tomorrow / Drop (lib/missed, DayPlan).
+   - 240's 5: Tempo's reminders on Today (tick, Tomorrow) and pushed at their time (push/remind); + Plan is a Block or a
+     Reminder, on Today / Tomorrow / any date; Coming up folds the next 7 days with a "+" per day. e2e/dayplan.
+   - Status tiles no longer repeat kcal and the stack (the Pad has them); Pad shows cups, meals, drinks.
+   - Local-only failures fixed: DST in sleep's weekend shift and the sample data; ControlOrMeta+a in three e2e suites.
+   - The look back: prototypes/lookback.html, from the real 19 Nov – 1 Dec — waiting on the owner's yes. Proposed:
+     Insights → Week: planned vs done strip + one line per day; real or busy (timed work / things made / routines ticked
+     vs last week); where it leaks by part of day; "never happens" blocks with Move / Drop; not logged ≠ slacked; one
+     Sunday 20:00 push.
+
+243. [ ] **Owner's notes, 2 Dec evening** (his words: "LOOK AT THESE AFTER FINISHED W OTHER STUFF"):
+   - The arch: "spend a whole session reimagining this, redesigning, different ideas and styles".
+   - AI: "why we cant have instant response from claude when asking smthg in app. like i cant understand how does it
+     work for apps like flipperbot or second brain but not ts".
+   - Up next card: "ts looks shit, whats the timer for??" + "pls make a page for tasks like an edit page we had in
+     tempo, where i can quickly edit things like length, category, etc. rn this feels rushed and out of place pls make
+     it better and easier to use".
+   - Log tiles: "lets brink back the old small icons i think and for coffe it should show how much mg is in me…".
+   - "lets make new prototypes for home page, rethink all of it" · "rethink this whole integration, how it sohuld work
+     etc" · "the body watch should show more info, and do not just say usual, say the number too".
+   - Today: "i think this can be removed. we should focus more on the actually useful info, and things that are
+     interactive and actually have a purpose, leave just these on page, and make it look good and visual".
+   - "Out of credit" shown while the account has credit: "YOU CLEARLY HAVE CREDITS STILL!"
+   Done 2 Dec: Body watch rows show the number and the usual ("52 bpm · usual 54"); the no-credit message says the Mac
+   didn't pick it up and the API key's account (not the Claude plan) has no credit. Prototypes for the rest:
+   prototypes/home-rethink.html (A dial · B sentence + the day from now, gaps you fill · C gauges + a deck; Up next
+   without the timer chips; the edit sheet) — waiting on his pick. Instant AI: the bridge polls every 3–8 s and starts
+   a fresh `claude -p` (Sonnet, web on) per ask; flipperbot's quick jobs run Haiku on the Mac you're at.

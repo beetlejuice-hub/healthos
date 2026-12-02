@@ -26,7 +26,7 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   await pg.goto(APP + '#workout'); await pg.reload(); await pg.waitForSelector('.tile.cur');
   const skip = pg.getByRole('button', { name: 'Skip warm-up' }); if (await skip.count()) { await skip.click(); await pg.waitForTimeout(150); }
   const kgBox = pg.getByLabel('Weight in kg', { exact: true });
-  await kgBox.click(); await kgBox.press('Control+a'); await pg.keyboard.type('315', { delay: 30 });
+  await kgBox.click(); await kgBox.press('ControlOrMeta+a'); await pg.keyboard.type('315', { delay: 30 });
   await pg.getByRole('button', { name: 'Log set' }).click(); await pg.waitForTimeout(200);
   const g = pg.locator('.tile.cur .guard');
   check(`315 kg: asked once, with the likely fix (${(await g.innerText().catch(() => '')).replace(/\s+/g, ' ')})`, /315 kg — far above your best on this \(31 kg\)\. Did you mean 31\.5 kg\?/.test(await g.innerText().catch(() => '')));

@@ -32,7 +32,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const l1 = await lbl();
   check(`DB bench: "kg total", not "per dumbbell" — and the pair for the rack (${l1})`, /^kg total · 2 × \d/i.test(l1) && !/per dumbbell/i.test(l1));
   // 141: typed like on his phone, a key at a time
-  await kgBox.click(); await kgBox.press('Control+a'); await pg.keyboard.type('40,5', { delay: 40 });
+  await kgBox.click(); await kgBox.press('ControlOrMeta+a'); await pg.keyboard.type('40,5', { delay: 40 });
   check(`"40,5" stays "40,5" while typed (${await kgBox.inputValue()})`, await kgBox.inputValue() === '40,5');
   check(`…and the pair follows: 2 × 20.25 (${await lbl()})`, /2 × 20\.25/.test(await lbl()));
   await pg.locator('.tile.cur').screenshot({ path: OUT + 'workoutfix-db.png' });
@@ -42,14 +42,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const vol = (await pg.locator('.tile', { hasText: 'Volume' }).first().innerText()).replace(/\s+/g, ' ');
   check(`kg lifted counts it once: 40.5 × 8 = 324, not 648 (${vol})`, /Volume 324 ?kg/i.test(vol));
   // the dot works too, and + still steps from there
-  await kgBox.click(); await kgBox.press('Control+a'); await pg.keyboard.type('42.5', { delay: 40 });
+  await kgBox.click(); await kgBox.press('ControlOrMeta+a'); await pg.keyboard.type('42.5', { delay: 40 });
   check(`a dot works too (${await kgBox.inputValue()})`, await kgBox.inputValue() === '42.5');
 
   await pg.locator('.tile.plan').getByRole('button', { name: 'Lateral raise' }).click(); await pg.waitForTimeout(200); await skip();
   const l2 = await lbl();
   check(`lateral raise: also the total, with its pair (${l2})`, /^kg total · 2 × \d/i.test(l2));
   await pg.locator('.tile.plan').getByRole('button', { name: 'Goblet squat' }).click(); await pg.waitForTimeout(200); await skip();
-  await kgBox.click(); await kgBox.press('Control+a'); await pg.keyboard.type('24', { delay: 30 });
+  await kgBox.click(); await kgBox.press('ControlOrMeta+a'); await pg.keyboard.type('24', { delay: 30 });
   const l3 = await lbl();
   check(`goblet squat, one dumbbell: the total, no "2 ×" (${l3})`, /^kg total$/i.test(l3));
 

@@ -147,7 +147,9 @@ export function regularityByDay(ns: Night[], window = 7): Record<string, number>
 
 /** Friday and Saturday nights against the rest: how much later the middle of your sleep falls, in minutes. Null if either side has under 2. */
 export function weekendShift(ns: Night[]): number | null {
-  const mid = (n: Night) => clockH((n.onset + n.wake) / 2, n.eve) * 60;
+  // the middle on the clock, not in elapsed time: the night the clocks change is an hour longer or shorter, and would
+  // pull its middle 30 min off (PLAN 242: it made the weekend shift 56 min, not 60, in a month with a DST night)
+  const mid = (n: Night) => ((clockH(n.onset, n.eve) + clockH(n.wake, n.eve)) / 2) * 60;
   const wk = ns.filter((n) => [5, 6].includes(new Date(atMinute(n.eve, 720)).getDay())), wd = ns.filter((n) => !wk.includes(n));
   if (wk.length < 2 || wd.length < 2) return null;
   const m = (a: Night[]) => a.reduce((s, n) => s + mid(n), 0) / a.length;

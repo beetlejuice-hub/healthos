@@ -30,13 +30,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('07:45: the Now card is "Start the day"', /Start the day/i.test(await pg.locator('.t2-now').innerText()) && await pg.locator('.t2-now.m-morning').count() === 1);
   check('…and asks about last night\'s sleep', await pg.locator('.t2-now #feel [role=slider][data-name="sleep"]').count() === 1);
   check('six buttons, always in this order', JSON.stringify(await pg.locator('.t2-pad button b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
-  check('four numbers on top', (await pg.locator('.t2-tile').count()) === 4 && /kcal[\s\S]*2,600[\s\S]*left today/i.test(await tile(pg, 'kcal')));
+  // PLAN 242 ("do 2"): the stack's count only on its log tile, so no number shows twice
+  check('three numbers on top, the stack not repeated', (await pg.locator('.t2-tile').count()) === 3 && (await pg.locator('.t2-tile', { hasText: 'Stack' }).count()) === 0 && /kcal[\s\S]*2,600[\s\S]*left today/i.test(await tile(pg, 'kcal')));
   check('07:45: nothing scrolls sideways', !(await sideways(pg)));
   check('no readiness line (owner, 28 Oct: cut)', await pg.locator('.rd').count() === 0);
   // Today A: no detail cards until a tile is tapped; the card opens right under the tiles, one at a time; a second tap or
   // its head closes it
   const cards = () => pg.locator('#stack, #caffeine, #fuel').count();
-  const tap = async (id) => { await pg.locator(`.t2-tile[data-card="${id}"]`).first().click(); await pg.waitForTimeout(150); };
+  const tap = async (id) => { await pg.locator(id === 'stack' ? '.t2-pad .p-stack' : `.t2-tile[data-card="${id}"]`).first().click(); await pg.waitForTimeout(150); };
   check('no detail cards until a tile is tapped', await cards() === 0);
   await tap('fuel');
   const under = (id) => pg.evaluate((id) => { const s = document.querySelector('.t2-status'), c = document.getElementById(id), p = document.querySelector('.t2-pad'); return !!c && !!(s.compareDocumentPosition(c) & 4) && !!(p.compareDocumentPosition(c) & 4); }, id);
@@ -96,9 +97,10 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.setViewportSize({ width: 390, height: 844 });
   await tap('stack');
   check('the check-in is not repeated as a "Rate it" ask', !/How was today|Rate it/.test(await fy.evaluate((e) => e.textContent)));
-  const before = await tile(pg, 'Stack');
+  const stackTile = () => pg.locator('.t2-pad .p-stack').getAttribute('aria-label');
+  const before = await stackTile();
   await brow.getByRole('button', { name: 'Took all' }).click(); await pg.waitForTimeout(200);
-  check(`ticking the stack moves its number (${before.replace(/\s+/g, ' ')} → ${(await tile(pg, 'Stack')).replace(/\s+/g, ' ')})`, /Stack\s*0\s*\/\s*3/i.test(before) && /Stack\s*2\s*\/\s*3/i.test(await tile(pg, 'Stack')));
+  check(`ticking the stack moves its number (${before} → ${await stackTile()})`, /0 of 3 taken/.test(before) && /2 of 3 taken/.test(await stackTile()));
   check(`…the brief says it's taken, in place (${(await brow.innerText()).replace(/\s+/g, ' ')})`, /✓ Taken/.test(await brow.innerText()));
   const n = total; // the stack wasn't one of For you's
   check(`…and For you is as it was (${await count()})`, await count() === `For you · 1 of ${n}` && await visible() === 1 && /Saffron/.test(await cur.innerText()));

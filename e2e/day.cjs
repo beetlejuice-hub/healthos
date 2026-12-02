@@ -114,7 +114,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.clock.setFixedTime(new Date('2026-12-01T11:05:00')); await pg.waitForTimeout(100);
   await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
-  if ((await pg.locator('.yd-fold').getAttribute('aria-expanded')) !== 'true') await pg.locator('.yd-fold').click();
+  if ((await pg.locator('.yd-fold', { hasText: 'The day' }).getAttribute('aria-expanded')) !== 'true') await pg.locator('.yd-fold', { hasText: 'The day' }).click();
   const line = await pg.locator('.dv-line').innerText();
   check('the day line: gym, deep work with "focus 7 after", walk, lunch and the habit to come', /Gym/.test(line) && /Deep work[\s\S]*focus 7 after/.test(line) && /Walk/.test(line) && /Lunch/.test(line) && /Evening walk/.test(line));
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
