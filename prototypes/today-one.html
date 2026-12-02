@@ -1,0 +1,286 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today, one page — two ways</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0f1012; --card:#1a1c20; --card2:#23262b; --line:#ffffff12; --ink:#f3f3f1; --ink2:#a2a4a9; --dim:#7c7f86;
+ --health:#7fd1b0; --rest:#b9a3e8; --admin:#e6c26a; --edu:#ef9f7c; --work:#a8c0ff; --now:#f6c35b; --miss:#ff5d5d; --ok:#a8dcc0;
+ --f:"Barlow",system-ui,sans-serif; --fc:"Barlow Condensed","Arial Narrow",sans-serif; }
+* { box-sizing:border-box; } body { margin:0; background:#08090a; color:var(--ink); font-family:var(--f); padding:28px 18px 60px; }
+.page { max-width:1700px; margin:0 auto; }
+h1.t { font:700 26px var(--f); margin:0 0 6px; } .lede { color:var(--ink2); font-size:15px; line-height:1.5; max-width:980px; margin:0 0 8px; } .lede q { color:var(--ink); font-style:italic; }
+.dir { margin:34px 0 10px; } .dir h2 { font:700 21px var(--f); margin:0 0 4px; } .dir h2 b { color:var(--now); margin-right:8px; } .dir p { color:var(--ink2); margin:0; font-size:14.5px; line-height:1.5; max-width:980px; }
+.row { display:flex; gap:26px; flex-wrap:wrap; align-items:flex-start; }
+.col { width:390px; } .col > h3 { font:600 14px var(--f); color:var(--ink2); margin:0 0 8px; letter-spacing:.02em; }
+.phone { background:var(--bg); border-radius:30px; padding:16px 16px 0; border:1px solid #ffffff14; overflow:hidden; }
+button { font-family:var(--f); cursor:pointer; }
+
+/* ---------- shared bits: ONE type scale, ONE row anatomy, ONE button set ---------- */
+.top { display:flex; align-items:flex-end; justify-content:space-between; margin:2px 2px 14px; }
+.top small { display:block; font-size:12.5px; color:var(--ink2); font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+.top b { font:700 34px/1 var(--fc); text-transform:uppercase; letter-spacing:.01em; }
+.top nav { display:flex; gap:6px; } .top nav span { font-size:12.5px; font-weight:600; color:var(--ink2); padding:7px 11px; border-radius:999px; background:var(--card); }
+.lab { font-size:11.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); }
+.btn { border:0; border-radius:999px; height:42px; padding:0 18px; font-size:15px; font-weight:700; background:var(--card2); color:var(--ink); }
+.btn.hi { background:var(--ink); color:#111; } .btn.sm { height:32px; padding:0 13px; font-size:13.5px; } .btn.ghost { background:transparent; color:var(--ink2); padding:0 6px; }
+.dot { width:9px; height:9px; border-radius:50%; flex:none; }
+.chip { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:999px; background:var(--card2); font-size:13.5px; font-weight:600; color:var(--ink); border:0; white-space:nowrap; }
+.chip i { font-style:normal; color:var(--ink2); font-weight:500; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; }
+.tabs { display:flex; justify-content:space-around; margin:18px -16px 0; padding:10px 6px 16px; border-top:1px solid var(--line); font-size:12px; color:var(--dim); font-weight:600; } .tabs span:first-child { color:var(--ink); }
+
+/* the hero: the only raised card on the page */
+.hero { border-radius:22px; padding:16px; background:linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, #1d1f23), #191b1f 70%); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent); display:grid; gap:10px; }
+.hero .hd { display:flex; justify-content:space-between; align-items:center; } .hero .hd .lab { color:color-mix(in srgb, var(--c) 70%, var(--ink2)); }
+.hero h1 { margin:0; font:700 23px/1.15 var(--f); }
+.hero .meta { color:var(--ink2); font-size:14px; line-height:1.35; } .hero .meta em { color:var(--miss); font-style:normal; }
+.hero .acts { display:flex; gap:8px; } .hero .acts .btn { flex:1; }
+.hero .or { display:flex; gap:6px; overflow:hidden; } .hero .or .chip { background:#ffffff0d; }
+.big { display:flex; align-items:baseline; gap:10px; } .big b { font:700 46px/1 var(--fc); letter-spacing:.01em; } .big span { color:var(--ink2); font-size:14px; }
+.bar { height:6px; border-radius:6px; background:#ffffff14; overflow:hidden; } .bar i { display:block; height:100%; background:var(--c); border-radius:6px; }
+.small { display:flex; justify-content:space-between; font-size:13.5px; font-weight:600; color:var(--ink2); padding:0 4px; }
+
+/* sections: label left, one action right, hairline above — that's the whole system */
+.sec { border-top:1px solid var(--line); padding:14px 2px 4px; margin-top:14px; display:grid; gap:10px; }
+.sec > .sh { display:flex; justify-content:space-between; align-items:center; } .sec > .sh a { font-size:13px; font-weight:600; color:var(--ink2); }
+.rowi { display:flex; align-items:center; gap:12px; min-height:48px; }
+.rowi .tx { flex:1; min-width:0; } .rowi .tx b { display:block; font-size:15.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .rowi .tx small { color:var(--ink2); font-size:13px; }
+.rowi + .rowi { border-top:1px solid #ffffff08; }
+
+/* the gap question */
+.gap { border-radius:16px; padding:12px; background:repeating-linear-gradient(135deg, #ffffff05 0 6px, transparent 6px 12px); box-shadow:inset 0 0 0 1px #ffffff14; display:grid; gap:9px; }
+.gap .q { display:flex; justify-content:space-between; align-items:center; gap:8px; } .gap .q b { font-size:15px; } .gap .q b span { color:var(--ink2); font-weight:500; }
+
+/* numbers: one row of tiles (replaces the bars card AND the icon row) */
+.tiles { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+.tile { background:var(--card); border-radius:14px; padding:9px 8px 8px; display:grid; gap:5px; position:relative; }
+.tile b { font:700 19px/1 var(--fc); } .tile b small { font:600 11px var(--f); color:var(--ink2); margin-left:1px; }
+.tile span { font-size:11px; color:var(--ink2); font-weight:600; } .tile .bar { height:4px; }
+.tile[data-warn] b { color:var(--now); }
+.tile::after { content:"+"; position:absolute; top:5px; right:7px; font-size:13px; color:var(--dim); font-weight:700; }
+
+/* check-in in one row */
+.feel { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
+.feel button { border:0; background:var(--card); border-radius:12px; height:44px; color:var(--ink2); font-size:13px; font-weight:600; display:grid; place-items:center; line-height:1.1; }
+.feel button b { color:var(--ink); font-size:15px; display:block; }
+
+/* A: the day as a ribbon */
+.rib { position:relative; height:34px; border-radius:10px; background:var(--card); overflow:hidden; }
+.rib i { position:absolute; top:6px; bottom:6px; border-radius:5px; background:var(--c); }
+.rib i.pl { background:transparent; box-shadow:inset 0 0 0 1.5px var(--c); opacity:.8; }
+.rib i.gp { background:repeating-linear-gradient(135deg, #ffffff22 0 3px, transparent 3px 7px); }
+.rib .nw { position:absolute; top:0; bottom:0; width:2px; background:var(--now); box-shadow:0 0 8px var(--now); }
+.ribt { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); font-weight:600; padding:0 2px; margin-top:-4px; }
+.dayl { display:grid; gap:2px; font-size:14px; }
+.dayl div { display:flex; gap:10px; align-items:center; min-height:30px; } .dayl time { width:42px; color:var(--ink2); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+.dayl .d { color:var(--dim); text-decoration:none; } .dayl .ck { color:var(--ok); font-weight:700; width:14px; } .dayl .len { margin-left:auto; color:var(--dim); font-size:12.5px; }
+
+/* B: the spine */
+.strip { display:flex; justify-content:space-between; background:var(--card); border-radius:16px; padding:10px 12px; margin-bottom:14px; }
+.strip div { display:grid; gap:4px; justify-items:start; } .strip b { font:700 18px/1 var(--fc); } .strip b small { font:600 11px var(--f); color:var(--ink2); } .strip span { font-size:11px; color:var(--ink2); font-weight:600; }
+.strip .bar { width:52px; height:4px; } .strip div[data-warn] b { color:var(--now); }
+.spine { position:relative; display:grid; gap:0; padding-left:52px; }
+.spine::before { content:""; position:absolute; left:43px; top:4px; bottom:4px; width:2px; background:#ffffff12; border-radius:2px; }
+.st { position:relative; padding:5px 0; }
+.st > time { position:absolute; left:-52px; top:9px; width:38px; text-align:right; font-size:12.5px; color:var(--ink2); font-weight:600; font-variant-numeric:tabular-nums; }
+.st::before { content:""; position:absolute; left:-12px; top:12px; width:8px; height:8px; border-radius:50%; background:var(--c, #555); box-shadow:0 0 0 3px var(--bg); }
+.st.done .bl { opacity:.72; } .st .bl { display:flex; align-items:center; gap:10px; min-height:36px; padding:6px 12px; border-radius:12px; background:color-mix(in srgb, var(--c) 9%, var(--card)); border-left:3px solid var(--c); }
+.st .bl b { font-size:15px; font-weight:600; flex:1; min-width:0; } .st .bl small { color:var(--ink2); font-size:12.5px; white-space:nowrap; }
+.st.plan .bl { background:transparent; box-shadow:inset 0 0 0 1px #ffffff14; border-left:3px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.st.gp::before { background:transparent; box-shadow:0 0 0 3px var(--bg), inset 0 0 0 1.5px var(--dim); }
+.st.nowp::before { background:var(--now); box-shadow:0 0 0 3px var(--bg), 0 0 12px var(--now); width:10px; height:10px; left:-13px; }
+.st.nowp > time { color:var(--now); }
+.st.free .fr { font-size:13px; color:var(--dim); padding:4px 2px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .st.free::before { display:none; }
+.ask { margin-top:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--ink2); }
+.ask .chip { height:28px; font-size:12.5px; padding:0 10px; }
+.fold { font-size:13px; color:var(--ink2); font-weight:600; padding:2px 0 10px 52px; }
+.note { margin-top:8px; display:flex; gap:8px; } .note input { flex:1; height:44px; border-radius:14px; border:0; background:var(--card); color:var(--ink); padding:0 14px; font:500 15px var(--f); } .note input::placeholder { color:var(--dim); }
+.fy .opts { display:flex; gap:6px; } .fy .opts .chip:first-child { background:var(--now); color:#111; }
+
+.why { max-width:980px; margin:36px 0 0; color:var(--ink2); font-size:15px; line-height:1.55; } .why h2 { color:var(--ink); font:700 20px var(--f); margin:0 0 8px; } .why li { margin:4px 0; } .why b { color:var(--ink); }
+</style></head><body><div class="page">
+<h1 class="t">Today, one page — two ways</h1>
+<p class="lede">Owner, 2 Dec: <q>PLS REDO THE TODAY PAGE, it looks like its put together from diff blocks, doesnt have a main style, looks cheap</q> + <q>make this a little smaller</q> (Start next) + <q>it should ask when i have gaps in the day what was i doing. i also can just skip it</q> + <q>add the day below the doing now card</q> + <q>remove how do you feel … (VERY LONG CARD)</q>. Your real Wednesday (from Tempo): Gym 15:01–18:16, nothing logged 09:48–12:28 and 12:30–15:00, the scroll at 20:15. Same colours and font as now — what changes is that there's <b>one</b> card on the page and everything else follows one rule.</p>
+<p class="lede">What's gone in both: the separate "Today so far" bars card and the row of round icons (merged into one row of numbers), the gold "now" list with its own scroll, the long "How now?" card with four sliders (one row of four taps instead; a tap opens the slider), "How do you feel?" as its own row, and the different heading styles (TODAY SO FAR / HOW NOW? / CIGARETTES / NOTES were four different looks).</p>
+
+<!-- ===================== A ===================== -->
+<div class="dir"><h2><b>A</b>One sheet</h2><p>The task card is the only box. Under it, the day as a thin ribbon (tap it for the calendar you have now), then the gap question right where it belongs. Everything below is sections on one surface: a small label, a hairline, rows that all look the same — numbers, what needs you, one question, notes.</p></div>
+<div class="row">
+
+<div class="col"><h3>18:40 · nothing running</h3><div class="phone">
+ <div class="top"><div><small>Wed 2 Dec · 18:40</small><b>Today</b></div><nav><span>Journal</span><span>Settings</span></nav></div>
+ <section class="hero" style="--c:var(--health)">
+  <div class="hd"><span class="lab">Start next · no set time</span><span class="lab" style="color:var(--dim)">1 h 35 free</span></div>
+  <h1>Wall-stare, calm mind</h1>
+  <div class="meta">10 min · <em>skipped 14 of 14</em> · fits before the scroll at 20:15</div>
+  <div class="acts"><button class="btn hi">Start · 10 min</button><button class="btn" style="flex:0 0 auto">Other</button></div>
+  <div class="or"><span class="chip"><span class="dot" style="background:var(--admin)"></span>fahordas + kinti munka <i>30m</i></span><span class="chip"><span class="dot" style="background:var(--edu)"></span>Business <i>3h</i></span></div>
+ </section>
+ <div class="sec" style="border:0;margin-top:10px;padding-top:4px">
+  <div class="sh"><span class="lab">The day · 3 done</span><a>Calendar ▾</a></div>
+  <div class="rib">
+   <i style="--c:var(--health);left:16%;width:1%"></i>
+   <i class="gp" style="left:17%;width:15%"></i>
+   <i style="--c:var(--health);left:32%;width:1%"></i>
+   <i class="gp" style="left:33%;width:15%"></i>
+   <i style="--c:var(--health);left:48%;width:19%"></i>
+   <i class="pl" style="--c:var(--edu);left:78%;width:3%"></i>
+   <i class="pl" style="--c:var(--health);left:84%;width:4.5%"></i>
+   <i class="pl" style="--c:var(--health);left:88.5%;width:3%"></i>
+   <div class="nw" style="left:70%"></div>
+  </div>
+  <div class="ribt"><span>07</span><span>10</span><span>13</span><span>16</span><span>19</span><span>22</span><span>24</span></div>
+  <div class="gap"><div class="q"><b>12:30–15:00 <span>· nothing logged</span></b><button class="btn ghost sm">Skip</button></div>
+   <div class="chips"><span class="chip">Lunch</span><span class="chip">Work</span><span class="chip">Phone</span><span class="chip">Rest</span><span class="chip">Out</span><span class="chip"><i>+ type</i></span></div></div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">So far</span><a>where you'd be by now</a></div>
+  <div class="tiles">
+   <div class="tile" data-warn style="--c:var(--now)"><b>98<small>g</small></b><div class="bar"><i style="width:61%"></i></div><span>protein</span></div>
+   <div class="tile" style="--c:var(--ok)"><b>1.8k</b><div class="bar"><i style="width:70%"></i></div><span>kcal</span></div>
+   <div class="tile" style="--c:var(--ok)"><b>11.2k</b><div class="bar"><i style="width:100%"></i></div><span>steps</span></div>
+   <div class="tile" style="--c:var(--edu)"><b>40<small>mg</small></b><div class="bar"><i style="width:20%"></i></div><span>caffeine</span></div>
+   <div class="tile" style="--c:var(--rest)"><b>3/5</b><div class="bar"><i style="width:60%"></i></div><span>stack</span></div>
+  </div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">Needs you · 3</span></div>
+  <div class="rowi"><span class="dot" style="background:var(--rest)"></span><div class="tx"><b>Evening stack</b><small>Magnesium, Ashwagandha · usually 21:00</small></div><button class="btn sm">Took all</button></div>
+  <div class="rowi"><span class="dot" style="background:var(--health)"></span><div class="tx"><b>How was the gym?</b><small>3 h 15 · Push + Quads</small></div><button class="btn sm">Rate</button></div>
+  <div class="rowi"><span class="dot" style="background:var(--now)"></span><div class="tx"><b>Cigarettes yesterday?</b><small>a quick question · 1 of 2</small></div><button class="btn sm">None</button><button class="btn sm">Some</button></div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">How you are</span><a>last: 14:02</a></div>
+  <div class="feel"><button>Energy<b>–</b></button><button>Mood<b>–</b></button><button>Focus<b>–</b></button><button>Stress<b>–</b></button></div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">Notes</span></div>
+  <div class="note"><input placeholder="Showering resets my head…"><button class="btn sm" style="height:44px">Save</button></div>
+ </div>
+ <div class="tabs"><span>Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div></div>
+
+<div class="col"><h3>20:22 · doing something — the day right under it</h3><div class="phone">
+ <div class="top"><div><small>Wed 2 Dec · 20:22</small><b>Today</b></div><nav><span>Journal</span><span>Settings</span></nav></div>
+ <section class="hero" style="--c:var(--edu)">
+  <div class="hd"><span class="lab">Doing now</span><span class="lab" style="color:var(--dim)">20:15–20:45</span></div>
+  <h1>Intentional Social Media Scroll</h1>
+  <div class="big"><b>0:23</b><span>left of 0:30 · ♥ 74</span></div>
+  <div class="bar" style="--c:var(--edu)"><i style="width:23%"></i></div>
+  <div class="acts"><button class="btn hi">Done</button><button class="btn">Not finished</button></div>
+  <div class="small"><span>Break</span><span>+10 min</span><span>Switch</span><span>Focus</span><span>Edit</span></div>
+ </section>
+ <div class="sec" style="border:0;margin-top:10px;padding-top:4px">
+  <div class="sh"><span class="lab">The day · next</span><a>Calendar ▾</a></div>
+  <div class="dayl">
+   <div><time>20:45</time><span class="dot" style="background:var(--rest)"></span>Buffer<span class="len">30 min</span></div>
+   <div><time>21:15</time><span class="dot" style="background:var(--health)"></span>Night Routine<span class="len">45 min</span></div>
+   <div><time>22:00</time><span class="dot" style="background:var(--health)"></span>Reading<span class="len">30 min</span></div>
+   <div><time>23:00</time><span class="dot" style="background:var(--supp, #c7a8f0)"></span>Bed<span class="len">caffeine then: 9 mg ✓</span></div>
+  </div>
+  <div class="chips" style="margin-top:2px"><span class="lab" style="align-self:center;margin-right:4px">No time</span><span class="chip"><span class="dot" style="background:var(--edu)"></span>Business <i>3h</i></span><span class="chip"><span class="dot" style="background:var(--health)"></span>Life <i>3h</i></span><span class="chip"><i>+1</i></span></div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">So far</span><a>where you'd be by now</a></div>
+  <div class="tiles">
+   <div class="tile" style="--c:var(--ok)"><b>142<small>g</small></b><div class="bar"><i style="width:89%"></i></div><span>protein</span></div>
+   <div class="tile" style="--c:var(--ok)"><b>2.4k</b><div class="bar"><i style="width:92%"></i></div><span>kcal</span></div>
+   <div class="tile" style="--c:var(--ok)"><b>12.0k</b><div class="bar"><i style="width:100%"></i></div><span>steps</span></div>
+   <div class="tile" style="--c:var(--edu)"><b>22<small>mg</small></b><div class="bar"><i style="width:11%"></i></div><span>caffeine</span></div>
+   <div class="tile" style="--c:var(--rest)"><b>3/5</b><div class="bar"><i style="width:60%"></i></div><span>stack</span></div>
+  </div>
+ </div>
+ <div class="sec">
+  <div class="sh"><span class="lab">Needs you · 1</span></div>
+  <div class="rowi"><span class="dot" style="background:var(--rest)"></span><div class="tx"><b>Evening stack</b><small>Magnesium, Ashwagandha · 21:00</small></div><button class="btn sm">Took all</button></div>
+ </div>
+ <div class="tabs"><span>Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div></div>
+</div>
+
+<!-- ===================== B ===================== -->
+<div class="dir"><h2><b>B</b>The day is the page</h2><p>One line runs down the page: your day. What's done sits above, compact; the empty stretches are dashed and ask "what were you doing?" right there (skip and it stays dashed); <b>now</b> is a glowing point with the task card on it; what's planned runs on below; bed closes the line. Your numbers shrink to one strip under the title. The question and notes come after the day.</p></div>
+<div class="row">
+
+<div class="col"><h3>18:40 · nothing running</h3><div class="phone">
+ <div class="top"><div><small>Wed 2 Dec · 18:40</small><b>Today</b></div><nav><span>Journal</span><span>Settings</span></nav></div>
+ <div class="strip">
+  <div data-warn style="--c:var(--now)"><b>98<small>/160g</small></b><div class="bar"><i style="width:61%"></i></div><span>protein</span></div>
+  <div style="--c:var(--ok)"><b>1.8k<small>/2.6k</small></b><div class="bar"><i style="width:70%"></i></div><span>kcal</span></div>
+  <div style="--c:var(--ok)"><b>11.2k</b><div class="bar"><i style="width:100%"></i></div><span>steps</span></div>
+  <div style="--c:var(--edu)"><b>40<small>mg</small></b><div class="bar"><i style="width:20%"></i></div><span>caffeine</span></div>
+  <div style="--c:var(--rest)"><b>3/5</b><div class="bar"><i style="width:60%"></i></div><span>stack</span></div>
+ </div>
+ <div class="spine">
+  <div class="st done" style="--c:var(--health)"><time>09:48</time><div class="bl"><b>Shermaine email</b><small>✓</small></div></div>
+  <div class="st gp"><time>09:48</time><div class="fr" style="font-size:13px;color:var(--dim);padding:6px 2px">2 h 40 · nothing logged <button class="btn ghost sm" style="height:24px">fill in</button></div></div>
+  <div class="st done" style="--c:var(--health)"><time>12:28</time><div class="bl"><b>Morning routine</b><small>✓</small></div></div>
+  <div class="st gp"><time>12:30</time><div class="gap" style="margin-top:2px"><div class="q"><b>2 h 30 <span>· what were you doing?</span></b><button class="btn ghost sm">Skip</button></div>
+   <div class="chips"><span class="chip">Lunch</span><span class="chip">Work</span><span class="chip">Phone</span><span class="chip">Rest</span><span class="chip"><i>+ type</i></span></div></div></div>
+  <div class="st done" style="--c:var(--health)"><time>15:01</time><div class="bl"><b>GYM</b><small>3 h 15 ✓</small></div>
+   <div class="ask">How was it? <span class="chip">1</span><span class="chip">2</span><span class="chip">3</span><span class="chip">4</span><span class="chip">5</span></div></div>
+  <div class="st nowp"><time>18:40</time>
+   <section class="hero" style="--c:var(--health)">
+    <div class="hd"><span class="lab">Start next · 1 h 35 free</span></div>
+    <h1>Wall-stare, calm mind</h1>
+    <div class="meta">10 min · <em>skipped 14 of 14</em></div>
+    <div class="acts"><button class="btn hi">Start · 10 min</button><button class="btn" style="flex:0 0 auto">Other</button></div>
+    <div class="or"><span class="chip"><span class="dot" style="background:var(--admin)"></span>fahordas + kinti munka <i>30m</i></span><span class="chip"><span class="dot" style="background:var(--edu)"></span>Business <i>3h</i></span></div>
+   </section>
+   <div class="feel" style="margin-top:8px"><button>Energy<b>–</b></button><button>Mood<b>–</b></button><button>Focus<b>–</b></button><button>Stress<b>–</b></button></div>
+  </div>
+  <div class="st plan" style="--c:var(--edu)"><time>20:15</time><div class="bl"><b>Intentional Social Media Scroll</b><small>30 min</small></div></div>
+  <div class="st plan" style="--c:var(--rest)"><time>21:00</time><div class="bl"><b>Evening stack</b><button class="btn sm" style="height:28px">Took all</button></div></div>
+  <div class="st plan" style="--c:var(--health)"><time>21:15</time><div class="bl"><b>Night Routine</b><small>45 min</small></div></div>
+  <div class="st plan" style="--c:var(--health)"><time>22:00</time><div class="bl"><b>Reading</b><small>30 min</small></div></div>
+  <div class="st" style="--c:#c7a8f0"><time>23:00</time><div class="fr" style="font-size:14px;padding:7px 2px;color:var(--ink2)"><b style="color:var(--ink)">Bed</b> · caffeine then 9 mg ✓ · 7 h 30 to 06:30</div></div>
+ </div>
+ <div class="chips" style="padding-left:52px;margin-top:6px"><span class="lab" style="align-self:center;margin-right:4px">No time</span><span class="chip"><span class="dot" style="background:var(--edu)"></span>Business <i>3h</i></span><span class="chip"><span class="dot" style="background:var(--health)"></span>Life <i>3h</i></span><span class="chip"><i>Line up</i></span></div>
+ <div class="sec fy">
+  <div class="sh"><span class="lab">A quick question · 1 of 2</span><a>Skip</a></div>
+  <div class="rowi" style="min-height:0"><div class="tx"><b>Cigarettes yesterday?</b></div></div>
+  <div class="opts"><span class="chip">None</span><span class="chip">1–2</span><span class="chip">3–5</span><span class="chip">6+</span></div>
+ </div>
+ <div class="sec"><div class="sh"><span class="lab">Notes</span></div><div class="note"><input placeholder="Showering resets my head…"><button class="btn sm" style="height:44px">Save</button></div></div>
+ <div class="tabs"><span>Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div></div>
+
+<div class="col"><h3>20:22 · doing something — past folded</h3><div class="phone">
+ <div class="top"><div><small>Wed 2 Dec · 20:22</small><b>Today</b></div><nav><span>Journal</span><span>Settings</span></nav></div>
+ <div class="strip">
+  <div style="--c:var(--ok)"><b>142<small>/160g</small></b><div class="bar"><i style="width:89%"></i></div><span>protein</span></div>
+  <div style="--c:var(--ok)"><b>2.4k<small>/2.6k</small></b><div class="bar"><i style="width:92%"></i></div><span>kcal</span></div>
+  <div style="--c:var(--ok)"><b>12.0k</b><div class="bar"><i style="width:100%"></i></div><span>steps</span></div>
+  <div style="--c:var(--edu)"><b>22<small>mg</small></b><div class="bar"><i style="width:11%"></i></div><span>caffeine</span></div>
+  <div style="--c:var(--rest)"><b>3/5</b><div class="bar"><i style="width:60%"></i></div><span>stack</span></div>
+ </div>
+ <div class="fold">▴ Earlier · 4 done · 2 h 40 not filled in</div>
+ <div class="spine">
+  <div class="st done" style="--c:var(--health)"><time>18:41</time><div class="bl"><b>Wall-stare, calm mind</b><small>10 min ✓</small></div></div>
+  <div class="st nowp"><time>20:15</time>
+   <section class="hero" style="--c:var(--edu)">
+    <div class="hd"><span class="lab">Doing now</span><span class="lab" style="color:var(--dim)">until 20:45</span></div>
+    <h1>Intentional Social Media Scroll</h1>
+    <div class="big"><b>0:23</b><span>left of 0:30 · ♥ 74</span></div>
+    <div class="bar" style="--c:var(--edu)"><i style="width:23%"></i></div>
+    <div class="acts"><button class="btn hi">Done</button><button class="btn">Not finished</button></div>
+    <div class="small"><span>Break</span><span>+10 min</span><span>Switch</span><span>Focus</span><span>Edit</span></div>
+   </section>
+  </div>
+  <div class="st plan" style="--c:var(--rest)"><time>20:45</time><div class="bl"><b>Buffer</b><small>30 min</small></div></div>
+  <div class="st plan" style="--c:var(--rest)"><time>21:00</time><div class="bl"><b>Evening stack</b><button class="btn sm" style="height:28px">Took all</button></div></div>
+  <div class="st plan" style="--c:var(--health)"><time>21:15</time><div class="bl"><b>Night Routine</b><small>45 min</small></div></div>
+  <div class="st plan" style="--c:var(--health)"><time>22:00</time><div class="bl"><b>Reading</b><small>30 min</small></div></div>
+  <div class="st" style="--c:#c7a8f0"><time>23:00</time><div class="fr" style="font-size:14px;padding:7px 2px;color:var(--ink2)"><b style="color:var(--ink)">Bed</b> · caffeine then 9 mg ✓</div></div>
+ </div>
+ <div class="sec"><div class="sh"><span class="lab">Notes</span></div><div class="note"><input placeholder="Showering resets my head…"><button class="btn sm" style="height:44px">Save</button></div></div>
+ <div class="tabs"><span>Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div></div>
+</div>
+
+<div class="why"><h2>Both keep</h2><ul>
+<li>The task card's buttons as they are (Done / Not finished · Break, +10, Switch, Focus, Edit), Start next's pick (the habit you skip most), the calendar (A: under "Calendar ▾"; B: the spine is the calendar, and its drag and Line up stay).</li>
+<li>Tapping a number still opens its detail (food, caffeine, stack) and the small + logs it — those were the round icons.</li>
+<li>The For you questions one at a time; morning card at wake-up (same hero, with its steps); Notes at the bottom.</li>
+<li>Gap question: any stretch of 30 min+ in the past with nothing logged — the last one first, one at a time. Chips are your usual doings; Skip leaves it empty and never asks about it again.</li>
+</ul></div>
+</div></body></html>
