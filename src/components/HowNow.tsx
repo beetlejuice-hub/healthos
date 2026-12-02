@@ -5,7 +5,7 @@
  * Owner, 2 Oct: keep the slider's detail; your own words (since 27 Oct every word kept, several at once); the small reward; not cluttered.
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { act, getState, useStore } from "../lib/store";
 import type { Entry } from "../lib/types";
 import { clock, stamp } from "../lib/time";
@@ -24,6 +24,7 @@ import { useBand } from "../lib/band-client";
 import { sleepScore } from "../lib/sleepscore";
 import { fellAsleep, nights } from "../lib/sleep";
 import { nightLabel, nightTagOrder, PHONE_STEPS, phoneLabel } from "../lib/lastnight";
+import { Sec } from "./TodayOne";
 
 const WORDS: Record<FeelKey, string[]> = {
   energy: ["drained", "low", "ok", "steady", "high"], mood: ["low", "flat", "ok", "good", "great"],
@@ -36,8 +37,13 @@ const sleepWord = (v: number) => SLEEP_WORDS[Math.min(4, Math.floor((v - 1) / 2)
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const signed = (d: number) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
 
-/** `always`: the /now page — open even if you rated recently (until you tap Done). */
-export function HowNow({ now, always = false }: { now: number; always?: boolean }) {
+/**
+ * `always`: the /now page — open even if you rated recently (until you tap Done).
+ * `lean`: Today's "How you are" (PLAN 247; owner, 2 Dec: "remove how do you feel since its the same as the w the now card
+ * (VERY LONG CARD)") — one row of four taps (and last night's sleep in the morning); a tap opens that one slider, and what
+ * you were up to, your body and why wait behind one line.
+ */
+export function HowNow({ now, always = false, lean = false }: { now: number; always?: boolean; lean?: boolean }) {
   const entries = useStore((s) => s.entries);
   const workouts = useStore((s) => s.workouts);
   const [again, setAgain] = useState(false);
@@ -47,6 +53,7 @@ export function HowNow({ now, always = false }: { now: number; always?: boolean 
   const [sleepEdit, setSleepEdit] = useState(false);
   const [nightOwn, setNightOwn] = useState<string | null>(null);
   const [noting, setNoting] = useState(false);
+  const [cell, setCell] = useState<FeelKey | "sleep" | null>(null), [extras, setExtras] = useState(false);
 
   const last = latestFeel(entries);
   const open = last && now - last.at < OPEN_MS && now >= last.at ? last : undefined;
@@ -130,26 +137,8 @@ export function HowNow({ now, always = false }: { now: number; always?: boolean 
   const pairs = useMemo(() => gaps(entries.filter((e) => e.at >= now - BETWEEN.days * 86_400_000)).length, [entries, now]);
   const needPairs = BETWEEN.minWith + BETWEEN.minWithout;
 
-  if (!expanded && recent) {
-    const set = FEEL_KEYS.filter((k) => recent[k] != null).map((k) => `${k} ${recent[k]}`).join(" · ");
-    return (
-      <div className="hownow calm-line" id="feel">
-        <span>{set ? "Rated" : "Noted"} {clock(recent.at)}{set ? ` · ${set}` : ""}{recent.body ? ` · ${bodyLine(recent.body)}` : ""}{recent.note ? <em className="hn-said"> · “{recent.note}”</em> : null}</span>
-        <span className="hn-btns">
-          <button type="button" className="pill-btn" aria-expanded={noting} onClick={() => setNoting(!noting)}>{recent.note ? "Edit note" : "Add a note"}</button>
-          <button type="button" className="pill-btn" onClick={() => { setAgain(true); setNoting(false); }}>{morning && night?.rating == null ? "Rate sleep" : "Rate again"}</button>
-        </span>
-        {noting && <NoteField key={recent.id} id={recent.id} initial={recent.note ?? ""} onSaved={() => setNoting(false)} autoFocus />}
-      </div>
-    );
-  }
-
-  return (
-    <div className="card hownow" id="feel">
-      <h3>How now? <span>{open ? "saved as you tap" : last ? `last ${stamp(last.at, Date.now())}` : "tap or slide any you want to log"}</span></h3>
-      {sleptLine && <div className="hn-slept"><span>Last night <b>{night!.rating} / 10</b>{scoreLink && <> · {scoreLink}</>}{night!.slow ? " · slow to fall asleep" : ""}{nightTags.length ? ` · ${nightTags.map(nightLabel).join(", ")}` : ""}{night?.phoneMin != null ? ` · ${phoneLabel(night.phoneMin)}` : ""}</span>
-        <button type="button" aria-label="Change last night's sleep" onClick={() => setSleepEdit(true)}>change</button></div>}
-      {sleepOpen && <div className="hn-sleep">
+  const sleepNode = (
+<div className="hn-sleep">
         <FeelSlider label="Sleep" name="sleep" value={night?.rating} word={sleepWord} color="var(--ok)" empty="last night" onChange={(n) => rateSleep({ rating: n })} />
         {fell ? <p className="hn-fell" data-fell={fell.min}>Fell asleep in <b>{fell.min} min</b> — from your band{fell.usual != null ? `, ${fell.min > fell.usual + 10 ? "longer than" : fell.min < fell.usual - 10 ? "quicker than" : "about"} your usual ${fell.usual}` : ""}{scoreLink && <> · score {scoreLink}</>}</p>
           : <div className="hn-tags"><button type="button" aria-pressed={!!night?.slow} onClick={() => rateSleep({ slow: !night?.slow })}>took long to fall asleep</button></div>}
@@ -170,17 +159,9 @@ export function HowNow({ now, always = false }: { now: number; always?: boolean 
           {PHONE_STEPS.map((p) => <button key={p.min} type="button" role="radio" aria-checked={night?.phoneMin === p.min} onClick={() => rateSleep({ phoneMin: night?.phoneMin === p.min ? undefined : p.min })}>{p.label}</button>)}
         </div>
         </>}
-      </div>}
-      <div className="hn-sliders">
-        {FEEL_KEYS.map((k) => (
-          <FeelSlider key={k} label={cap(k)} name={k} value={open?.[k]} ghost={open?.[k] == null ? st[k].last?.v : undefined}
-            word={(v) => wordOf(k, v)} color={COLOR[k]} inverted={k === "stress"} onChange={(n) => rate(k, n)} />
-        ))}
-      </div>
-
-      {open && <BodyChips body={open.body ?? {}} order={bodyKeys} onSet={setBody} />}
-
-      {open && <div className="hn-doing">
+      </div>  );
+  const doingNode = (
+<div className="hn-doing">
         <div className="hn-head"><b>What were you up to?</b><em>{since ? `since ${clock(since)}` : "today"} · optional</em></div>
         <div className="hn-tags" role="group" aria-label="What were you up to">
           {[...shown, ...(more ? hidden : [])].map((t) => (
@@ -192,8 +173,75 @@ export function HowNow({ now, always = false }: { now: number; always?: boolean 
           <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder="sauna, reading, one drink and work…" aria-label="Your own words" maxLength={80} />
           <button type="submit" className="pill-btn" disabled={!tagOf(own)}>Add</button>
         </form>}
-      </div>}
+      </div>  );
 
+  if (lean) {
+    const lastAt = last ? stamp(last.at, Date.now()) : null;
+    const sleepCell = morning, showSleep = cell === "sleep";
+    return (
+      <Sec label="How you are" sub={open ? "saved as you tap" : lastAt ? `last ${lastAt}` : undefined} className="hownow t3-feel" id="feel" aria="How you are">
+        <div className="t3-cells" role="group" aria-label="Rate how you are" data-n={FEEL_KEYS.length + (sleepCell ? 1 : 0)}>
+          {sleepCell && <button type="button" data-feel="sleep" aria-pressed={showSleep} style={{ "--c": "var(--ok)" } as CSSProperties}
+            onClick={() => setCell(showSleep ? null : "sleep")} aria-label={`Last night's sleep${night?.rating != null ? `: ${night.rating} of 10${score ? ` · ${score.score}/100` : ""}` : ", not rated"}`}>
+            <span>Sleep</span><b>{night?.rating ?? "–"}</b><small>{night?.rating != null ? (score ? `${score.score}/100` : sleepWord(night.rating)) : "rate it"}</small></button>}
+          {FEEL_KEYS.map((k) => {
+            const v = open?.[k], ghost = v == null ? st[k].last?.v : undefined;
+            return <button key={k} type="button" data-feel={k} aria-pressed={cell === k} style={{ "--c": COLOR[k] } as CSSProperties} onClick={() => setCell(cell === k ? null : k)}
+              aria-label={`${cap(k)}${v != null ? `: ${v}, ${wordOf(k, v)}` : ghost != null ? `, last ${ghost}` : ""}`}>
+              <span>{cap(k)}</span><b data-ghost={v == null && ghost != null || undefined}>{v ?? ghost ?? "–"}</b><small>{v != null ? wordOf(k, v) : ghost != null ? "last" : "tap"}</small></button>;
+          })}
+        </div>
+        {showSleep && sleepNode}
+        {cell && cell !== "sleep" && <div className="hn-sliders">
+          <FeelSlider key={cell} label={cap(cell)} name={cell} value={open?.[cell]} ghost={open?.[cell] == null ? st[cell].last?.v : undefined}
+            word={(v) => wordOf(cell, v)} color={COLOR[cell]} inverted={cell === "stress"} onChange={(n) => rate(cell, n)} />
+        </div>}
+        {open && reward && reward.changes.length > 0 && <p className="hn-reward" role="status">
+          Since {clock(reward.at)}: {reward.changes.map((c) => `${c.k} ${signed(c.d)}`).join(", ")}{reward.between.length ? ` · ${reward.between.map(phraseOf).join(", ")} in between` : ""}.
+        </p>}
+        {open && extras && <>
+          <BodyChips body={open.body ?? {}} order={bodyKeys} onSet={setBody} />
+          {doingNode}
+          <NoteField key={open.id} id={open.id} initial={open.note ?? ""} />
+          <WhatHelped feel={open} />
+        </>}
+        {open && !extras && <button type="button" className="t3-ghost t3-more" onClick={() => setExtras(true)}>+ what you were up to · your body · why{open.note ? ` · “${open.note}”` : ""}</button>}
+        {!open && (noting ? <NoteField key="new" initial="" onNew={noteNew} autoFocus />
+          : <button type="button" className="t3-ghost t3-more hn-addnote" onClick={() => setNoting(true)}>+ a note · why you feel this way</button>)}
+      </Sec>
+    );
+  }
+
+  if (!expanded && recent) {
+    const set = FEEL_KEYS.filter((k) => recent[k] != null).map((k) => `${k} ${recent[k]}`).join(" · ");
+    return (
+      <div className="hownow calm-line" id="feel">
+        <span>{set ? "Rated" : "Noted"} {clock(recent.at)}{set ? ` · ${set}` : ""}{recent.body ? ` · ${bodyLine(recent.body)}` : ""}{recent.note ? <em className="hn-said"> · “{recent.note}”</em> : null}</span>
+        <span className="hn-btns">
+          <button type="button" className="pill-btn" aria-expanded={noting} onClick={() => setNoting(!noting)}>{recent.note ? "Edit note" : "Add a note"}</button>
+          <button type="button" className="pill-btn" onClick={() => { setAgain(true); setNoting(false); }}>{morning && night?.rating == null ? "Rate sleep" : "Rate again"}</button>
+        </span>
+        {noting && <NoteField key={recent.id} id={recent.id} initial={recent.note ?? ""} onSaved={() => setNoting(false)} autoFocus />}
+      </div>
+    );
+  }
+
+  return (
+    <div className="card hownow" id="feel">
+      <h3>How now? <span>{open ? "saved as you tap" : last ? `last ${stamp(last.at, Date.now())}` : "tap or slide any you want to log"}</span></h3>
+      {sleptLine && <div className="hn-slept"><span>Last night <b>{night!.rating} / 10</b>{scoreLink && <> · {scoreLink}</>}{night!.slow ? " · slow to fall asleep" : ""}{nightTags.length ? ` · ${nightTags.map(nightLabel).join(", ")}` : ""}{night?.phoneMin != null ? ` · ${phoneLabel(night.phoneMin)}` : ""}</span>
+        <button type="button" aria-label="Change last night's sleep" onClick={() => setSleepEdit(true)}>change</button></div>}
+      {sleepOpen && sleepNode}
+      <div className="hn-sliders">
+        {FEEL_KEYS.map((k) => (
+          <FeelSlider key={k} label={cap(k)} name={k} value={open?.[k]} ghost={open?.[k] == null ? st[k].last?.v : undefined}
+            word={(v) => wordOf(k, v)} color={COLOR[k]} inverted={k === "stress"} onChange={(n) => rate(k, n)} />
+        ))}
+      </div>
+
+      {open && <BodyChips body={open.body ?? {}} order={bodyKeys} onSet={setBody} />}
+
+      {open && doingNode}
       {open ? <NoteField key={open.id} id={open.id} initial={open.note ?? ""} />
         : noting ? <NoteField key="new" initial="" onNew={noteNew} autoFocus />
         : <button type="button" className="hn-addnote" onClick={() => setNoting(true)}>+ Add a note <em>why you feel this way</em></button>}

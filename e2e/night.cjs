@@ -33,6 +33,7 @@ const ANSWERS = { night: () => NIGHT, digest: () => ({ greeting: 'Hi', items: []
   // 14:00 — rate, then say why.
   await rate(pg, 'mood', 4);
   await rate(pg, 'stress', 8); await pg.waitForTimeout(150);
+  await pg.locator('#feel .t3-more').click(); // PLAN 247: why waits behind the one line
   const note = pg.getByLabel('Why? A note on this check-in');
   check('after rating: an optional "Why?" field', await note.count() === 1);
   await note.fill('deadline at work'); await note.press('Enter'); await pg.waitForTimeout(200);

@@ -4784,8 +4784,10 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    Gone: Settings → Phone (the Shortcut key), the Worker's /api/phone and its nudges/pushes, drifting card, phone bar and
    "phone N min in it"/flow chips on the Day card, phone arcs on the dial, phone as a pattern-question factor (PLAN 232's
    phone half). Kept: the "Phone before sleep" answer in the sleep check (his own tap, not tracking).
-247. [ ] **Today, one style** (owner, 2 Dec: "PLS REDO THE TODAY PAGE, it looks like its put together from diff blocks,
+247. [x] **Today, one style** (owner, 2 Dec: "PLS REDO THE TODAY PAGE, it looks like its put together from diff blocks,
    doesnt have a main style, looks cheap, pls prototype something better. some parts can stay"). Also his: Start next
    "make this a little smaller somehow"; "it should ask when ihave gaps in the day what was i doing. i also can just skip
    it"; "add the day below the doing now card"; "remove how do you feel since its the same as the w the now card (VERY
-   LONG CARD)". Prototype: prototypes/today-one.html — A "One sheet", B "The day is the page". Waiting on his pick.
+   LONG CARD)". Prototype: prototypes/today-one.html. He picked A: "A is def better, make it 100x better". Built 2 Dec:
+   the task card is the only box, sections under it (The day as a ribbon → tap for the calendar, the gap question with
+   Skip, So far as one row of tiles, Needs you, How you are as one row of cells). He's using it for a few days to test.

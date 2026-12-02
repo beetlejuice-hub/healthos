@@ -52,7 +52,7 @@ function night(k, fallMin) { // the night ending k mornings ago, 23:30 → 07:00
   // 77: the band has last night → "Fell asleep in 40 min — from your band, longer than your usual 12"; no tag to tap
   const band = [night(0, 40), ...[1, 2, 3, 4, 5, 6].map((k) => night(k, 12))];
   ({ ctx, pg } = await open({ band, seed: { entries: [] } }));
-  await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
+  await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel'); await pg.locator('#feel [data-feel="sleep"]').click();
   await pg.waitForSelector('.hn-fell', { timeout: 8000 }).catch(() => {});
   const fell = await pg.locator('.hn-fell').innerText().catch(() => '');
   check(`Today, morning: the band's fall-asleep time (${fell})`, /Fell asleep in 40 min — from your band, longer than your usual 12/.test(fell));
@@ -60,7 +60,7 @@ function night(k, fallMin) { // the night ending k mornings ago, 23:30 → 07:00
   await pg.locator('#feel').screenshot({ path: OUT + 'fixes13-fell.png' });
   await ctx.close();
   ({ ctx, pg } = await open({ band: null, seed: { entries: [] } }));
-  await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
+  await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel'); await pg.locator('#feel [data-feel="sleep"]').click();
   check('no band: the tag is still there', await pg.getByRole('button', { name: 'took long to fall asleep' }).count() === 1);
   await ctx.close();
   console.log('errors:', JSON.stringify(errs));

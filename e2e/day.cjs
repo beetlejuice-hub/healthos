@@ -112,8 +112,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.clock.setFixedTime(new Date('2026-12-01T11:05:00')); await pg.waitForTimeout(100);
   await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
+  // the day under the card (PLAN 247): a ribbon and the next lines; a tap on the ribbon opens the calendar, with what's done
+  const folded = (await pg.locator('.t3-next .t3-nx span').allInnerTexts()).join(', ');
+  check(`the day, folded: the next ones as lines (${folded})`, /^Lunch, Evening walk/.test(folded) && await pg.locator('.dc').count() === 0 && await pg.locator('.t3-strip i.dn').count() >= 2);
+  await pg.locator('.t3-strip').click(); await pg.waitForTimeout(200);
   const line = await pg.locator('.yd-col').innerText();
-  check(`the day: done behind you (deep work, walk, one more), lunch next in the calendar, the evening past the fold (${line.replace(/\n/g, ' / ').slice(0, 160)})`, /✓ 1 more/.test(line) && /✓ Deep work/.test(line) && /✓ Walk/.test(line) && await pg.locator('.dc-b', { hasText: 'Lunch' }).count() === 1 && /The whole day · \d+ more/.test(line));
+  check(`the day, open: done behind you (deep work, walk, one more), lunch and the evening in the calendar (${line.replace(/\n/g, ' / ').slice(0, 160)})`, /✓ 1 more/.test(line) && /✓ Deep work/.test(line) && /✓ Walk/.test(line) && await pg.locator('.dc-b', { hasText: 'Lunch' }).count() === 1 && await pg.locator('.dc-b', { hasText: 'Evening walk' }).count() === 1);
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
   await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
   check(`nothing needs you: no card; the rest of deep work is on now (${(await next.innerText()).replace(/\n/g, ' / ').slice(0, 60)})`, await pg.locator('.dcard .dv-ask').count() === 0 && await next.locator('.tt-title').innerText() === 'Deep work' && await pg.locator('.yd-nc').count() === 0);
@@ -134,7 +138,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const lunch = items.find((x) => x.id === 'lunch');
   check(`move: lunch to 12:30, the plan with it (${lunch.start_min}/${lunch.plan_start_min})`, lunch.start_min === 750 && lunch.plan_start_min === 750);
   await pg.screenshot({ path: OUT + 'day-plan.png', fullPage: true });
-  await pg.locator('.dc-toggle:not(.dc-line)').click(); // 18:00 is past the next few hours: the whole day
+  // the calendar is the whole day (open since the ribbon tap above): 18:00 is in it
   await pg.getByRole('button', { name: /^Gym, 18:00–19:00: edit/ }).click();
   pg.once('dialog', (d) => d.accept());
   await sheet.getByRole('button', { name: 'Delete' }).click(); await pg.waitForTimeout(400);

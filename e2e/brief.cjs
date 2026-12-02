@@ -6,7 +6,8 @@
 // 2 Dec, the new home: "more about today: i think this can be removed"): the brief keeps only its rows, under the log icons;
 // last night is the body's numbers under it, and the reading cards are on Insights → Week. Sleep: the night
 // in one line, its picture before the numbers, last night against your usual row by row, tonight's bedtime; the nights
-// over time folded, and a fold left open stays open.
+// over time folded, and a fold left open stays open. PLAN 247 (owner, 2 Dec, the one sheet): last night, the numbers,
+// then "Needs you" (the brief's rows, no check-in row: "How you are" is right under it), then the check-in.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
 
@@ -38,20 +39,17 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   // PLAN 235: your day (now, the arch) is the first card; the brief comes right after it
   // PLAN 237: the log row sits right under your day, then the brief
   const after = (a, b) => pg.evaluate(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; }, [a, b]);
-  check('08:00: your day, the log icons, then the brief\'s rows, then last night\'s body', await after('.dcard', '.t2-icons') && await after('.t2-icons', '.today2 .brief') && await after('.today2 .brief', '.t2-body'));
+  check('08:00: the day, last night\'s body, the numbers, then the brief\'s rows, then the check-in', await after('.t3-day', '.t2-body') && await after('.t2-body', '.t3-sofar') && await after('.t3-sofar', '.t3-needs .brief') && await after('.t3-needs', '#feel'));
   check(`…no reading lines in it: last night is the numbers (${say} · ${(await pg.locator('.t2-body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)})`, say === '' && /bpm/.test(await pg.locator('.t2-body').innerText().catch(() => '')));
   const rows = await brief.locator('.brief-row').evaluateAll((els) => els.map((e) => e.dataset.row));
-  check(`…then what to do now (${rows.join(', ')})`, rows.includes('feel') && rows.includes('workout') && rows[0] === (rows.includes('stack') ? 'stack' : 'feel'));
-  await brief.screenshot({ path: OUT + 'brief-0800.png' });
+  check(`…then what to do now, no check-in row (${rows.join(', ')})`, !rows.includes('feel') && rows.includes('workout') && rows[0] === (rows.includes('stack') ? 'stack' : 'workout'));
+  await pg.locator('.t3-needs').screenshot({ path: OUT + 'brief-0800.png' });
   if (rows.includes('stack')) {
     const r = brief.locator('.brief-row[data-row="stack"]'), h0 = (await r.boundingBox()).height, y0 = (await brief.locator('.brief-row[data-row="workout"]').boundingBox()).y;
     await r.getByRole('button', { name: /Took/ }).click(); await pg.waitForTimeout(250);
     const h1 = (await r.boundingBox()).height, y1 = (await brief.locator('.brief-row[data-row="workout"]').boundingBox()).y;
     check(`Took all: the row stays, taken; nothing under it moves (${Math.round(h0)} → ${Math.round(h1)} px, Start ${Math.round(y0)} → ${Math.round(y1)})`, /✓ Taken/.test(await r.innerText()) && Math.abs(y1 - y0) <= 2);
   }
-  await brief.locator('.brief-row[data-row="feel"]').getByRole('button', { name: 'Check in' }).click(); await pg.waitForTimeout(900);
-  const fy = await pg.locator('#feel').evaluate((el) => el.getBoundingClientRect().top);
-  check(`Check in → the check-in, on screen (top ${Math.round(fy)} px)`, fy > -10 && fy < 700);
   check('the reading cards left Today', await pg.locator('details.t2-more').count() === 0 && await pg.getByRole('region', { name: 'Why today' }).count() === 0);
   check(`phone: nothing wider than the screen (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
 

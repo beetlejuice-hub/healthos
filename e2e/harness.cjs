@@ -57,8 +57,15 @@ async function handle(route) {
 }
 
 /** Rate a feeling on the How now? slider the way a finger does: one tap at that value's spot on the track. */
-async function rate(pg, name, v) {
+// Today's one-sheet check-in (PLAN 247) shows one slider at a time: a tap on its cell opens it. Returns the slider.
+async function feel(pg, name) {
   const t = pg.locator(`#feel [role=slider][data-name="${name}"]`);
+  if (await t.count() === 0) { const cell = pg.locator(`#feel [data-feel="${name}"]`); if (await cell.count()) { await cell.click(); await t.waitFor({ timeout: 3000 }); } }
+  return t;
+}
+
+async function rate(pg, name, v) {
+  const t = await feel(pg, name);
   // to the middle of the screen: "if needed" leaves it under the sticky tab bar at the bottom, and the click lands there
   await t.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const b = await t.boundingBox();
@@ -83,7 +90,7 @@ async function seed(pg, url, write, arg) {
 async function openCard(pg, id) {
   if (await pg.locator(`#${id}`).count() === 0) {
     await pg.waitForSelector('.t2-status');
-    await pg.locator(id === 'stack' ? '.t2-pad .p-stack' : `.t2-status .t2-tile[data-card="${id}"]`).first().click();
+    await pg.locator(`.t2-status .t2-tile[data-card="${id}"]`).first().click();
     await pg.locator(`#${id}`).waitFor({ timeout: 3000 }).catch(() => {});
   }
   const head = pg.locator(`#${id}.fold:not(.open) > .fold-head`);
@@ -117,4 +124,4 @@ async function openFindings(pg) {
     await shut.first().click(); await pg.waitForTimeout(30);
   }
 }
-module.exports = { rate, chromium, APP, OUT, handle, users, tables, seed, openCard, forYou, openFindings };
+module.exports = { feel, rate, chromium, APP, OUT, handle, users, tables, seed, openCard, forYou, openFindings };

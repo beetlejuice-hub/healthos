@@ -57,8 +57,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // behind: Thesis was due at 10:00
   const next = pg.getByRole('region', { name: 'Start next' }), due = (await next.innerText()).replace(/\s+/g, ' ');
   check(`behind: Thesis first in Start next, 10 min late (${due.slice(0, 80)})`, await next.locator('.tt-title').innerText() === 'Thesis' && /Late/.test(await next.locator('.tt-tag').innerText()) && /10 min late/.test(await next.locator('.tt-why').innerText()));
-  const chips = (await pg.locator('.dc .dc-b b').allInnerTexts()).filter((x) => ['Thesis', 'Walk', 'Lunch', 'Read'].includes(x));
-  check(`the day as a calendar: Thesis, Walk, Lunch in the next hours, Read (21:00) past the fold (${chips})`, JSON.stringify(chips) === '["Thesis","Walk","Lunch"]' && /The whole day · 1 more/.test(await pg.locator('.dc-toggle:not(.dc-line)').innerText()));
+  const lines = (await pg.locator('.t3-next .t3-nx span').allInnerTexts()).join(', ');
+  check(`the day under the card: a ribbon, then Walk, Lunch, Read as lines (${lines})`, lines === 'Walk, Lunch, Read' && await pg.locator('.t3-strip i.pl').count() >= 3);
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
@@ -67,8 +67,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('…written with Tempo\'s own apply_reflow', writes.some((w) => w.t === 'apply_reflow' && w.body.moves.some((x) => x.id === 'walk')));
   const shift = await pg.locator('.yd-shift').innerText().catch(() => '');
   check(`…and said once, quietly: "${shift.trim()}"`, /Walk → 11:45/.test(shift));
-  const bg = await pg.locator('.yd-nc').evaluate((e) => getComputedStyle(e).backgroundColor);
-  check(`Now takes the running block's colour (${bg})`, !/rgba?\(0, 0, 0/.test(bg) && bg !== 'rgba(0, 0, 0, 0)');
+  const hc = await pg.locator('.t3-hero').evaluate((e) => [e.style.getPropertyValue('--c'), getComputedStyle(e).backgroundImage, getComputedStyle(e.querySelector('.yd-nc .pill-btn.hi')).backgroundColor]);
+  check(`the card takes the running block's colour (${hc[0]} · Done ${hc[2]})`, !!hc[0] && /gradient/.test(hc[1]) && hc[2] !== 'rgb(243, 243, 241)' && hc[2] !== 'rgba(0, 0, 0, 0)');
   const left = (await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ');
   check(`time left is the biggest thing: ${left}`, /^1:30 left of 1:30$/.test(left) && await pg.locator('.yd-nc h1').innerText() === 'Thesis');
   await pg.screenshot({ path: OUT + 'dayflow-running.png' });
@@ -88,9 +88,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // No set time: Monday's task and today's in Start next, the done one left out; a tap opens the edit sheet, Starts → At…
   // puts it in the day
   const rowNames = async () => next.locator('.tt-row b').allInnerTexts();
-  const rowOf = (title) => next.getByRole('listitem').filter({ has: pg.getByRole('button', { name: `${title}: edit` }) });
+  const rowOf = (title) => next.getByRole('listitem').filter({ hasText: title });
+  const said = async (title) => `${await rowOf(title).getAttribute('aria-label').catch(() => '')} ${await next.innerText()}`;
   const names = await rowNames();
-  check(`Start next: Walk now, then Tidy desk and Call the bank fit before Lunch (${await next.locator('.tt-title').innerText()} · ${names.join(' | ')})`, await next.locator('.tt-title').innerText() === 'Walk' && names.includes('Tidy desk') && names.includes('Call the bank') && !names.includes('Old done one') && /fits before Lunch/.test(await rowOf('Call the bank').innerText()));
+  check(`Start next: Walk now, then Tidy desk and Call the bank fit before Lunch (${await next.locator('.tt-title').innerText()} · ${names.join(' | ')})`, await next.locator('.tt-title').innerText() === 'Walk' && names.includes('Tidy desk') && names.includes('Call the bank') && !names.includes('Old done one') && /fits before Lunch/.test(await rowOf('Call the bank').getAttribute('aria-label')));
+  await rowOf('Call the bank').click(); await pg.waitForTimeout(150);
+  check('a chip lifts it into the card', await next.locator('.tt-title').innerText() === 'Call the bank');
   await next.getByRole('button', { name: 'Call the bank: edit' }).click();
   const sheet = pg.locator('section.es');
   await sheet.getByRole('group', { name: 'Starts' }).getByRole('button', { name: 'At…' }).click();
@@ -99,7 +102,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await sheet.getByRole('button', { name: 'Put it there' }).click(); await pg.waitForTimeout(500);
   if (await sheet.count()) await sheet.locator('.es-x').click();
   check(`Call the bank at 13:00 today; Lunch moves after it to 13:25 (${it('bank').day} ${it('bank').start_min}, lunch ${it('lunch').start_min})`, it('bank').day === D && it('bank').start_min === 780 && it('lunch').start_min === 805);
-  check(`…and it says its time now (${(await rowOf('Call the bank').innerText().catch(() => '')).replace(/\s+/g, ' ')})`, /at 13:00/.test(await rowOf('Call the bank').innerText().catch(() => '')));
+  check(`…and it says its time now (${(await said('Call the bank')).replace(/\s+/g, ' ').slice(0, 140)})`, /at 13:00/i.test(await said('Call the bank')));
 
   // a plan with no time
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
@@ -111,9 +114,9 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`+ Plan, no set time: in Tempo with no time, waiting in Start next (${errand && errand.start_min})`, !!errand && errand.start_min === null && (await rowNames()).includes('e2e errand'));
 
   // the log tiles: today's numbers, names in order
-  check('six icons, in order', JSON.stringify(await pg.locator('.t2-pad-b b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
-  check(`each says something under it (${(await pg.locator('.t2-icn').allInnerTexts()).join(' | ').replace(/\n/g, ' ')})`, (await pg.locator('.t2-icn').count()) === 6);
-  await pg.locator('.t2-icons').screenshot({ path: OUT + 'dayflow-tiles.png' });
+  const tiles = await pg.locator('.t3-tiles .t3-cell [aria-label]:not(.t3-plus)').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  check(`the numbers in one row, each saying what it is (${tiles.join(' | ')})`, tiles.length === 4 && tiles.every((t) => /^\w+: \S/.test(t)));
+  await pg.locator('.t3-sofar').screenshot({ path: OUT + 'dayflow-tiles.png' });
   await pg.screenshot({ path: OUT + 'dayflow-after.png' });
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

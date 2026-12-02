@@ -32,8 +32,7 @@ const { chromium, APP, OUT, handle, rate, openCard } = require('./harness.cjs');
   const at = async (iso) => { await pg.clock.setFixedTime(new Date(iso)); await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('text=Settings'); await openCard(pg, 'caffeine'); };
 
   // 08:30 — the morning check-in asks about last night, once per night.
-  const sleepRow = pg.locator('#feel [role=slider][data-name="sleep"]');
-  check('morning: "Last night\'s sleep" row in How now?', await sleepRow.count() === 1);
+  check('morning: a "Sleep" cell in the check-in, not rated', await pg.locator('#feel [data-feel="sleep"]').getAttribute('aria-label') === "Last night's sleep, not rated");
   await rate(pg, 'sleep', 4);
   await pg.getByRole('button', { name: 'took long to fall asleep' }).click();
   await rate(pg, 'sleep', 6); await pg.waitForTimeout(250);
@@ -43,7 +42,7 @@ const { chromium, APP, OUT, handle, rate, openCard } = require('./harness.cjs');
   await pg.goto(APP + '#log/food'); await pg.waitForTimeout(200);
   check('the log shows it', /Last night's sleep[\s\S]*6 \/ 10 · slow to fall asleep/.test(await pg.locator('body').innerText()));
   await at('2026-10-02T15:00:00');
-  check('afternoon: no sleep row', await pg.locator('#feel [role=slider][data-name="sleep"]').count() === 0);
+  check('afternoon: no sleep row', await pg.locator('#feel [data-feel="sleep"]').count() === 0 && await pg.locator('#feel [role=slider][data-name="sleep"]').count() === 0);
 
   // A normal day: 08:10 + 13:00, at 14:20 → ~36 mg at 23:00: in the card, not in Now.
   await setEntries([coffee('2026-10-02T08:10:00'), coffee('2026-10-02T13:00:00')]);
@@ -53,7 +52,7 @@ const { chromium, APP, OUT, handle, rate, openCard } = require('./harness.cjs');
   // under a full run's load the card can draw before the coffees are read in: wait for it to have them
   await pg.waitForFunction(() => /\d+ mg now/.test(document.querySelector('#caffeine h3')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
   const sum = await pg.locator('#caffeine h3').innerText();
-  check(`caffeine card keeps the half-life read (${sum.replace(/\s+/g, ' ')})`, /\d+ mg now · \d+ mg at 23:00/.test(sum) && /^Caffeine: \d+ mg in you now, \d+ at bedtime$/.test(await pg.locator('.t2-tile[data-card="caffeine"]').getAttribute('aria-label') ?? ''));
+  check(`caffeine card keeps the half-life read (${sum.replace(/\s+/g, ' ')})`, /\d+ mg now · \d+ mg at 23:00/.test(sum) && /^Caffeine: \d+↑?mg · \d+ mg in you now(, rising)? · \d+ mg at bed$/.test(await pg.locator('.t2-tile[data-card="caffeine"]').getAttribute('aria-label') ?? ''));
   const read = pg.getByLabel('Caffeine at bedtime');
   const r1 = await read.innerText();
   check(`card: "Possible effect" with amount, range and the learning line (${r1.split('\n')[0].slice(0, 60)}…)`, /Possible effect · about 3\d mg at 23:00/.test(r1) && /Likely \d+–\d+ mg/.test(r1) && /Rate last night's sleep/.test(r1));

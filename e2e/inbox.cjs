@@ -168,7 +168,7 @@ function world(wine = false) {
   const sl = (await store(pg)).entries.filter((e) => e.kind === 'sleep');
   const h = sl[0] && new Date(sl[0].at).getHours();
   check(`both answers join this morning's last-night tags, in the morning window (${JSON.stringify(sl.map((e) => [e.tags, h]))})`, sl.length === 1 && sl[0].tags.length === 2 && sl[0].tags[0] === 'out' && h >= 4 && h < 14);
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel');
+  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await pg.locator('#feel [data-feel="sleep"]').click();
   check('Today\'s check-in shows both ticked', await pg.locator('#feel button[aria-pressed="true"]', { hasText: 'out with friends' }).count() === 1 && await pg.locator('#feel button[aria-pressed="true"]', { hasText: 'with gf' }).count() === 1);
   await ctx.close();
 

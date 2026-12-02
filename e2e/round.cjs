@@ -18,7 +18,8 @@ const { chromium, APP, OUT, handle, forYou, openCard } = require('./harness.cjs'
   await pg.evaluate(() => localStorage.setItem('healthos.ui.tmore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // Today's \"More about today\", open
 
   await pg.goto(APP + '#today'); await pg.waitForTimeout(200);
-  check('Today shows the six one-tap buttons', JSON.stringify(await pg.locator('.t2-pad-b b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
+  // PLAN 247: the six one-tap buttons became the numbers row, a "+" on the ones you log (food, coffee)
+  check('Today: the numbers in one row, "+" to log food and coffee', await pg.locator('.t3-tiles .t3-cell').count() >= 4 && await pg.locator('.t3-tiles .t3-plus').count() === 3);
   await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300); // PLAN 243: the reads left Today for Insights → Week
   check('Insights → Week shows the next answer it\'s working towards', /Next answer[\s\S]*needs/i.test(await pg.locator('.nextanswer').innerText()));
 

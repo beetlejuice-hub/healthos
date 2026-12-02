@@ -68,7 +68,7 @@ const CALLS = [
     await pg.reload(); await pg.waitForSelector('.propose');
     check('after a reload the logged cards stay logged', /✓/.test(await pg.locator('.propose').nth(0).innerText()) && await pg.locator('.propose').nth(0).getByRole('button', { name: 'Log it' }).count() === 0);
     await pg.goto(APP + '#today'); await pg.waitForSelector('.t2-status');
-    const kcal = (await pg.locator('.t2-tile[data-card="fuel"]').first().innerText()).replace(/\s+/g, ' ');
+    const kcal = await pg.locator('.t3-cell[data-id="kcal"] .t2-tile').getAttribute('aria-label');
     check(`Today's numbers moved: eggs + flat white eaten (${kcal})`, /290/.test(kcal));
     await pg.goto(APP + '#log/food'); await pg.waitForTimeout(300);
     check('Log → Food lists the eggs', /Scrambled eggs/.test(await pg.locator('body').innerText()));

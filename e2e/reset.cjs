@@ -60,7 +60,7 @@ const local = (pg) => pg.evaluate((uid) => JSON.parse(localStorage.getItem(`heal
 
   // The engines start from nothing: Today has no caffeine, Body has no weigh-ins.
   await phone.pg.goto(APP + '#today'); await phone.pg.waitForTimeout(300);
-  check('Today: no caffeine counted', /^Caffeine: 0 mg in you now/.test(await phone.pg.locator('.t2-tile[data-card="caffeine"]').getAttribute('aria-label') ?? ''));
+  check('Today: no caffeine counted', /· 0 mg in you now/.test(await phone.pg.locator('.t2-tile[data-card="caffeine"]').getAttribute('aria-label') ?? ''));
   await phone.pg.screenshot({ path: OUT + 'reset-today.png', fullPage: true });
 
   // Laptop back online: it sees the reset before sending, so its queued weigh-in never goes up.

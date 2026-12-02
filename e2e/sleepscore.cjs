@@ -74,7 +74,7 @@ function world() {
   check(`fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await card.screenshot({ path: OUT + 'sleepscore-last.png' });
   // Today, this morning, before rating: the same number in the check-in, "so far", a link to the parts
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel');
+  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await pg.locator('#feel [data-feel="sleep"]').click();
   await pg.waitForSelector('.hn-fell .hn-score', { timeout: 15000 }).catch(() => {});
   const t1 = await pg.locator('.hn-fell').innerText().catch(() => '');
   check(`Today, unrated: "score ${score}/100 so far" in the check-in (${t1})`, new RegExp(`score ${score}/100 so far`).test(t1) && await pg.locator('.hn-fell .hn-score').getAttribute('href') === '#insights/sleep');
@@ -91,9 +91,11 @@ function world() {
   const r4 = await part('rating');
   check(`rated 4 this morning: 6 of 15, and the note's gone (${r4})`, r4 && r4[0] === 6 && await card.locator('.sl-note').count() === 0);
   const s4 = +(await card.getAttribute('data-score'));
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await pg.waitForSelector('.hn-slept .hn-score', { timeout: 15000 }).catch(() => {});
-  const t2 = await pg.locator('.hn-slept').innerText().catch(() => '');
-  check(`Today, rated: "Last night 4 / 10 · ${s4}/100", the Sleep page's number (${t2})`, new RegExp(`Last night 4 / 10 · ${s4}/100(?! so far)`).test(t2));
+  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel');
+  const cell = pg.locator('#feel [data-feel="sleep"]');
+  await pg.waitForFunction(() => /\/100/.test(document.querySelector('#feel [data-feel="sleep"]')?.getAttribute('aria-label') ?? ''), null, { timeout: 15000 }).catch(() => {});
+  const t2 = `${await cell.getAttribute('aria-label').catch(() => '')} | ${(await cell.innerText().catch(() => '')).replace(/\n/g, ' ')}`;
+  check(`Today, rated: the Sleep cell says 4 and ${s4}/100, the Sleep page's number (${t2})`, t2.startsWith(`Last night's sleep: 4 of 10 · ${s4}/100 |`) && new RegExp(`4 ${s4}/100$`).test(t2));
   console.log('errors:', JSON.stringify(errs));
   check('no page errors', errs.length === 0);
   await b.close();

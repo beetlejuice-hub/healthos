@@ -23,7 +23,8 @@ import type { EntryOf } from "../lib/types";
 
 export type BriefStack = { title: string; body: string; many: boolean; onTook: () => void; onPick: () => void };
 
-export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet }: { now: number; moment: Moment; cafBed: number; bed: number; stack: BriefStack | null;
+export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet, noFeel }: { now: number; moment: Moment; cafBed: number; bed: number; stack: BriefStack | null;
+  /** no "How do you feel?" row: Today's "How you are" sits right under it (PLAN 247) */ noFeel?: boolean;
   /** rows only: no greeting or reading lines (PLAN 243, the home under the dial), but strain building still says so */ quiet?: boolean;
   /** the Sunday story is there (item 12): its row opens it */ onStory?: () => void;
   /** what the lock-screen widget needs besides what's here (item 10, 14 Nov) */ widget?: { stack: { taken: number; total: number }; doses: Dose[]; halfLifeMin: number } }) {
@@ -62,7 +63,7 @@ export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet 
   // and the next tap landed on the row below (found 13 Nov — a check-in slider tap started a workout)
   const [asked] = useState(() => ({ feel: feelDue, stack: stack ? { title: stack.title, body: stack.body, many: stack.many } : null }));
   const [took, setTook] = useState(false);
-  const feel = feelDue || asked.feel, stackDone = !stack && asked.stack ? asked.stack : took && stack ? stack : null;
+  const feel = !noFeel && (feelDue || asked.feel), stackDone = !stack && asked.stack ? asked.stack : took && stack ? stack : null;
   if (!line && !watch && !stack && !stackDone && !feel && !next && !onStory) return null;
   return (
     <section className="card brief" aria-label="Your brief">

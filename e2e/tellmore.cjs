@@ -5,7 +5,7 @@
 // "Last night" chips and your own word; nothing asked at 00:30. Part 2: 30 fake nights from the band with last night's tags
 // each morning (the first 4 mornings untagged — before you were asked). Planted: nights "out with friends" → 70 min less
 // sleep and mood −1.5 the next day; "worked late" ticked at random does nothing; "with gf" on 3 nights isn't a row yet.
-const { seed, chromium, APP, OUT, handle } = require('./harness.cjs');
+const { seed, chromium, APP, OUT, handle, feel } = require('./harness.cjs');
 
 const MIN = 60_000, HOUR = 3_600_000;
 function rng(seed) {
@@ -50,12 +50,12 @@ function world() {
   await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = []; s.workouts = []; localStorage.setItem(k, JSON.stringify(s)); });
   await pg.reload(); await pg.waitForSelector('#feel');
   const saved = async (k) => { await pg.waitForTimeout(350); return (await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}'))).entries?.filter((e) => e.kind === k) ?? []; };
-  const sl = (n) => pg.locator(`#feel [role=slider][data-name="${n}"]`);
-  const tap = async (n, v) => { await sl(n).evaluate((el) => el.scrollIntoView({ block: "center" })); const bb = await sl(n).boundingBox(); await pg.mouse.click(bb.x + ((v - 1) / 9) * bb.width, bb.y + bb.height / 2); await pg.waitForTimeout(200); };
+  const sleepCell = () => pg.locator('#feel [data-feel="sleep"]');
+  const tap = async (n, v) => { const sl = await feel(pg, n); await sl.evaluate((el) => el.scrollIntoView({ block: "center" })); const bb = await sl.boundingBox(); await pg.mouse.click(bb.x + ((v - 1) / 9) * bb.width, bb.y + bb.height / 2); await pg.waitForTimeout(200); };
   const chip = (name) => pg.getByRole('group', { name: 'Last night' }).getByRole('button', { name, exact: true });
 
   // ---- 07:30: the card stays small until you answer; rate last night, then what it held
-  check('before rating: no chips yet (the card stays compact)', await sl('sleep').count() === 1 && await pg.getByRole('group', { name: 'Last night' }).count() === 0);
+  check('before rating: no chips yet (the card stays compact)', await sleepCell().count() === 1 && await pg.getByRole('group', { name: 'Last night' }).count() === 0);
   await tap('sleep', 6);
   check('rated: "Last night" chips under the sleep question', await chip('with gf').count() === 1 && await chip('worked late').count() === 1 && await chip('out with friends').count() === 1 && await chip('scrolled in bed').count() === 0);
   await chip('with gf').click(); await chip('worked late').click(); await chip('worked late').click();
@@ -72,8 +72,8 @@ function world() {
   await pg.locator('#feel').screenshot({ path: OUT + 'tellmore-morning.png' });
 
   // ---- a note on its own: no slider first (it used to appear only after one)
-  check('"+ Add a note" is on the card before any feeling is rated', await pg.getByRole('button', { name: /Add a note/ }).count() === 1 && (await saved('feel')).length === 0);
-  await pg.getByRole('button', { name: /Add a note/ }).click();
+  check('"+ a note" is on the check-in before any feeling is rated', await pg.getByRole('button', { name: /^\+ a note/ }).count() === 1 && (await saved('feel')).length === 0);
+  await pg.getByRole('button', { name: /^\+ a note/ }).click();
   const note = pg.getByLabel('Why? A note on this check-in');
   check('…tapping it opens the note, ready to type', await note.count() === 1 && await note.evaluate((el) => el === document.activeElement));
   await note.fill('head hurts'); await note.press('Enter');
@@ -83,11 +83,11 @@ function world() {
   f = await saved('feel');
   check(`a feeling rated next joins that check-in (${JSON.stringify(f.map((x) => [x.mood, x.note]))})`, f.length === 1 && f[0].mood === 4 && f[0].note === 'head hurts');
 
-  // ---- 08:10: the folded line shows the note and can change it
-  await pg.clock.setSystemTime(new Date('2026-10-12T08:10:00')); await pg.reload(); await pg.waitForSelector('#feel');
-  const line = await pg.locator('#feel.calm-line').innerText();
-  check(`folded line: the note is on it (${line.replace(/\n/g, ' ')})`, /mood 4/.test(line) && /“head hurts”/.test(line));
-  await pg.getByRole('button', { name: 'Edit note' }).click();
+  // ---- 07:35, the check-in still open: the note sits on its "more" line and can change there
+  await pg.clock.setSystemTime(new Date('2026-10-12T07:35:00')); await pg.reload(); await pg.waitForSelector('#feel');
+  const more = pg.locator('#feel .t3-more');
+  check(`the "more" line carries the note (${await more.innerText().catch(() => '')})`, /“head hurts”/.test(await more.innerText().catch(() => '')));
+  await more.click();
   await pg.getByLabel('Why? A note on this check-in').fill('head hurts, parents made me mad'); await pg.getByLabel('Why? A note on this check-in').press('Enter');
   f = await saved('feel');
   check(`…edited there, same check-in (${JSON.stringify(f.map((x) => x.note))})`, f.length === 1 && f[0].note === 'head hurts, parents made me mad');
@@ -106,11 +106,9 @@ function world() {
 
   // ---- 00:30: still last night — no sleep question; 07:20 the next morning: asked, your word remembered
   await pg.goto(APP + '#today'); await pg.clock.setSystemTime(new Date('2026-10-13T00:30:00')); await pg.reload(); await pg.waitForSelector('#feel');
-  if (await pg.getByRole('button', { name: /Rate (again|sleep)/ }).count()) await pg.getByRole('button', { name: /Rate (again|sleep)/ }).click();
-  check('00:30: no sleep question, no "Last night" chips (the night isn\'t over)', await sl('sleep').count() === 0 && await pg.getByRole('group', { name: 'Last night' }).count() === 0);
+  check('00:30: no sleep question, no "Last night" chips (the night isn\'t over)', await sleepCell().count() === 0 && await pg.getByRole('group', { name: 'Last night' }).count() === 0);
   await pg.clock.setSystemTime(new Date('2026-10-13T07:20:00')); await pg.reload(); await pg.waitForSelector('#feel');
-  if (await pg.getByRole('button', { name: /Rate (again|sleep)/ }).count()) await pg.getByRole('button', { name: /Rate (again|sleep)/ }).click();
-  check('next morning: asked again', await sl('sleep').count() === 1);
+  check('next morning: asked again', await sleepCell().getAttribute('aria-label') === "Last night's sleep, not rated");
   await tap('sleep', 8);
   check('…rated: nothing ticked from yesterday, "sauna" offered as a chip', await chip('sauna').count() === 1 && await chip('with gf').getAttribute('aria-pressed') === 'false');
   s = await saved('sleep');

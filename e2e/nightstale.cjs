@@ -55,7 +55,7 @@ const read = (summary) => ({ summary, happened: [], notes: '', change: [], remem
   await pg.evaluate(([k, d]) => { const s = JSON.parse(localStorage.getItem(k)); s.entries.push(d); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, DINNER]);
   await pg.clock.setFixedTime(T('21:20')); await pg.reload(); await show(pg);
   const line = (await card(pg).locator('.night-stale').innerText().catch(() => '')).replace(/\s+/g, ' ');
-  const left = (await pg.locator('.t2-tile[data-card="fuel"]').first().innerText()).replace(/\s+/g, ' ');
+  const left = await pg.locator('.t3-cell[data-id="kcal"] .t2-tile').getAttribute('aria-label');
   check(`dinner logged after it, timed 19:00: the card says so with the day's numbers (${line})`, /Written at 21:09 — since then you logged 1,330 kcal and 30 g protein\. The day now: 2,001 kcal, 88 g protein\. Read it again/.test(line));
   check(`…the same day Today's kcal tile counts (${left})`, /2,001/.test(left));
   check('not written again on its own before half an hour', (await waitNight(calls, 2)).length === 1);

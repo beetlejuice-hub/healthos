@@ -30,7 +30,7 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   check('coffee logged as a drink', /2 × Filter coffee[\s\S]*190 mg caffeine/.test(log));
   await pg.goto(APP + '#today'); await pg.waitForTimeout(200);
   // just drunk, it's still going in (PLAN 86): "0 mg ↑" now, and counted in full for bedtime
-  const caf = pg.locator('.t2-tile[data-card="caffeine"]'), st = (await caf.getAttribute('aria-label')) ?? '', cm = st.match(/Caffeine: (\d+) mg in you now, (\d+) at bedtime/);
+  const caf = pg.locator('.t2-tile[data-card="caffeine"]'), st = (await caf.getAttribute('aria-label')) ?? '', cm = st.match(/· (\d+) mg in you now(?:, rising)? · (\d+) mg at bed$/);
   const up = /↑/.test(await caf.innerText());
   check(`Today counts the caffeine (${st})`, !!cm && (+cm[1] > 0 || up) && +cm[2] > 0);
 

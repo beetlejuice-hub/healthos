@@ -75,10 +75,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('…how often it really happens, quietly', /done 1 of the last 14/.test(mt) && await morning.locator('.tt-tag[data-low]').count() === 1);
   check('…its steps to tick', await morning.locator('.tt-steps button').count() === 3);
   check('no Start next card in the morning', await pg.getByRole('region', { name: 'Start next' }).count() === 0);
-  const order = await pg.evaluate(() => [...document.querySelectorAll('[aria-label="Your morning"], [aria-label="Today, recommended"], [aria-label="Today so far"]')].map((e) => e.getAttribute('aria-label')));
-  check(`morning order: routine, recommended, the bars (${order.join(' → ')})`, order.join('|') === 'Your morning|Today, recommended|Today so far');
-  const recs = (await pg.getByRole('region', { name: 'Today, recommended' }).innerText()).replace(/\s+/g, ' ');
-  check(`recommended: the habit you skip, with a slot to plan it (${recs.slice(0, 140)})`, /Wall-stare/.test(recs) && /done 0 of the last 14 · \d\d:\d\d–\d\d:\d\d is free/.test(recs) && await pg.getByRole('region', { name: 'Today, recommended' }).getByRole('button', { name: 'Plan it' }).count() === 1);
+  // one sheet (PLAN 247): the routine, the day under it, the numbers, then what needs you
+  const order = await pg.evaluate(() => [...document.querySelectorAll('[aria-label="Your morning"], [aria-label="The day"], [aria-label="Today so far"], [aria-label="Needs you"]')].map((e) => e.getAttribute('aria-label')));
+  check(`morning order: routine, the day, the numbers, what needs you (${order.join(' → ')})`, order.join('|') === 'Your morning|The day|Today so far|Needs you');
+  const needs = pg.getByRole('region', { name: 'Needs you' }), recs = (await needs.innerText()).replace(/\s+/g, ' ');
+  check(`needs you: the habit you skip, with a slot to plan it (${recs.slice(0, 140)})`, /Wall-stare/.test(recs) && /done 0 of the last 14 · \d\d:\d\d–\d\d:\d\d is free/.test(recs) && await needs.getByRole('button', { name: 'Plan it' }).count() === 1);
   await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-morning.png' });
   await morning.locator('.tt-steps button').first().click(); await pg.waitForTimeout(400);
   const ms = items.find((x) => x.id === 'morning').steps;
@@ -94,14 +95,15 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('…and no dial anywhere', await pg.locator('.dd, .dd-c').count() === 0);
   check(`…the kicker says what it is (${await now.locator('.yd-nc-top').innerText().catch(() => '')})`, /Doing now/i.test(await now.locator('.yd-nc-top .dv-lab').innerText().catch(() => '')) && /07:32/.test(await now.locator('.yd-nc-range').innerText().catch(() => '')));
   // the calendar: the running block filled up to now, the amber line, a block's tap opens its sheet
-  const cal = pg.locator('.dc');
-  check('the day as a calendar: the running block, the now line', await cal.locator('.dc-b[data-s="running"]', { hasText: 'Morning routine' }).count() === 1 && await cal.locator('.dc-now').count() === 1);
-  check('…folded: Deep work at 09:00 is in view, Reading at 22:00 is not', await cal.locator('.dc-b', { hasText: 'Deep work' }).count() === 1 && await cal.locator('.dc-b', { hasText: 'Reading' }).count() === 0);
+  // folded, the day is a ribbon and the next few lines (owner, 2 Dec: "add the day below the doing now card"); a tap on the
+  // ribbon opens the calendar: the running block filled up to now, the amber line, a block's tap opens its sheet
+  const rib = pg.locator('.t3-strip'), cal = pg.locator('.dc');
+  const nx = (await pg.locator('.t3-next .t3-nx span').allInnerTexts()).join(', ');
+  check(`folded: a ribbon (running, the now line) and the next three (${nx})`, await rib.locator('i.rn').count() === 1 && await rib.locator('i.nw').count() === 1 && nx === 'Deep work, Lunch, Thesis chapter 3: the long literature review' && await cal.count() === 0);
   await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-cal.png' });
-  await cal.getByRole('button', { name: /^The whole day/ }).click(); await pg.waitForTimeout(200);
-  check('the whole day: Reading at 22:00 too, the fold remembered', await cal.locator('.dc-b', { hasText: 'Reading' }).count() === 1 && await pg.evaluate(() => localStorage.getItem('healthos.day.cal')) === '1');
+  await rib.click(); await pg.waitForTimeout(200);
+  check('the ribbon opens the calendar: the running block, the now line, Reading at 22:00, the fold remembered', await cal.locator('.dc-b[data-s="running"]', { hasText: 'Morning routine' }).count() === 1 && await cal.locator('.dc-now').count() === 1 && await cal.locator('.dc-b', { hasText: 'Reading' }).count() === 1 && await pg.evaluate(() => localStorage.getItem('healthos.day.cal')) === '1' && await rib.getAttribute('aria-expanded') === 'true');
   await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-cal-open.png' });
-  await cal.getByRole('button', { name: 'Just the next few hours ▴' }).click(); await pg.waitForTimeout(200);
   await cal.locator('.dc-b', { hasText: 'Deep work' }).click(); await pg.waitForTimeout(300);
   check('tap a block: its edit sheet', await pg.getByRole('dialog', { name: 'Edit Deep work' }).count() === 1);
   // custom numbers: type 50 in the length, it's set
@@ -136,11 +138,13 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`14:10: Start next, the one you skip most (${nt.slice(0, 120)})`, /Wall-stare/.test(await next.locator('.tt-title').innerText().catch(() => '')) && /the one you skip most: done 0 of 14/.test(nt));
   check('no morning card after noon', await pg.getByRole('region', { name: 'Your morning' }).count() === 0);
   const rows = await next.locator('.tt-row b').allInnerTexts();
-  check(`…then the rest, each one tap (${rows.join(', ')})`, rows.length >= 2 && rows.includes('Gym') && await next.getByRole('button', { name: 'Start Gym' }).count() === 1);
+  check(`…then the rest as chips (${rows.join(', ')})`, rows.length >= 2 && rows.includes('Gym') && await next.getByRole('listitem').filter({ hasText: 'Gym' }).count() === 1);
   check('Deep work went by: missed, not offered', !rows.includes('Deep work') && !/Deep work/.test(await next.locator('.tt-title').innerText()));
-  const prot = pg.locator('.tt-bar[data-id="p"]');
-  check(`protein: behind the line, by how much (${(await prot.innerText().catch(() => '')).replace(/\s+/g, ' ')})`, await prot.getAttribute('data-s') === 'behind' && /behind/.test(await prot.locator('.tt-say').innerText()) && await prot.locator('.tt-pace').count() === 1);
-  check('calories: on the line', await pg.locator('.tt-bar[data-id="kcal"]').getAttribute('data-s') === 'ok');
+  const prot = pg.locator('.t3-cell[data-id="p"]'), ariaOf = (c) => c.locator('[aria-label]').first().getAttribute('aria-label');
+  check(`protein: behind the line, by how much (${await ariaOf(prot)})`, await prot.getAttribute('data-tone') === 'warn' && /\d+g behind$/.test(await ariaOf(prot)) && await prot.locator('.t3-tb .pc').count() === 1);
+  check(`…and the row's head names it (${await pg.locator('.t3-sofar .t3-lab').innerText()})`, /protein \d+g behind/i.test(await pg.locator('.t3-sofar .t3-lab').innerText()));
+  const kc0 = pg.locator('.t3-cell[data-id="kcal"]');
+  check(`calories: on the line (${await ariaOf(kc0)})`, await kc0.getAttribute('data-tone') === null && /on the line$/.test(await ariaOf(kc0)));
   await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-next.png' });
   await pg.getByRole('region', { name: 'Today so far' }).screenshot({ path: OUT + 'todaytop-bars.png' });
   // custom numbers where you start something and where you plan it
@@ -155,13 +159,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.dv-planform').screenshot({ path: OUT + 'todaytop-plan.png' });
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(100);
   // drag a block to move it (owner: "do 1"): Walk 16:00 → 16:30, on the 5 minutes
-  const th = pg.locator('.dc-b', { hasText: 'Walk' }), tb = await th.boundingBox();
-  await pg.mouse.move(tb.x + 40, tb.y + 12); await pg.mouse.down(); await pg.mouse.move(tb.x + 40, tb.y + 30, { steps: 4 });
+  const th = pg.locator('.dc-b', { hasText: 'Walk' });
+  await th.evaluate((el) => el.scrollIntoView({ block: 'center' })); // clear of the tab bar
+  const tb = await th.boundingBox();
+  await pg.mouse.move(tb.x + 40, tb.y + 12); await pg.mouse.down(); await pg.mouse.move(tb.x + 40, tb.y + 24, { steps: 4 }); // the whole day: 0.8 px a minute
   check(`…while dragged it says where it lands (${await th.locator('small').innerText()})`, /^16:1\d–/.test(await th.locator('small').innerText()) && await th.getAttribute('data-drag') !== null);
-  await pg.mouse.move(tb.x + 40, tb.y + 12 + 34.5, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(600);
+  await pg.mouse.move(tb.x + 40, tb.y + 12 + 24, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(600);
   check(`drag Walk down half an hour: it starts 16:30 (${items.find((x) => x.id === 'walk').start_min})`, items.find((x) => x.id === 'walk').start_min === 990 && await pg.getByRole('dialog').count() === 0);
-  await next.getByRole('button', { name: 'Start Gym' }).click(); await pg.waitForTimeout(600);
-  check(`a row's Start starts that one, at its own length (${items.find((x) => x.id === 'gym').dur_min})`, items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.yd-nc h1').innerText().catch(() => '') === 'Gym' && items.find((x) => x.id === 'gym').dur_min === 60);
+  await next.getByRole('listitem').filter({ hasText: 'Gym' }).click(); await pg.waitForTimeout(200);
+  check(`a chip lifts that one into the card, it doesn't start it (${await next.locator('.tt-title').innerText()})`, await next.locator('.tt-title').innerText() === 'Gym' && items.find((x) => x.id === 'gym').state === 'planned' && await next.getByRole('listitem').filter({ hasText: 'Wall-stare' }).count() === 1);
+  await next.getByRole('button', { name: 'Start · 1 h' }).click(); await pg.waitForTimeout(600);
+  check(`its Start starts that one, at its own length (${items.find((x) => x.id === 'gym').dur_min})`, items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.yd-nc h1').innerText().catch(() => '') === 'Gym' && items.find((x) => x.id === 'gym').dur_min === 60);
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
 
   // Line up (owner: "click on no set time and planned task to make it in order, which is going to start the 1st item, and add the
@@ -185,9 +193,31 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.evaluate((at) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
     s.entries = [...s.entries, { id: 'big', kind: 'food', at, name: 'Burger, fries, shake', grams: 1200, macros: { kcal: 2450, p: 60, c: 280, f: 110 } }];
     localStorage.setItem(k, JSON.stringify(s)); }, new Date(`${D}T16:00:00`).getTime());
-  await pg.clock.setFixedTime(new Date(`${D}T16:40:00`)); await pg.reload(); await pg.waitForSelector('.tt-bars');
-  const kc = pg.locator('.tt-bar[data-id="kcal"]');
-  check(`calories over: the bar runs past, the number says by how much (${(await kc.innerText()).replace(/\s+/g, ' ')})`, await kc.getAttribute('data-s') === 'over' && /470 kcal over/.test(await kc.locator('.tt-say').innerText()) && await kc.locator('.tt-ov').count() === 1);
+  await pg.clock.setFixedTime(new Date(`${D}T16:40:00`)); await pg.reload(); await pg.waitForSelector('.t3-tiles');
+  const kc = pg.locator('.t3-cell[data-id="kcal"]');
+  check(`calories over: the tile says by how much, no scolding (${await ariaOf(kc)})`, await kc.getAttribute('data-tone') === 'over' && /470 over$/.test(await ariaOf(kc)));
+
+  // PLAN 247 (owner, 2 Dec: "it should ask when ihave gaps in the day what was i doing. i also can just skip it"): a stretch
+  // with nothing logged is hatched on the ribbon and asked about under it, one at a time; a chip logs it, Skip never asks again
+  // a workout at 12:00–12:30 and Gym, Inbox zero ticked at 14:10 split the day: since 14:15 (asked first, newest), 12:30–14:10, waking to 12:00
+  await pg.evaluate(([a, z]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.workouts = [...(s.workouts || []), { id: 'gw', template: 'Push', startedAt: a, endedAt: z }]; localStorage.setItem(k, JSON.stringify(s)); }, [new Date(`${D}T12:00:00`).getTime(), new Date(`${D}T12:30:00`).getTime()]);
+  await pg.reload(); await pg.waitForSelector('.t3-day'); await pg.waitForTimeout(400);
+  const gapQ = pg.getByRole('group', { name: 'What were you doing' });
+  const gq = async () => (await gapQ.locator('.t3-gap-q b').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  const g1 = await gq();
+  check(`a gap: the newest first, how long, nothing logged; hatched on the ribbon (${g1})`, g1 === 'Since 14:15 · 2 h 25, nothing logged' && await pg.locator('.t3-strip i.gp').count() === 3);
+  await gapQ.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await pg.locator('.t3-day').screenshot({ path: OUT + 'todaytop-gap.png' });
+  await gapQ.getByRole('button', { name: 'Skip' }).click(); await pg.waitForTimeout(200);
+  await pg.reload(); await pg.waitForSelector('.t3-day'); await pg.waitForTimeout(400);
+  const g2 = await gq();
+  check(`Skip: not asked again, after a reload either; the one before it is next (${g2})`, g2 === '12:30–14:10 · 1 h 40, nothing logged');
+  const pick = gapQ.locator('.t3-chip:not(.t3-chip-q)').first(), what = (await pick.innerText().catch(() => '')).trim();
+  check(`…with what you usually do, one tap each (${(await gapQ.locator('.t3-chip').allInnerTexts()).join(', ')})`, !!what && await gapQ.getByRole('button', { name: '+ type' }).count() === 1);
+  await pick.click(); await pg.waitForTimeout(500);
+  const hm = (t) => new Date(t).toTimeString().slice(0, 5);
+  const d = (await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')))).entries.find((e) => e.kind === 'doing' && e.what === what && e.end && hm(e.at) === '12:30');
+  check(`a chip logs it: "${what}", 12:30–14:10; then the morning's is next (${d && `${hm(d.at)}–${hm(d.end)}`} · ${await gq()})`, !!d && hm(d.at) === '12:30' && hm(d.end) === '14:10' && /^07:\d\d–12:00/.test(await gq()));
 
   console.log('errors:', JSON.stringify(errs));
   await b.close();

@@ -47,10 +47,12 @@ import { SuppQuick } from "../components/SuppQuick";
 import { Tonight } from "../components/Tonight";
 import { extrasOn } from "../lib/supplog";
 import { CatchUp } from "../components/CatchUp";
-import { EveningRead, NowCard, UsualPicker, useStackCount } from "../components/TodayParts";
-import { BodyNow, Icons } from "../components/HomeParts";
+import { UsualPicker, useStackCount } from "../components/TodayParts";
+import { BodyNow } from "../components/HomeParts";
+import { NeedRow, Sec, SoFar, type Tile } from "../components/TodayOne";
+import { STEPS_GOAL } from "../lib/startnext";
 import { FoodDay } from "../components/FoodDay";
-import { dayNumbers, momentOf } from "../lib/moment";
+import { momentOf } from "../lib/moment";
 import { restDay } from "../lib/programs";
 import { balance } from "../lib/burn";
 import { useBand } from "../lib/band-client";
@@ -109,7 +111,7 @@ export function Today() {
   const cafComing = Math.round(caffeineAt(doses, now, s.settings.halfLifeMin)) - cafNow;
   const cafBed = Math.round(caffeineAt(doses.filter((d) => d.at <= now), bed, s.settings.halfLifeMin));
   // calories burned from the band, today so far and yesterday's whole day (PLAN 83)
-  const bandKcal = useBand().data?.kcal;
+  const band = useBand().data, bandKcal = band?.kcal;
   const burned = bandKcal?.[day] ?? null;
   // yesterday's whole-day food score (lib/dayscore): a finished day — today's isn't over
   const yScore = useMemo(() => dayScore(s.entries, s.foods, s.goals, s.settings.bedMinute, addDays(localDay(now), -1)), [s.entries, s.foods, s.goals, s.settings.bedMinute, now]);
@@ -210,46 +212,62 @@ export function Today() {
   const story = useWeekStory(now);
   const [storyOpen, setStoryOpen] = useState(() => typeof location !== "undefined" && location.hash === "#today/story");
 
-  // Today A (owner, 28 Oct, review part 1): the tiles (a tap opens the card under them) → the log buttons → the Now card
-  // (the check-in) → "For you", one ask at a time → what the data says, and "Noticed something?" at the bottom
+  // PLAN 247 (owner, 2 Dec, picked A "One sheet"): the task card, the day under it, then sections on one surface — the
+  // numbers in one row, what needs you, one ask at a time, how you are, notes. Last night sits under the day in the
+  // morning, at the end later on.
+  const dayStart = new Date(`${day}T00:00:00`).getTime(), nowMin = Math.round((now - dayStart) / MIN);
+  const woke = (band?.sleep ?? []).filter((x) => !x.nap && x.end > dayStart && x.end <= now).sort((a, b) => b.end - a.end)[0];
+  const steps = band?.steps?.length ? band.steps.filter(([ts]) => ts >= dayStart).reduce((a, [, , c]) => a + c, 0) : null;
+  const usualDrink = s.settings.usualDrink;
+  const coffeeNow = () => {
+    if (!usualDrink) return setPickUsual(true);
+    const e = act.addEntry({ kind: "drink", at: Date.now(), drinkId: usualDrink.id, name: usualDrink.name, ml: usualDrink.ml, caffeineMg: usualDrink.caffeineMg, alcoholG: usualDrink.alcoholG, kcal: usualDrink.kcal });
+    offerUndo([e.id], `Logged ${usualDrink.name} · ${usualDrink.caffeineMg} mg`);
+  };
+  const food = { aria: "Log food", on: () => go("log", "food") };
+  const tier = tierOf(cafBed);
+  const tiles: Tile[] = [
+    { id: "p", label: "Protein", val: totals.p, goal: s.goals.p, unit: "g", kind: "atLeast", color: "var(--pro)", card: "fuel", plus: food },
+    { id: "kcal", label: "Kcal", val: totals.kcal, goal: s.goals.kcal, kind: "atMost", color: "var(--kcal)", card: "fuel", plus: food },
+    ...(steps != null ? [{ id: "steps", label: "Steps", val: steps, goal: STEPS_GOAL, kind: "atLeast" as const, color: "var(--ok)" }] : []),
+    { id: "caf", label: "Caffeine", val: cafNow, text: `${cafNow}${cafComing >= 10 ? "↑" : ""}`, unit: "mg", color: "var(--caf)", card: "caffeine", fill: Math.min(1, cafNow / 300),
+      say: `${cafNow} mg in you now${cafComing >= 10 ? ", rising" : ""} · ${cafBed === 0 ? "none" : `${cafBed} mg`} at bed`, tone: tier === "low" ? undefined : "warn",
+      plus: { aria: usualDrink ? `Log ${usualDrink.name}, ${usualDrink.caffeineMg} mg caffeine` : "Coffee: choose your usual drink", on: coffeeNow } },
+    stack.total ? { id: "stack", label: "Stack", val: stack.taken, text: `${stack.taken}/${stack.total}`, fill: stack.taken / stack.total, say: `${stack.taken} of ${stack.total} taken`, color: "var(--supp)", card: "stack" }
+      : { id: "stack", label: "Stack", val: 0, text: "–", say: "not set up", color: "var(--supp)", plus: { aria: "Stack: set it up", on: () => go("log", "stack") } },
+  ];
+  const rest = moment === "evening" ? restDay(s.templates, s.workouts, now) : null;
+  const lastNight = <Sec label="Last night" className="t3-night"><BodyNow now={now} /><BodyWatch now={now} /></Sec>;
   return (
-    <div className="calm today2">
+    <div className="calm today2 t3">
       <div className="t2-head">
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
         <span className="t2-links"><a href="#journal" className="t2-journal" aria-label="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6" /></svg>Journal</a><a href="#settings">Settings</a></span>
       </div>
       <BandAlarm now={now} />
-      {/* PLAN 235: your day — the sun's path, what you're doing, Start / Done / Switch, the plan (Tempo inside) */}
-      {/* PLAN 243 (owner, 2 Dec: "I like B and A's focus timer"): the dial, then the small log icons and last night's body,
-          then the day from now — the reads, forecasts and comparisons live on Insights → Week now */}
-      {/* PLAN 244: the morning card / Start next / the running dial, then the goal bars; last night sits under the
-          morning card before noon (with today's recommended), else further down */}
-      <YourDay now={now} lastNight={<BodyNow now={now} />} recs={cafRecs} mid={<>
-        <Icons now={now} kcal={totals.kcal} stack={stack} cafNow={cafNow} rising={cafComing >= 10} cafBed={cafBed} onPickUsual={() => setPickUsual(true)} opened={opened} onTile={tile} />
+      <YourDay now={now} recs={cafRecs} after={(recLines) => <>
+        {moment === "morning" && lastNight}
+        <SoFar tiles={tiles} nowMin={nowMin} wakeMin={woke ? Math.round((woke.end - dayStart) / MIN) : undefined} bedMin={s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute} opened={opened} onTile={tile} />
         {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
         {opened === "stack" && <Stack now={now} onClose={close} />}
         {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
         {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
-        {/* the brief's things to do (the stack that's due, the session up next, Sunday's week); its reading lines went with
-            "more about today" — last night is the numbers below */}
-        <Brief quiet now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
-        {/* PLAN 210: when the five look like a body working on something */}
-        <BodyWatch now={now} />
+        {/* what needs you: the stack that's due, a workout running or up next, the habit to fit in, the coffee cut-off */}
+        <Sec label="Needs you" className="t3-needs">
+          <WorkoutRunning now={now} />
+          <Brief quiet noFeel now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
+          {recLines.map((r) => <NeedRow key={r.id} k={r.id} color={r.color} title={r.title} sub={r.sub}>{r.act && <button type="button" className="pill-btn" onClick={r.act.on}>{r.act.label}</button>}</NeedRow>)}
+          {rest && <NeedRow k="rest" color="var(--ok)" title="Rest day" sub={rest.toLowerCase()} />}
+        </Sec>
+        {/* a read not shown yet says where it is (being written, didn't come and why); shown, it's in "For you" */}
+        <div className="t3-reads">{!mrShown && <MorningRead />}{!nrShown && <NightRead />}</div>
+        <ForYou asks={asks} day={day} />
+        <HowNow now={now} lean />
+        {moment === "evening" && <Tonight now={now} />}
+        {moment !== "morning" && lastNight}
       </>} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
       {storyOpen && story.length >= 2 && <WeekStory cards={story} onClose={() => { setStoryOpen(false); if (location.hash === "#today/story") history.replaceState(null, "", "#today"); }} />}
-
-
-      <NowCard moment={moment}>
-        <WorkoutRunning now={now} />
-        <HowNow now={now} />
-        {/* a read not shown yet says where it is (being written, didn't come and why); shown, it's in "For you" */}
-        {!mrShown && <MorningRead />}
-        {!nrShown && <NightRead />}
-        {moment === "evening" && <EveningRead cafBed={cafBed} bed={bed} tier={tierOf(cafBed)} day={dayNumbers(s.entries, now)} rest={restDay(s.templates, s.workouts, now)} />}
-        {moment === "evening" && <Tonight now={now} />}
-      </NowCard>
-      <ForYou asks={asks} day={day} />
       {foodDay && <FoodDay day={foodDay} onClose={() => setFoodDay(null)} />}
       <NoticeBox />
     </div>

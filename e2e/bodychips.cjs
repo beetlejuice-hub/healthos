@@ -4,7 +4,7 @@
 // pain, cramps and exhausted" → knee pain, cramps, and tired's chip). Done shows it on the one line; a reload keeps it; the Log and the AI say it in words; tomorrow "knee pain" is its
 // own chip. Then 90 days of chips: after two beers "weak" a lot 8 times in 10 — Leads says it and its chart reads "a lot";
 // control: the same chips at random — no lead about feeling weak. Fits 390 and 320.
-const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, tables, feel } = require('./harness.cjs');
 
 const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healthos.v1:u-test';
 
@@ -51,7 +51,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   let { ctx, pg } = await open(390);
   const chips = pg.getByRole('group', { name: "How's your body" });
   check('not there until you\'re answering (the card stays small)', await chips.count() === 0);
-  await pg.getByRole('slider', { name: 'Energy' }).click();
+  await (await feel(pg, 'energy')).click(); await pg.locator('#feel .t3-more').click();
   const chip = (name) => chips.getByRole('button', { name: new RegExp(`^${name}(,|$)`) });
   const names = (await chips.getByRole('button').allInnerTexts()).map((t) => t.trim());
   check(`the chips, in order (${names.join(' | ')})`, names.join('|') === 'weak|tired|sore|headache|bloated|dizzy|foggy|+ your own');
@@ -74,15 +74,13 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   await pg.locator('.hn-body').getByRole('button', { name: 'Add' }).click();
   f = await feels(pg);
   check(`your own words, two at once: knee pain and cramps their own chips, "exhausted" is tired — kept at a bit (${JSON.stringify(f[0].body)})`, JSON.stringify(f[0].body) === '{"tired":1,"weak":2,"knee-pain":1,"cramps":1}' && (await chip('knee pain').getAttribute('data-level')) === '1' && (await chip('cramps').getAttribute('data-level')) === '1');
-  await pg.getByRole('slider', { name: 'Mood' }).click();
+  await (await feel(pg, 'mood')).click();
   f = await feels(pg);
   check(`another slider: still the one check-in (${f.length} check-in, mood ${f[0].mood})`, f.length === 1 && f[0].mood != null && f[0].body.weak === 2);
   check(`fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await pg.locator('#feel').screenshot({ path: OUT + 'bodychips.png' });
-  await pg.locator('#feel').getByRole('button', { name: 'Done' }).click();
-  const line = (await pg.locator('#feel').innerText()).replace(/\s+/g, ' ');
-  check(`Done: on the one line (${line.slice(0, 90)})`, /^Rated 15:4\d · energy \d+ · mood \d+ · tired ●, weak ●●, knee pain ●, cramps ●/.test(line));
-  await pg.reload(); await pg.waitForSelector('#feel');
+  check('the chips stay open while another feeling is rated', await chip('knee pain').count() === 1);
+  await pg.reload(); await pg.waitForSelector('#feel'); await pg.locator('#feel .t3-more').click();
   // the check-in is still open after a reload (Done isn't remembered across one): the chips hold their levels
   const lv = async (n) => pg.getByRole('group', { name: "How's your body" }).getByRole('button', { name: new RegExp(`^${n}(,|$)`) }).getAttribute('data-level');
   check(`a reload keeps it (weak ${await lv('weak')}, tired ${await lv('tired')}, knee pain ${await lv('knee pain')})`, (await lv('weak')) === '2' && (await lv('tired')) === '1' && (await lv('knee pain')) === '1');
@@ -94,7 +92,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   const seen = await pg.locator('.ctx').innerText().catch(() => '');
   check('the AI sees it in words', /body: tired \(a bit\), weak \(a lot\), knee pain \(a bit\), cramps \(a bit\)/.test(seen));
   await pg.clock.setSystemTime(NOW + D); await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
-  await pg.getByRole('slider', { name: 'Energy' }).click();
+  await (await feel(pg, 'energy')).click(); await pg.locator('#feel .t3-more').click();
   const tomorrow = (await pg.getByRole('group', { name: "How's your body" }).getByRole('button').allInnerTexts()).map((t) => t.trim());
   check(`tomorrow: knee pain is its own chip, nothing picked (${tomorrow.join(' | ')})`, tomorrow.includes('knee pain') && await pg.locator('.hn-bchips [aria-pressed="true"]').count() === 0);
   // owner, 3 Nov: "Make sure if i put a custom tag for body saying good or awesome it means in a positive way yk"
@@ -115,7 +113,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   await ctx.close();
 
   ({ ctx, pg } = await open(320));
-  await pg.getByRole('slider', { name: 'Energy' }).click();
+  await (await feel(pg, 'energy')).click(); await pg.locator('#feel .t3-more').click();
   await pg.getByRole('group', { name: "How's your body" }).getByRole('button', { name: /^headache/ }).click();
   check(`fits a 320 phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 320);
   await pg.locator('#feel').screenshot({ path: OUT + 'bodychips-320.png' });

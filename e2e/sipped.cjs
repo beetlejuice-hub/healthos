@@ -29,7 +29,7 @@ const { chromium, APP, OUT, handle, openCard } = require('./harness.cjs');
   check(`just logged: none in the blood yet, rising (${h0})`, /none now, rising/.test(h0));
   check(`…and says why (${coming0})`, /About 9\d mg still on its way in/.test(coming0));
   const tile = await pg.locator('.t2-status .t2-tile[data-card="caffeine"]').innerText();
-  check(`the Today tile shows it's going in (${tile.replace(/\s+/g, ' ')})`, /^0\s*↑\s*mg in you$/.test(tile.trim()));
+  check(`the Today tile shows it's going in (${tile.replace(/\s+/g, ' ')})`, /^0\s*↑\s*mg\s*caffeine$/.test(tile.trim()));
   const b0 = await bedMg();
   // 14:20: on its way up; 14:50: about at its peak; 16:00: past it
   await at('2026-10-02T14:20:00'); const n20 = await nowMg(), h20 = await head();
