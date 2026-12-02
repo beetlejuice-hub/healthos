@@ -1237,17 +1237,18 @@ a { color: inherit; }
 /* Six buttons that never move. */
 /* the log buttons, one row under the tiles (owner, 28 Oct, review part 1: picked A) — icon over name; what each has today
    is in the tiles, and each button still says it to a screen reader */
-.t2-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.t2-pad .t2-pad-b { height: auto; padding: 9px 0 8px; border-radius: 14px; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; justify-items: center; row-gap: 3px; }
-.t2-pad .t2-pad-b svg { grid-row: auto; width: 20px; height: 20px; }
-.t2-pad .t2-pad-b b { font-size: 11.5px; font-weight: 700; }
-.t2-pad .t2-pad-b span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.t2-pad-b { all: unset; box-sizing: border-box; cursor: pointer; min-width: 0; height: 70px; padding: 0 10px 0 12px; border-radius: 18px; background: var(--c-card);
-  display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-content: center; }
-.t2-pad-b svg { grid-row: span 2; align-self: center; }
-.t2-pad-b b { font-size: 15px; font-weight: 700; }
-.t2-pad-b span { font-size: 11.5px; color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t2-pad-b:active { background: var(--c-card-2); }
+/* PLAN 241 (canvas C): the log pad is six tiles, each with today's number in its colour */
+.t2-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.t2-pad-b { all: unset; box-sizing: border-box; cursor: pointer; min-width: 0; min-height: 96px; padding: 12px; border-radius: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  background: color-mix(in srgb, var(--tc) 10%, var(--c-card)); color: var(--c-ink); font-family: var(--f-bar), var(--f-sans); }
+.t2-pad-top { display: flex; align-items: center; justify-content: space-between; width: 100%; color: var(--tc); }
+.t2-pad-top i { width: 24px; height: 24px; border-radius: 12px; background: var(--tc); color: #0f1012; display: grid; place-items: center; font: 700 17px/1 var(--f-bar), var(--f-sans); font-style: normal; }
+.t2-pad-v { font: 700 26px/1 var(--f-cond); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.t2-pad-v small { font: 600 12px var(--f-bar), var(--f-sans); color: var(--c-ink-2); }
+.t2-pad-bar { width: 100%; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--c-ink) 8%, transparent); overflow: hidden; }
+.t2-pad-bar i { display: block; height: 100%; border-radius: 2px; background: var(--tc); }
+.t2-pad-b b { font-size: 12.5px; font-weight: 600; color: var(--tc); }
+.t2-pad-b:active { filter: brightness(1.15); }
 .t2-pad-b:focus-visible { outline: 2px solid var(--gym); outline-offset: 2px; }
 .t2-usual .drinks button { background: var(--c-card-2); }
 .t2-tile[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--c-ink); }
@@ -3390,3 +3391,49 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .jr-day textarea { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0; border-radius: 16px; padding: 14px 16px; background: var(--c-card); color: var(--c-ink); font: 400 16px/1.6 var(--f-sans); min-height: 60px; }
 .jr-day[data-today] textarea { min-height: 50vh; background: color-mix(in srgb, var(--c-card) 70%, var(--c-bg)); box-shadow: inset 0 0 0 1px var(--c-track); }
 .jr-day textarea:focus { outline: none; box-shadow: inset 0 0 0 1px var(--ok); }
+
+
+/* PLAN 241 (canvas C, "i like c in particular"): Now in the colour of what's on it, time left the biggest thing on it */
+.yd-nc { --nc: var(--ok); background: color-mix(in srgb, var(--nc) 14%, var(--c-card)); box-shadow: none !important; border-radius: 26px; padding: 18px 18px 12px; gap: 8px; }
+.yd-nc .dv-lab, .yd-nc .yd-nc-range { color: var(--nc); font-weight: 600; }
+.yd-nc h1 { font-size: 24px; font-weight: 700; line-height: 1.15; }
+.yd-big { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.yd-big b { font: 700 88px/.85 var(--f-cond); color: var(--nc); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.yd-big span { font-size: 15px; font-weight: 600; color: var(--c-ink-2); }
+.yd-nc[data-state="due"] .yd-big b, .yd-nc[data-state="next"] .yd-big b { font-size: 64px; }
+.yd-nc[data-state="over"] .yd-big b { color: var(--cat-phone); }
+.yd-nc .yd-bar { background: color-mix(in srgb, var(--c-bg) 45%, transparent); }
+.yd-nc .yd-bar i { background: var(--nc); }
+.yd-nc .yd-nc-chips span { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--c-bg) 35%, transparent); color: var(--c-ink); font-size: 12.5px; font-weight: 600; }
+.yd-nc .dv-btns { padding-top: 4px; }
+.yd-nc .dv-btns .pill-btn { min-height: 50px; border-radius: 15px; font: 700 16px var(--f-bar), var(--f-sans); background: color-mix(in srgb, var(--c-bg) 40%, transparent); color: var(--c-ink); }
+.yd-nc .dv-btns .pill-btn.hi { flex: 2; background: var(--nc); color: #0f1012; }
+.yd-nc .yd-small { justify-content: space-between; }
+.yd-nc .yd-small button { border: 0; background: none; color: var(--c-ink-2); padding: 0 4px; }
+.yd-nc .ts-lens button { border-color: color-mix(in srgb, var(--c-ink) 14%, transparent); }
+.yd-nc .ts-lens button[aria-checked="true"] { background: var(--nc); border-color: var(--nc); color: #0f1012; }
+/* what the re-flow just moved, said once, quietly */
+.yd-shift { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 4px; font-size: 13px; color: var(--c-ink-2); }
+.yd-shift span { flex: 1; min-width: 0; }
+.yd-shift button { all: unset; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; color: var(--c-dim); }
+/* C's "Up next" cards */
+.yd-after { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding-inline: 4px; }
+.yd-nx { all: unset; box-sizing: border-box; cursor: pointer; flex: 0 0 128px; display: flex; flex-direction: column; gap: 3px; padding: 11px 12px 12px; border-radius: 14px; background: var(--c-card-2); box-shadow: inset 0 3px 0 var(--nx); }
+.yd-nx span { font-size: 13px; font-weight: 600; color: var(--nx); }
+.yd-nx b { font-size: 15px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yd-nx small { font-size: 12.5px; color: var(--c-dim); }
+/* No set time */
+.yd-wait { display: flex; flex-direction: column; gap: 6px; }
+.yd-wait ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; border-radius: 14px; overflow: hidden; }
+.yd-wait li { background: var(--c-card-2); }
+.yd-wait-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 48px; padding: 8px 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.yd-wait-row b { font-weight: 600; font-size: 15px; }
+.yd-wait-row small { font-size: 12.5px; color: var(--c-dim); white-space: nowrap; }
+.yd-wait-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 0 14px 12px; }
+.yd-wait-acts .pill-btn { min-height: 40px; }
+.yd-wait-acts .pill-btn:not(.hi) { background: var(--c-card); }
+.yd-wait-acts .linkish { min-height: 40px; color: var(--c-ink-2); }
+.yd-wait-at { display: inline-flex; gap: 6px; align-items: center; }
+.yd-wait-at input { background: var(--c-bg); color: var(--c-ink); border: 1px solid var(--c-track); border-radius: 10px; padding: 7px 8px; font: inherit; font-size: 14px; }
+.yd-loose { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--c-track); background: transparent; color: var(--c-ink-2); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.yd-loose[aria-pressed="true"] { background: var(--c-ink); color: var(--c-bg); border-color: var(--c-ink); }

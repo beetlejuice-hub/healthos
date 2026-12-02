@@ -1,0 +1,117 @@
+// The day re-flows, and No set time (PLAN 241; owner, 2 Dec: "lets add reflow and no set times to healthos … somewhat
+// plan the day and it reminding me if im behind"), on C's Now card ("i like c in particular"). A fake Tempo that keeps its
+// rows: Thesis due at 10:00, started at 10:10 — the Walk after it moves (Lunch, with room before it, stays); +10 min moves
+// it again; a task waiting from Monday gets 13:00 and Lunch moves after it; a plan with no time waits; running over and
+// Done moves what follows. The Now card takes the running block's colour, time left as its biggest thing; the log tiles
+// show today's numbers.
+const { chromium, APP, OUT, handle } = require('./harness.cjs');
+
+(async () => {
+  const b = await chromium.launch(); const errs = [];
+  const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
+  await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
+  const D = '2026-12-02';
+  const row = (id, title, start, dur, extra = {}) => ({ id, user_id: 't-1', day: D, title, category: 'work', kind: 'task', start_min: start, dur_min: dur, plan_start_min: start, plan_dur_min: dur, state: 'planned', alongside: false, open_ended: false, locked: false, actual_start: null, actual_end: null, recurrence_id: null, parent_id: null, ...extra });
+  const items = [
+    row('thesis', 'Thesis', 600, 90), row('walk', 'Walk', 690, 20, { category: 'outside' }), row('lunch', 'Lunch', 780, 40, { category: 'food' }), row('read', 'Read', 1260, 30, { category: 'rest' }),
+    row('bank', 'Call the bank', null, 20, { day: '2026-11-30', plan_start_min: null }), row('desk', 'Tidy desk', null, 15, { plan_start_min: null }),
+    row('old', 'Old done one', null, 30, { day: '2026-11-29', state: 'done' }),
+  ];
+  const intervals = [], writes = [];
+  const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => ['select', 'columns', 'order', 'or'].includes(k) ? true
+    : v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k])) : v === 'is.null' ? r[k] == null : true);
+  await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
+    const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
+    const json = (s, o) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
+    const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
+    if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'tr', user });
+    if (u.pathname === '/auth/v1/user') return json(200, user);
+    if (u.pathname === '/rest/v1/rpc/apply_reflow') {
+      const body = req.postDataJSON(), at = (id) => items.find((x) => x.id === id);
+      (body.moves || []).forEach((x) => at(x.id) && (at(x.id).start_min = x.start)); (body.shrinks || []).forEach((x) => at(x.id) && (at(x.id).dur_min = x.dur)); (body.unplace || []).forEach((id) => at(id) && (at(id).start_min = null));
+      writes.push({ t: 'apply_reflow', body }); return json(200, null);
+    }
+    const t = u.pathname.split('/').pop(), table = { items, intervals, recurrences: [], recurrence_exceptions: [] }[t];
+    if (!table) return json(404, {});
+    if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
+    if (m === 'PATCH') { const body = req.postDataJSON(); const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, body)); writes.push({ t, op: 'update', body }); return json(200, hit); }
+    if (m === 'POST') { const body = req.postDataJSON(); const add = { id: 'n' + (table.length + 1), alongside: false, open_ended: false, recurrence_id: null, parent_id: null, ...body }; table.push(add); writes.push({ t, op: 'insert', body }); return json(201, one ? add : [add]); }
+    if (m === 'DELETE') { const hit = table.filter((x) => match(u, x)); hit.forEach((x) => table.splice(table.indexOf(x), 1)); return json(200, hit); }
+    return json(405, {});
+  });
+  const pg = await ctx.newPage();
+  await pg.clock.install({ time: new Date(`${D}T10:10:00`) });
+  pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+  await pg.goto(APP);
+  await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
+  await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
+  await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
+  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-nc'); await pg.waitForTimeout(400);
+  const it = (id) => items.find((x) => x.id === id);
+
+  // behind: Thesis was due at 10:00
+  const due = await pg.locator('.yd-nc').innerText();
+  check(`behind: Thesis due, "10" min since — the biggest thing on Now (${due.replace(/\n/g, ' / ').slice(0, 90)})`, /Thesis/.test(due) && (await pg.locator('.yd-nc .yd-big b').innerText()) === '10');
+  check('Up next: Walk, Lunch, Read as cards', JSON.stringify(await pg.locator('.yd-after .yd-nx b').allInnerTexts()) === '["Walk","Lunch","Read"]');
+  await pg.screenshot({ path: OUT + 'dayflow-due.png' });
+
+  // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
+  await pg.locator('.yd-nc .dv-btns .pill-btn.hi').click(); await pg.waitForTimeout(500);
+  check(`started at 10:10: Thesis at 10:10, Walk 11:30 → 11:45 (5 min air), Lunch stays 13:00 (${it('thesis').start_min} ${it('walk').start_min} ${it('lunch').start_min})`, it('thesis').start_min === 610 && it('walk').start_min === 705 && it('lunch').start_min === 780);
+  check('…written with Tempo\'s own apply_reflow', writes.some((w) => w.t === 'apply_reflow' && w.body.moves.some((x) => x.id === 'walk')));
+  const shift = await pg.locator('.yd-shift').innerText().catch(() => '');
+  check(`…and said once, quietly: "${shift.trim()}"`, /Walk → 11:45/.test(shift));
+  const bg = await pg.locator('.yd-nc').evaluate((e) => getComputedStyle(e).backgroundColor);
+  check(`Now takes the running block's colour (${bg})`, !/rgba?\(0, 0, 0/.test(bg) && bg !== 'rgba(0, 0, 0, 0)');
+  check(`time left is the biggest thing: ${await pg.locator('.yd-nc .yd-big').innerText()}`, /^1:30\s*left of 1:30/.test(await pg.locator('.yd-nc .yd-big').innerText()));
+  await pg.screenshot({ path: OUT + 'dayflow-running.png' });
+
+  // +10 min moves it again
+  await pg.locator('.yd-nc').getByRole('button', { name: '10 more minutes' }).click(); await pg.waitForTimeout(500);
+  check(`+10 min: Walk to 11:55 (${it('walk').start_min})`, it('thesis').dur_min === 100 && it('walk').start_min === 715 && it('lunch').start_min === 780);
+  await pg.locator('.yd-shift button').click(); await pg.waitForTimeout(150);
+  check('the note closes', await pg.locator('.yd-shift').count() === 0);
+
+  // No set time: Monday's task and today's, the done one left out
+  const fold = pg.locator('.yd-wait .yd-fold');
+  check(`No set time: 2 waiting (${await fold.innerText()})`, /2 waiting/.test(await fold.innerText()));
+  await fold.click();
+  check('…Call the bank (from Mon) and Tidy desk', JSON.stringify(await pg.locator('.yd-wait-row b').allInnerTexts()) === '["Tidy desk","Call the bank"]' && /from Mon/.test(await pg.locator('.yd-wait-row', { hasText: 'Call the bank' }).innerText()));
+  await pg.locator('.yd-wait-row', { hasText: 'Call the bank' }).click();
+  await pg.getByLabel('Time for Call the bank').fill('13:00');
+  await pg.screenshot({ path: OUT + 'dayflow-nosettime.png' });
+  await pg.locator('.yd-wait').getByRole('button', { name: 'Put it there' }).click(); await pg.waitForTimeout(500);
+  check(`Call the bank at 13:00 today; Lunch moves after it to 13:25 (${it('bank').day} ${it('bank').start_min}, lunch ${it('lunch').start_min})`, it('bank').day === D && it('bank').start_min === 780 && it('lunch').start_min === 805);
+  check('…and it leaves No set time', /1 waiting/.test(await fold.innerText()));
+
+  // a plan with no time
+  await pg.getByRole('button', { name: '+ Plan' }).click();
+  await pg.getByLabel('What to plan').fill('e2e errand');
+  await pg.locator('.dv-planform .yd-loose').click();
+  await pg.locator('.dv-planform').getByRole('button', { name: 'Add to No set time' }).click(); await pg.waitForTimeout(500);
+  const errand = items.find((x) => x.title === 'e2e errand');
+  check(`+ Plan, no set time: in Tempo with no time, waiting (${errand && errand.start_min})`, !!errand && errand.start_min === null && /2 waiting/.test(await fold.innerText()));
+
+  // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
+  await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
+  check(`over: the big number says so (${await pg.locator('.yd-nc .yd-big').innerText()})`, /over/.test(await pg.locator('.yd-nc .yd-big').innerText()));
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+  check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min}), Call the bank stays 13:00 (${it('bank').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735 && it('bank').start_min === 780);
+
+  // the log tiles: today's numbers, names in order
+  check('six tiles, in order', JSON.stringify(await pg.locator('.t2-pad button b').allInnerTexts()) === '["Coffee","Food","Drink","Stack","Feel","Weigh"]');
+  check(`each shows a number (${(await pg.locator('.t2-pad .t2-pad-v').allInnerTexts()).join(' | ')})`, (await pg.locator('.t2-pad .t2-pad-v').count()) === 6);
+  await pg.locator('.t2-pad').screenshot({ path: OUT + 'dayflow-tiles.png' });
+  await pg.screenshot({ path: OUT + 'dayflow-after.png' });
+  const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
+  check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);
+
+  console.log('errors:', JSON.stringify(errs));
+  check('no page errors', errs.length === 0);
+  await b.close();
+})().catch((e) => { console.log('CRASH', e.message); process.exit(1); });

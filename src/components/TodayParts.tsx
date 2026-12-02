@@ -4,7 +4,7 @@
  * Everything inside them (the check-in, the stack, caffeine, food) is the same components as before.
  */
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { act, offerUndo, useStore } from "../lib/store";
 import { DRINKS } from "../lib/drinks";
 import { go, openCard } from "../lib/nav";
@@ -78,39 +78,46 @@ export function EveningRead({ cafBed, bed, tier, day, rest }: { cafBed: number; 
 /**
  * Six buttons that never move (owner: "a lot of things that i can manage, quickly one tap log, add
  * coffee"). Coffee logs your usual drink in one tap with Undo; without a usual it asks for one.
+ * Since PLAN 241 (canvas C: "the log buttons show today's numbers") each one shows today's number in its colour, with a
+ * bar towards the day's goal: caffeine had, kcal eaten, drinks, the stack, the last feel, today's weight.
  */
 /** `onOpen`: where Stack and Feel open (Day, PLAN 233: under the pad) — Today's cards when not given. */
 export function Pad({ now, onPickUsual, stack, onOpen }: { now: number; onPickUsual: () => void; stack: { total: number; taken: number }; onOpen?: (id: "stack" | "feel") => void }) {
   const open = (id: "stack" | "feel") => (onOpen ? onOpen(id) : openCard(id));
   const usual = useStore((s) => s.settings.usualDrink);
-  const entries = useStore((s) => s.entries);
+  const entries = useStore((s) => s.entries), goalKcal = useStore((s) => s.goals.kcal);
   const day = localDay(now);
   const todays = entries.filter((e) => localDay(e.at) === day);
   const kcal = todays.reduce((a, e) => a + (e.kind === "food" ? e.macros.kcal : 0), 0);
-  const drinks = todays.filter((e) => e.kind === "drink").length;
+  const drinks = todays.filter((e) => e.kind === "drink");
+  const mg = drinks.reduce((a, e) => a + (e.kind === "drink" ? e.caffeineMg ?? 0 : 0), 0);
   const lastFeel = todays.filter((e) => e.kind === "feel").at(-1);
+  const feelV = lastFeel?.kind === "feel" ? lastFeel.mood ?? lastFeel.energy ?? null : null;
   const weight = todays.filter((e) => e.kind === "weight").at(-1);
   const coffee = () => {
     if (!usual) return onPickUsual();
     const e = act.addEntry({ kind: "drink", at: Date.now(), drinkId: usual.id, name: usual.name, ml: usual.ml, caffeineMg: usual.caffeineMg, alcoholG: usual.alcoholG, kcal: usual.kcal });
     offerUndo([e.id], `Logged ${usual.name} · ${usual.caffeineMg} mg`);
   };
-  const btn = (key: string, label: string, hint: string, icon: ReactNode, onClick: () => void, aria?: string) => (
-    <button type="button" className={`t2-pad-b p-${key}`} onClick={onClick} aria-label={aria}>
-      {icon}<b>{label}</b><span>{hint}</span>
+  const btn = (key: string, label: string, v: ReactNode, unit: string, pct: number, color: string, icon: ReactNode, onClick: () => void, aria: string) => (
+    <button type="button" className={`t2-pad-b p-${key}`} style={{ "--tc": color } as CSSProperties} onClick={onClick} aria-label={aria}>
+      <span className="t2-pad-top">{icon}<i aria-hidden="true">+</i></span>
+      <span className="t2-pad-v">{v}<small> {unit}</small></span>
+      <span className="t2-pad-bar" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></span>
+      <b>{label}</b>
     </button>
   );
-  const svg = (color: string, d: ReactNode) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+  const svg = (d: ReactNode) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
   return (
     <section className="t2-pad" aria-label="Log in one tap">
-      {btn("coffee", usual ? "Coffee" : "Coffee", usual ? `${usual.caffeineMg} mg · ${usual.name}` : "pick usual",
-        svg("var(--caf)", <><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" /><path d="M8 3v3M12 3v3" /></>),
-        coffee, usual ? `Log ${usual.name}, ${usual.caffeineMg} mg caffeine` : "Coffee: choose your usual drink")}
-      {btn("food", "Food", kcal ? `${fmt(kcal)} kcal` : "or scan", svg("var(--kcal)", <><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10" /><path d="M17 21V3c-2 1.5-3 4-3 7h3" /></>), () => go("log", "food"))}
-      {btn("drink", "Drink", drinks ? `${drinks} today` : "water, beer", svg("var(--alc)", <><path d="M6 3h12l-1.6 16.6A1.6 1.6 0 0 1 14.8 21H9.2a1.6 1.6 0 0 1-1.6-1.4z" /><path d="M6.6 9h10.8" /></>), () => go("log", "drink"))}
-      {btn("stack", "Stack", stack.total ? `${stack.taken} of ${stack.total}` : "set it up", svg("var(--supp)", <><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="M9.6 8.6l4.8 6.8" /></>), () => (stack.total ? open("stack") : go("log", "stack")))}
-      {btn("feel", "Feel", lastFeel ? `last ${clock(lastFeel.at)}` : "check in", svg("var(--mood)", <><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8" /><path d="M9 9.5h.01M15 9.5h.01" /></>), () => open("feel"))}
-      {btn("weigh", "Weigh", weight?.kind === "weight" ? `${weight.kg} today` : "not yet", svg("var(--wt)", <><rect x="3" y="4" width="18" height="16" rx="4" /><path d="M8.5 10a5 5 0 0 1 7 0" /><path d="M12 10l1.2-1.6" /></>), () => go("log", "body"))}
+      {btn("coffee", "Coffee", fmt(mg), "mg", mg / 4, "var(--caf)",
+        svg(<><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" /><path d="M8 3v3M12 3v3" /></>),
+        coffee, usual ? `Log ${usual.name}, ${usual.caffeineMg} mg caffeine · ${mg} mg today` : "Coffee: choose your usual drink")}
+      {btn("food", "Food", fmt(kcal), "kcal", (kcal / (goalKcal || 2000)) * 100, "var(--kcal)", svg(<><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10" /><path d="M17 21V3c-2 1.5-3 4-3 7h3" /></>), () => go("log", "food"), `Log food · ${fmt(kcal)} kcal today`)}
+      {btn("drink", "Drink", drinks.length, drinks.length === 1 ? "drink" : "drinks", (drinks.length / 8) * 100, "var(--alc)", svg(<><path d="M6 3h12l-1.6 16.6A1.6 1.6 0 0 1 14.8 21H9.2a1.6 1.6 0 0 1-1.6-1.4z" /><path d="M6.6 9h10.8" /></>), () => go("log", "drink"), `Log a drink · ${drinks.length} today`)}
+      {btn("stack", "Stack", stack.total ? <>{stack.taken}<small>/{stack.total}</small></> : "–", stack.total ? "taken" : "set up", stack.total ? (stack.taken / stack.total) * 100 : 0, "var(--supp)", svg(<><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)" /><path d="M9.6 8.6l4.8 6.8" /></>), () => (stack.total ? open("stack") : go("log", "stack")), stack.total ? `Stack · ${stack.taken} of ${stack.total} taken` : "Stack: set it up")}
+      {btn("feel", "Feel", feelV ?? "–", lastFeel ? `at ${clock(lastFeel.at)}` : "check in", feelV != null ? feelV * 10 : 0, "var(--mood)", svg(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8" /><path d="M9 9.5h.01M15 9.5h.01" /></>), () => open("feel"), lastFeel ? `How you feel · last ${clock(lastFeel.at)}` : "How you feel: check in")}
+      {btn("weigh", "Weigh", weight?.kind === "weight" ? weight.kg : "?", weight ? "kg" : "not yet", weight ? 100 : 0, "var(--wt)", svg(<><rect x="3" y="4" width="18" height="16" rx="4" /><path d="M8.5 10a5 5 0 0 1 7 0" /><path d="M12 10l1.2-1.6" /></>), () => go("log", "body"), weight?.kind === "weight" ? `Weigh in · ${weight.kg} kg today` : "Weigh in: not yet today")}
     </section>
   );
 }

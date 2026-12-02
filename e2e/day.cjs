@@ -17,13 +17,18 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const intervals = [], writes = [];
   // a daily habit Tempo hasn't made for today (the Tempo app wasn't opened), and one that's off
   const recurrences = [{ id: 'r1', title: 'Evening walk', category: 'health', at_min: 1140, dur_min: 30, pattern: 'daily', weekdays: [], locked: false, active: true, priority: 2 }, { id: 'r2', title: 'Old habit', category: 'work', at_min: 600, dur_min: 30, pattern: 'daily', weekdays: [], locked: false, active: false, priority: 2 }];
-  const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => k === 'select' || k === 'columns' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v === 'is.null' ? r[k] == null : true));
+  const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => k === 'select' || k === 'columns' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k])) : v === 'is.null' ? r[k] == null : true));
   await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
     const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
     const json = (s, o) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
     if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'tr', user });
     if (u.pathname === '/auth/v1/user') return json(200, user);
+    if (u.pathname === '/rest/v1/rpc/apply_reflow') { // Tempo's re-flow write (PLAN 241)
+      const b = req.postDataJSON(), at = (id) => items.find((x) => x.id === id);
+      (b.moves || []).forEach((x) => at(x.id) && (at(x.id).start_min = x.start)); (b.shrinks || []).forEach((x) => at(x.id) && (at(x.id).dur_min = x.dur)); (b.unplace || []).forEach((id) => at(id) && (at(id).start_min = null));
+      writes.push({ t: 'apply_reflow', op: 'rpc', body: b }); return json(200, null);
+    }
     const table = u.pathname === '/rest/v1/items' ? items : u.pathname === '/rest/v1/intervals' ? intervals : u.pathname === '/rest/v1/recurrences' ? recurrences : u.pathname === '/rest/v1/recurrence_exceptions' ? [] : null;
     if (!table) return json(404, {});
     if (m === 'GET') return json(200, table.filter((x) => match(u, x)));

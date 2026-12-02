@@ -10,17 +10,19 @@
  * start, end and plan goes into Tempo's own database.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import React, { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBand } from "../lib/band-client";
 import { ASK_WORDS, catOf, contextOf, dayBlocks, doingChoices, nextFree, pendingCheck, type Block } from "../lib/dayline";
 import { addPast, addSpotted, backNow, breakNow, finishNow, logDoing, partialNow, startBlock, startFor } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, timerOf } from "../lib/tasklog";
 import { LengthPick, TaskSheet } from "./TaskSheet";
 import { setTimer } from "../lib/push/timer";
+import { setAhead } from "../lib/push/behind";
 import { syncPlan } from "../lib/push/client";
 import { SPOT_NAME, spotBlocks, type Spot } from "../lib/spotted";
 import { act, useStore } from "../lib/store";
-import { loadHabits, tempoExtend, tempoPlan, useTempoDay } from "../lib/tempo-client";
+import { dismissShift, loadHabits, tempoExtend, tempoPlan, useTempoDay } from "../lib/tempo-client";
+import { NoSetTime } from "./NoSetTime";
 import { habitsToday, upNext } from "../lib/upnext";
 import type { TempoItem } from "../lib/tempoday";
 import { dur, hm, tempoNow } from "../lib/tempoday";
@@ -101,6 +103,14 @@ export function YourDay({ now }: { now: number }) {
     const next = runningTempo && pingAt != null && timer && timer.left > 0 ? { at: Math.round(pingAt / MIN) * MIN, title: runningTempo.title, min: timer.total } : null;
     if (setTimer(next)) void syncPlan(true).catch(() => undefined);
   }, [runningTempo?.id, runningTempo?.dur, pingAt != null ? Math.round(pingAt / (5 * MIN)) : null, !!paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  // PLAN 241: the blocks still ahead, so a push comes 10 min after one's start if it hasn't been started
+  const aheadKey = t.items.filter((i) => i.state === "planned" && i.start != null && i.kind !== "buffer" && !i.alongside).map((i) => `${i.id}@${i.start}`).join();
+  useEffect(() => {
+    if (t.status !== "ok") return;
+    const list = t.items.filter((i) => i.state === "planned" && i.start != null && i.kind !== "buffer" && !i.alongside && i.start + 10 > nowMin)
+      .sort((a, b) => a.start! - b.start!).map((i) => ({ id: i.id, title: i.title, at: dayStart + i.start! * MIN }));
+    if (setAhead(list)) void syncPlan(true).catch(() => undefined);
+  }, [aheadKey, t.status, Math.floor(nowMin / 10)]); // eslint-disable-line react-hooks/exhaustive-deps
   const startOf = up.fit?.item ?? (due ? t.items.find((i) => i.id === due.id) : undefined) ?? up.next ?? null;
   const [len, setLen] = useState<number | "open" | null>(null);
   const lenNow = len ?? startOf?.dur ?? 30;
@@ -108,6 +118,18 @@ export function YourDay({ now }: { now: number }) {
   const [sheetId, setSheetId] = useState<string | null>(null);
   const sheetItem = sheetId ? t.items.find((i) => i.id === sheetId) ?? null : null;
   const doneN = blocks.filter((b) => b.state === "done").length, toCome = blocks.filter((b) => b.state === "plan").length;
+  // PLAN 241 (canvas C, "i like c in particular"): Now takes the colour of what's on it
+  const ncOf = (i: { category?: string; cat?: string; title: string } | null | undefined) => (i ? colorOf({ cat: i.cat ?? i.category ?? "", title: i.title, state: "plan" }) : "#ffd166");
+  const dueItem = due ? t.items.find((i) => i.id === due.id) ?? null : null;
+  const nc = running ? ncOf(running) : dueItem ? ncOf(dueItem) : up.next ? ncOf(up.next) : "#ffd166";
+  const lateBy = due ? Math.max(0, nowMin - due.start!) : 0;
+  // what comes after Now, as cards (C's "Up next")
+  const onNow = running ? running.tempoId ?? null : due ? due.id : up.next?.id ?? null;
+  const after = useMemo(() => t.items.filter((i) => i.state === "planned" && i.start != null && i.kind !== "buffer" && i.start + i.dur > nowMin && i.id !== onNow)
+    .sort((a, b) => a.start! - b.start!).slice(0, 5), [t.items, nowMin, onNow]);
+  // No set time (PLAN 241): earlier days' waiting tasks, and today's that lost their time
+  const waiting = useMemo(() => [...t.items.filter((i) => i.start == null && i.state === "planned" && i.kind === "task" && !i.recurrenceId), ...(t.waiting ?? [])]
+    .filter((i, k, a) => a.findIndex((x) => x.id === i.id) === k), [t.items, t.waiting]);
 
   if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} phoneIn={runPhone} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
 
@@ -133,13 +155,14 @@ export function YourDay({ now }: { now: number }) {
       </div>
 
       {/* Now (the prototype's card): what's running with its timer — or what's next, with one Start */}
-      <section className="yd-nc" data-state={running ? (paused ? "break" : timer && timer.left < 0 ? "over" : "running") : due ? "due" : up.next ? "next" : "free"} aria-label="Now">
+      <section className="yd-nc" style={{ "--nc": nc } as React.CSSProperties} data-state={running ? (paused ? "break" : timer && timer.left < 0 ? "over" : "running") : due ? "due" : up.next ? "next" : "free"} aria-label="Now">
         {running ? <>
           <div className="yd-nc-top"><span className="dv-lab dv-on">{paused ? `On a break · ${Math.round((now - paused.from) / MIN)}${paused.plannedMin ? ` of ${paused.plannedMin}` : ""} min` : inMin < 1 ? "Now · just started" : `Now · ${dur(inMin)} in`}{runRuns && runRuns.nth > 1 ? ` · ${ordinal(runRuns.nth)} run` : ""}</span><span className="yd-nc-range">{clockOf(running.from)}{planEnd != null && !runningTempo?.openEnded ? ` – ${hm(planEnd)}` : ""}</span></div>
           <h1>{running.title}</h1>
+          <div className="yd-big">{timer ? (timer.left >= 0 ? <><b>{hmm(timer.left)}</b><span>left of {hmm(timer.total)}</span></> : <><b>{hmm(-timer.left)}</b><span>over · planned {hmm(timer.total)}</span></>)
+            : <><b>{hmm(inMin)}</b><span>so far{runningTempo?.openEnded ? " · no timer" : ""}</span></>}</div>
           {timer && <div className="yd-bar" data-over={timer.left < 0 || undefined} aria-hidden="true"><i style={{ width: `${Math.round(timer.pct * 100)}%` }} /></div>}
           <div className="yd-nc-chips">
-            {timer ? <span className="yd-left">{timer.left >= 0 ? <><b>{hmm(timer.left)}</b> left</> : <><b>{hmm(-timer.left)}</b> over</>}</span> : <span className="yd-left"><b>{hmm(inMin)}</b> so far{runningTempo?.openEnded ? " · no timer" : ""}</span>}
             {liveBpm != null && <span><Heart /> {liveBpm}</span>}
             {runPhone != null && <span>phone {runPhone} min in it</span>}
             {flowOf(running, phone, now) != null && <span>flow {flowOf(running, phone, now)}%</span>}
@@ -161,6 +184,7 @@ export function YourDay({ now }: { now: number }) {
         </> : due ? <>
           <div className="yd-nc-top"><span className="dv-lab">Planned now · not started</span><span className="yd-nc-range">{hm(due.start!)} – {hm(due.start! + due.dur)}</span></div>
           <h1>{due.title}</h1>
+          {lateBy >= 1 && <div className="yd-big"><b>{lateBy}</b><span>min past {hm(due.start!)}</span></div>}
           <LengthPick value={lenNow} planned={due.dur} onChange={setLen} />
           <div className="dv-btns">
             <button type="button" className="pill-btn hi" disabled={busy} onClick={() => startWith(t.items.find((i) => i.id === due.id) ?? due)}>Start{lenNow === "open" ? "" : ` · ${lenNow} min`}</button>
@@ -169,6 +193,7 @@ export function YourDay({ now }: { now: number }) {
         </> : up.next ? <>
           <div className="yd-nc-top"><span className="dv-lab yd-up" style={{ color: colorOf({ cat: up.next.category, title: up.next.title, state: "plan" }) }}>Up next · in {dur(up.next.inMin)}</span><span className="yd-nc-range">{hm(up.next.start!)} – {hm(up.next.start! + up.next.dur)}</span></div>
           <h1>{up.next.title}</h1>
+          <div className="yd-big"><b>{hmm(up.next.inMin)}</b><span>till it starts</span></div>
           <p className="yd-fit">{up.fit ? <>Free till then — fits: {up.fit.why === "early" ? "start " : ""}<b>{up.fit.item.title}</b>{up.fit.why === "early" ? " early" : ` (${up.fit.item.dur} min, habit)`}</> : up.gap != null && up.gap >= 15 ? `${dur(up.gap)} free till then.` : "Starts soon."}</p>
           {startOf && <LengthPick value={lenNow} planned={startOf.dur} onChange={setLen} />}
           <div className="dv-btns">
@@ -181,6 +206,11 @@ export function YourDay({ now }: { now: number }) {
           <div className="dv-btns"><button type="button" className="pill-btn hi" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? "Close" : "Start something"}</button></div>
         </>}
       </section>
+      {t.shift && <p className="yd-shift" role="status"><span>Moved {[...t.shift.moved.slice(0, 3).map((m) => `${short(m.title)} → ${hm(m.to)}`), ...t.shift.off.slice(0, 2).map((o) => `${short(o)} → no set time`)].join(" · ")}{t.shift.moved.length + t.shift.off.length > 5 ? " …" : ""}</span><button type="button" aria-label="Close" onClick={dismissShift}>✕</button></p>}
+      {after.length > 0 && <div className="yd-after" role="list" aria-label={running || due ? "Up next" : "After that"}>{after.map((i) => (
+        <button key={i.id} type="button" role="listitem" className="yd-nx" style={{ "--nx": ncOf(i) } as React.CSSProperties} onClick={() => setSel(sel === `t:${i.id}` ? null : `t:${i.id}`)} aria-label={`${i.title} at ${hm(i.start!)}, ${dur(i.dur)}`}>
+          <span>{hm(i.start!)}</span><b>{i.title}</b><small>{i.recurrenceId ? "habit" : dur(i.dur)}</small>
+        </button>))}</div>}
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l === "open" ? 60 : l, l === "open"))} />}
       {sheetItem && sheetItem.state === "running" && <TaskSheet fromNow item={sheetItem} items={t.items} intervals={intervals} now={now} busy={busy} run={(f) => void run(f)} onClose={() => setSheetId(null)} />}
       {err && <p className="err">{err}</p>}
@@ -196,6 +226,8 @@ export function YourDay({ now }: { now: number }) {
           <i aria-hidden="true" />
           <span><b>{h.item.title}</b><small>{h.done ? (h.streak >= 2 ? `done · ${h.streak} days running` : "done today") : `${h.item.start != null ? `${hm(h.item.start)} · ` : ""}${h.week} of 7 this week`}</small></span>
         </button>))}</div>}
+
+      {tempoOn && waiting.length > 0 && <NoSetTime items={waiting} day={day} nowMin={nowMin} busy={busy} run={(f) => void run(f)} />}
 
       {/* the day line (the prototype's): plan, what happened and the body in one column — tap a block for everything */}
       <section className="dv-line yd-line" aria-label="The day">
@@ -381,17 +413,19 @@ function LineRow({ b, now, open, onToggle, hr, entries, phone, next, runs, sheet
 }
 
 /** "+ Plan": a block for today — its name, when, how long. Into Tempo. */
-function PlanForm({ start, onAdd, onClose }: { start: number; onAdd: (title: string, startMin: number, durMin: number) => void; onClose: () => void }) {
-  const [title, setTitle] = useState(""), [t, setT] = useState(hm(start)), [len, setLen] = useState(30);
+function PlanForm({ start, onAdd, onClose }: { start: number; onAdd: (title: string, startMin: number | null, durMin: number) => void; onClose: () => void }) {
+  const [title, setTitle] = useState(""), [t, setT] = useState(hm(start)), [len, setLen] = useState(30), [loose, setLoose] = useState(false);
   const min = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; })();
   return (
-    <form className="dv-planform" onSubmit={(e) => { e.preventDefault(); if (title.trim() && min != null) onAdd(title.trim(), min, len); }}>
+    <form className="dv-planform" onSubmit={(e) => { e.preventDefault(); if (title.trim() && (loose || min != null)) onAdd(title.trim(), loose ? null : min, len); }}>
       <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What: thesis, gym, call mum…" aria-label="What to plan" maxLength={80} />
       <div className="dv-planrow">
-        <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="Starts at" />
+        {/* PLAN 241: or no set time — it waits in No set time till you start it or give it a time */}
+        <button type="button" className="yd-loose" aria-pressed={loose} onClick={() => setLoose(!loose)}>{loose ? "No set time" : "Any time"}</button>
+        {!loose && <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="Starts at" />}
         <div className="dv-lens" role="radiogroup" aria-label="How long">{[15, 30, 45, 60, 90, 120].map((l) => <button key={l} type="button" role="radio" aria-checked={len === l} onClick={() => setLen(l)}>{l < 60 ? `${l}m` : `${l / 60}h`.replace(".5h", "½h")}</button>)}</div>
       </div>
-      <div className="dv-btns"><button type="submit" className="pill-btn hi" disabled={!title.trim() || min == null}>Add to the day</button><button type="button" className="pill-btn" onClick={onClose}>Cancel</button></div>
+      <div className="dv-btns"><button type="submit" className="pill-btn hi" disabled={!title.trim() || (!loose && min == null)}>{loose ? "Add to No set time" : "Add to the day"}</button><button type="button" className="pill-btn" onClick={onClose}>Cancel</button></div>
     </form>
   );
 }

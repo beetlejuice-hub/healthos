@@ -6,7 +6,10 @@
  * Since PLAN 231 (the Day tab, "so i can just use one app") it writes too, the way Tempo's own buttons do (Tempo's
  * lib/store `edits` + intervals): Start (the running one stops first, one timer at a time; a block started 5+ min off its
  * slot moves to now, its plan kept), Done (actual end, worked length, its interval closed), and a new block for something
- * unplanned, started now. Tempo's re-flow of the rest of the day isn't here yet: Tempo does it when it next opens.
+ * unplanned, started now.
+ *
+ * Since PLAN 241 the rest of the day re-flows here as it does in Tempo (lib/dayflow, Tempo's engine): a late start, an
+ * overrun, more time or a break pushes what follows, written with Tempo's own apply_reflow.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -15,6 +18,7 @@ import { fromRow, intervalOf, type TempoInterval, type TempoItem } from "./tempo
 import { splitPartial, nextGap, rootOf, workedMin } from "./tasklog";
 import { dueOn, habitPatch, newHabitRow, recOf, rowFor, settingsOf, settingsRow, type HabitDraft, type Rec, type TempoSettings } from "./tempohabits";
 import { addDays, localDay } from "./time";
+import { reflowAfter } from "./dayflow";
 
 export const TEMPO = {
   url: import.meta.env.VITE_TEMPO_URL || "https://kimgduafvfmyrgxskqiu.supabase.co",
@@ -26,7 +30,11 @@ export const TEMPO = {
 let client: SupabaseClient | null = null;
 const tempo = () => (client ??= createClient(TEMPO.url, TEMPO.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "healthos.tempo-auth", detectSessionInUrl: false } }));
 
-export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?: string; items: TempoItem[]; intervals?: TempoInterval[]; at?: number; error?: string };
+/** What the last re-flow did, for the quiet note under Now ("Walk → 11:45 · Read → No set time"). */
+export type DayShift = { at: number; moved: { title: string; to: number }[]; off: string[] };
+export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?: string; items: TempoItem[]; intervals?: TempoInterval[]; at?: number; error?: string; shift?: DayShift;
+  /** No set time (PLAN 241): tasks from earlier days or none, waiting for a slot — Tempo's own list. */
+  waiting?: TempoItem[] };
 let state: TempoDayState = { status: "loading", items: [] };
 let madeFor = "";
 const subs = new Set<(s: TempoDayState) => void>();
@@ -36,14 +44,16 @@ export async function refreshTempo(now = Date.now()): Promise<void> {
   const { data: { session } } = await tempo().auth.getSession();
   if (!session) { set({ status: "off", items: [] }); return; }
   const day = localDay(now);
-  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,notes,steps";
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,notes,steps,locked,plan_start_min,priority,due_date,due_time_min,window_start_min,window_end_min,day";
   let { data, error } = await tempo().from("items").select(cols).eq("day", day);
   if (error) { set({ ...state, status: "error", email: session.user.email, error: error.message }); return; }
   // today's habits, made here too (PLAN 234: Tempo needn't be opened for them) — once a day per phone
   if (madeFor !== day) {
     madeFor = day;
     try {
-      const [recs, ex] = await Promise.all([tempo().from("recurrences").select("*").eq("active", true), tempo().from("recurrence_exceptions").select("recurrence_id,day")]);
+      const [recs, ex, st] = await Promise.all([tempo().from("recurrences").select("*").eq("active", true), tempo().from("recurrence_exceptions").select("recurrence_id,day"),
+        tempo().from("settings").select("*").maybeSingle()]);
+      if (!st.error) { const t = settingsOf((st.data ?? null) as Record<string, unknown> | null); dayBounds = { dayStartMin: t.dayStartMin, planEndMin: t.planEndMin }; }
       const due = dueOn((recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)), day, (data ?? []).map((r) => (r as { recurrence_id: string | null }).recurrence_id),
         { excused: new Set((ex.data ?? []).map((r) => `${(r as { recurrence_id: string }).recurrence_id}|${(r as { day: string }).day}`)) });
       if (due.length) {
@@ -60,8 +70,52 @@ export async function refreshTempo(now = Date.now()): Promise<void> {
     const iv = await tempo().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", items.map((i) => i.id));
     if (!iv.error) intervals = (iv.data ?? []).map((r) => intervalOf(r as Record<string, unknown>));
   }
-  set({ status: "ok", email: session.user.email, items, intervals, at: now });
+  // No set time: Tempo's loadWaiting — planned tasks with no time from earlier days (or none), not a habit's copy, and not
+  // the leftover of a habit's copy (Tempo, 29 Oct: tomorrow has its own)
+  let waiting: TempoItem[] = state.waiting ?? [];
+  const w = await tempo().from("items").select(cols).is("start_min", null).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).or(`day.lt.${day},day.is.null`);
+  if (!w.error) {
+    const rows = (w.data ?? []) as Record<string, unknown>[], parents = [...new Set(rows.map((r) => r.parent_id).filter((x): x is string => typeof x === "string"))];
+    let habitRoots = new Set<string>();
+    if (parents.length) { const ps = await tempo().from("items").select("id,recurrence_id").in("id", parents); habitRoots = new Set(((ps.data ?? []) as { id: string; recurrence_id: string | null }[]).filter((x) => x.recurrence_id).map((x) => x.id)); }
+    waiting = rows.filter((r) => !(typeof r.parent_id === "string" && habitRoots.has(r.parent_id))).map(fromRow);
+  }
+  set({ status: "ok", email: session.user.email, items, intervals, waiting, at: now, ...(state.shift && now - state.shift.at < SHIFT_MS ? { shift: state.shift } : {}) });
 }
+
+/* ------------------------------------------------------------------ the re-flow (PLAN 241) */
+
+/** Tempo's day (its Settings: when the day starts, when planning stops); read once a day with the habits. */
+let dayBounds = { dayStartMin: 420, planEndMin: 1320 };
+/** How long the "what moved" note stays. */
+const SHIFT_MS = 10 * 60_000;
+
+/** Block `id` now runs start…start+dur: push what follows by what it has to (gaps first, fixed blocks stay, what can't fit
+ *  goes to No set time). `items`: the day before the change. Best effort: if it fails the day stays as it was. */
+async function reflow(items: TempoItem[], id: string, start: number, dur: number, at: Date): Promise<void> {
+  const r = reflowAfter(items, id, start, dur, { day: localDay(at.getTime()), nowMin: nowMinOf(at), ...dayBounds });
+  if (!r) return;
+  try {
+    // a buffer eaten to nothing is parked (5 min, skipped), not zeroed — Tempo's AB14
+    const spent = r.shrinks.filter((x) => x.dur <= 0).map((x) => x.id);
+    const { error } = await tempo().rpc("apply_reflow", { moves: r.moves, shrinks: r.shrinks.map((x) => (x.dur <= 0 ? { id: x.id, dur: 5 } : x)), unplace: r.unplace });
+    if (error) throw error;
+    if (spent.length) await tempo().from("items").update({ state: "skipped" }).in("id", spent);
+    if (r.moved.length || r.off.length) state = { ...state, shift: { at: at.getTime(), moved: r.moved, off: r.off } };
+  } catch { /* the plan stays put; Tempo re-flows it when it next opens */ }
+}
+/** Today's blocks, with `it` too when it's waiting from another day. */
+const withIt = (it: TempoItem) => (state.items.some((i) => i.id === it.id) ? state.items : [...state.items, it]);
+
+/** No set time → a time today: placed there, and what it lands on moves after it (Tempo's place-from-the-strip). */
+export async function tempoPlace(it: TempoItem, startMin: number, at = new Date()): Promise<void> {
+  await patch(it.id, { day: localDay(at.getTime()), start_min: startMin, plan_start_min: startMin });
+  await reflow(withIt({ ...it, start: null }), it.id, startMin, it.dur, at);
+  await refreshTempo(at.getTime());
+}
+
+/** Close the note. */
+export function dismissShift(): void { set({ ...state, shift: undefined }); }
 
 export async function signInTempo(email: string, password: string): Promise<string | null> {
   const { error } = await tempo().auth.signInWithPassword({ email, password });
@@ -109,14 +163,17 @@ async function openWork(itemId: string, at: Date, uid: string): Promise<void> {
 /** Start a Tempo block now. */
 export async function tempoStart(item: TempoItem, at = new Date()): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const wasRunning = state.items.some((i) => i.state === "running" && i.id !== item.id);
   await stopRunning(at, item.id, item.dur);
+  if (wasRunning) await refreshTempo(at.getTime()); // the paused one's rest is placed now: re-flow around it
   const nowMin = nowMinOf(at), moved = item.start == null || nowMin < item.start || nowMin - item.start >= 5;
   const patch: Record<string, unknown> = { state: "running", actual_start: at.toISOString(), actual_end: null };
-  if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur });
+  if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur, day: localDay(at.getTime()) });
   else if (moved) patch.start_min = nowMin;
   const { error } = await tempo().from("items").update(patch).eq("id", item.id);
   if (error) throw error;
   await openWork(item.id, at, uid);
+  if (moved) await reflow(withIt(item), item.id, nowMin, item.dur, at);
   await refreshTempo(at.getTime());
 }
 
@@ -125,10 +182,14 @@ export async function tempoDone(item: TempoItem, at = new Date()): Promise<void>
   const patch: Record<string, unknown> = item.actualStart
     ? { state: "done", actual_end: at.toISOString(), dur_min: Math.max(1, Math.round((at.getTime() - Date.parse(item.actualStart)) / MIN)) }
     : { state: "done" };
+  if (item.start == null && item.day && item.day !== localDay(at.getTime())) patch.day = localDay(at.getTime()); // a waiting one, done today
   const { error } = await tempo().from("items").update(patch).eq("id", item.id);
   if (error) throw error;
   const c = await tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null).eq("item_id", item.id);
   if (c.error) throw c.error;
+  // ran over: what follows moves after it (finishing early never pulls the day up)
+  const nowMin = nowMinOf(at);
+  if (item.actualStart && item.start != null && nowMin > item.start + item.dur) await reflow(state.items, item.id, item.start, nowMin - item.start, at);
   await refreshTempo(at.getTime());
 }
 
@@ -166,11 +227,14 @@ export async function tempoAddDone(title: string, category: string, from: number
 
 /** Planning from HealthOS (PLAN 233: "completely transfer to healthos … a simplified version"): new block, move, skip,
  *  delete — Tempo's own writes (a hand edit moves the plan too, as Tempo's `reschedule` does). */
-export async function tempoPlan(title: string, category: string, startMin: number, durMin: number, day = localDay(Date.now())): Promise<void> {
+export async function tempoPlan(title: string, category: string, startMin: number | null, durMin: number, day = localDay(Date.now())): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { error } = await tempo().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
-    plan_start_min: startMin, plan_dur_min: durMin, start_min: startMin, dur_min: durMin, estimate_min: durMin, priority: 2 });
+  const { data, error } = await tempo().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
+    plan_start_min: startMin, plan_dur_min: durMin, start_min: startMin, dur_min: durMin, estimate_min: durMin, priority: 2 }).select("id").single();
   if (error) throw error;
+  // what it lands on moves after it (Tempo's addAndReflow)
+  const id = String((data as { id: string }).id);
+  if (startMin != null && day === localDay(Date.now())) await reflow([...state.items, { id, title, category, kind: "task", start: null, dur: durMin, state: "planned" }], id, startMin, durMin, new Date());
   await refreshTempo();
 }
 export async function tempoMove(id: string, startMin: number, durMin?: number): Promise<void> {
@@ -312,11 +376,19 @@ export async function tempoBack(it: TempoItem, at = new Date()): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   await closeIntervals(at, it.id);
   await openWork(it.id, at, uid);
+  // the block ends later by the break: what's left of it runs from now
+  const nowMin = nowMinOf(at), left = Math.max(0, it.dur - workedMin(it, ivs(), at.getTime()));
+  if (it.start != null && !it.openEnded) await reflow(state.items, it.id, it.start, nowMin + left - it.start, at);
   await refreshTempo(at.getTime());
 }
 
 /** More time on the timer. */
-export async function tempoExtend(it: TempoItem, add: number): Promise<void> { await patch(it.id, { dur_min: Math.max(5, it.dur + add), open_ended: false }); await refreshTempo(); }
+export async function tempoExtend(it: TempoItem, add: number, at = new Date()): Promise<void> {
+  const dur = Math.max(5, it.dur + add);
+  await patch(it.id, { dur_min: dur, open_ended: false });
+  if (it.start != null) await reflow(state.items, it.id, it.start, dur, at);
+  await refreshTempo();
+}
 /** "I started earlier": the start (and its first work stretch) moved back. */
 export async function tempoEarlier(it: TempoItem, minutes: number): Promise<void> {
   if (!it.actualStart) return;

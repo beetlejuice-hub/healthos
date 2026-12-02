@@ -18,6 +18,11 @@ export type TempoItem = {
   planDur?: number | null;
   notes?: string | null;
   steps?: { t: string; done: boolean }[] | null;
+  /** PLAN 241, for the re-flow: fixed (never moved), what the morning meant, how much it matters, its deadline and window. */
+  locked?: boolean; planStart?: number | null; priority?: 1 | 2 | 3; dueDate?: string | null; dueTimeMin?: number | null;
+  windowStart?: number | null; windowEnd?: number | null;
+  /** The day it's on (No set time lists ones from earlier days too); null: no day. */
+  day?: string | null;
 };
 
 /** A tracked stretch (Tempo's intervals): work or a break, open while `to` is null. */
@@ -45,7 +50,11 @@ export const fromRow = (r: Record<string, unknown>): TempoItem => ({
   state: (r.state as TempoItem["state"]) ?? "planned", alongside: !!r.alongside, openEnded: !!r.open_ended, actualStart: (r.actual_start as string | null) ?? null,
   actualEnd: (r.actual_end as string | null) ?? null, ...(typeof r.recurrence_id === "string" ? { recurrenceId: r.recurrence_id } : {}),
   ...(typeof r.parent_id === "string" ? { parentId: r.parent_id } : {}), ...(typeof r.plan_dur_min === "number" ? { planDur: r.plan_dur_min } : {}),
-  ...(typeof r.notes === "string" && r.notes ? { notes: r.notes } : {}), ...(Array.isArray(r.steps) ? { steps: (r.steps as { t: unknown; done: unknown }[]).filter((x) => typeof x?.t === "string").map((x) => ({ t: String(x.t), done: !!x.done })) } : {}),
+  ...(typeof r.notes === "string" && r.notes ? { notes: r.notes } : {}),
+  ...(r.locked ? { locked: true } : {}), ...(typeof r.plan_start_min === "number" ? { planStart: r.plan_start_min } : {}),
+  ...(r.priority === 1 || r.priority === 3 ? { priority: r.priority } : {}), ...(typeof r.due_date === "string" ? { dueDate: r.due_date } : {}),
+  ...(typeof r.due_time_min === "number" ? { dueTimeMin: r.due_time_min } : {}), ...(typeof r.window_start_min === "number" ? { windowStart: r.window_start_min } : {}),
+  ...(typeof r.window_end_min === "number" ? { windowEnd: r.window_end_min } : {}), ...("day" in r ? { day: (r.day as string | null) ?? null } : {}), ...(Array.isArray(r.steps) ? { steps: (r.steps as { t: unknown; done: unknown }[]).filter((x) => typeof x?.t === "string").map((x) => ({ t: String(x.t), done: !!x.done })) } : {}),
 });
 
 export function tempoNow(items: TempoItem[], nowMin: number, nowMs?: number): TempoNow {

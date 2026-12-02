@@ -20,7 +20,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const settings = [{ user_id: 't-1', day_start_min: 420, plan_end_min: 1320, buffer_min: 60, break_budget_min: 60, pom_work_min: 25, pom_break_min: 5, rules: '' }];
   const writes = [];
   const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => ['select', 'columns', 'order', 'on_conflict'].includes(k) ? true
-    : v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('gte.') ? String(r[k]) >= v.slice(4) : v.startsWith('lte.') ? String(r[k]) <= v.slice(4)
+    : v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k])) : v.startsWith('gte.') ? String(r[k]) >= v.slice(4) : v.startsWith('lte.') ? String(r[k]) <= v.slice(4)
     : v === 'is.null' ? r[k] == null : v === 'not.is.null' ? r[k] != null : true);
   await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
     const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
@@ -28,6 +28,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
     if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'tr', user });
     if (u.pathname === '/auth/v1/user') return json(200, user);
+    if (u.pathname === '/rest/v1/rpc/apply_reflow') { // Tempo's re-flow write (PLAN 241)
+      const b = req.postDataJSON(), at = (id) => items.find((x) => x.id === id);
+      (b.moves || []).forEach((x) => at(x.id) && (at(x.id).start_min = x.start)); (b.shrinks || []).forEach((x) => at(x.id) && (at(x.id).dur_min = x.dur)); (b.unplace || []).forEach((id) => at(id) && (at(id).start_min = null));
+      writes.push({ t: 'apply_reflow', op: 'rpc', body: b }); return json(200, null);
+    }
     const t = u.pathname.split('/').pop();
     const table = { items, recurrences, categories, settings, intervals: [], recurrence_exceptions: [] }[t];
     if (!table) return json(404, {});

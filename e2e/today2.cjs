@@ -54,7 +54,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.t2-pad button', { hasText: 'Coffee' }).click(); await pg.waitForTimeout(150);
   check('Coffee with no usual asks for one', await pg.locator('.t2-usual').count() === 1);
   await pg.locator('.t2-usual .drinks button', { hasText: 'Double espresso' }).click(); await pg.waitForTimeout(150);
-  check('…which the button then names', /126 mg · Double espresso/.test(await pg.locator('.t2-pad button', { hasText: 'Coffee' }).innerText()) && await pg.locator('.t2-usual').count() === 0);
+  check('…which the button then names', /126 mg caffeine/.test(await pg.locator('.t2-pad button', { hasText: 'Coffee' }).getAttribute('aria-label')) && await pg.locator('.t2-usual').count() === 0);
   await pg.locator('.t2-pad button', { hasText: 'Coffee' }).click(); await pg.waitForTimeout(250);
   let drinks = (await st(pg)).entries.filter((e) => e.kind === 'drink');
   check('one tap logs it', drinks.length === 1 && drinks[0].caffeineMg === 126);

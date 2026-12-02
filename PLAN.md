@@ -4677,3 +4677,18 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    Musts are dropped (0 rows). Also: the connector's snapshot is the app's last open (12 h old on 2 Dec, so the 07:43
    read described the night before) — refresh it server-side when the band syncs.
    Today revamp: canvas "HealthOS — Today revamp" (A same bones · B the day as a spine · C Now in colour).
+
+241. [x] **Re-flow, No set time, behind pushes, Today as A + C** (owner, 2 Dec: "lets do a and c as u saud, i like c in
+   particular. lets add reflow and no set times to healthos. i mainly just want to be able to log waht i am doing so i can
+   look back and see where i slacked the most, if i was really productive or just performative, and also to somewhat plan
+   the day and it reminding me if im behind, etc." + "do 3"). Done 2 Dec:
+   - Re-flow: Tempo's engine copied whole with its tests (lib/reflow), lib/dayflow; a late start, running over, +10 min,
+     back from a break or a new block pushes what follows (Tempo's apply_reflow), a quiet "Moved Walk → 11:45" under Now.
+   - No set time: a fold on Today (earlier days' + today's untimed tasks): Start now / Put it there / Tomorrow / Already
+     done; + Plan can add one with no time.
+   - Behind: a push 10 min after a block's start if it hasn't started (push/behind).
+   - Today: A's arch kept; C's Now (its colour, time left in 88 px), Up next cards, the log pad as six tiles with
+     today's numbers. e2e/dayflow.
+   - The connector: healthos_today leads with the band's nights/RHR/HRV newer than the app's snapshot (3).
+   Next: the look back — "where i slacked the most, if i was really productive or just performative": planned vs done,
+   flow and phone inside blocks, by day and week. Brainstorm first. Then 240's 4–5 (missed blocks, rollover, reminders).
