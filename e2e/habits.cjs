@@ -56,7 +56,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   check('not connected: no habits card', await pg.locator('#habits').count() === 0);
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
-  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click();
+  await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click();
   await pg.waitForSelector('#habits .th-row', { timeout: 5000 }).catch(() => {});
   const H = pg.locator('#habits');
   const rows = await H.locator('.th-row').evaluateAll((l) => l.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));

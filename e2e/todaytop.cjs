@@ -60,7 +60,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
-  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
   // breakfast: 30 g protein so far
   await pg.evaluate((at) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
     s.goals = { kcal: 2600, p: 160, c: 300, f: 80 }; s.entries = [...(s.entries || []), { id: 'bf', kind: 'food', at, name: 'Oats and eggs', grams: 400, macros: { kcal: 620, p: 30, c: 70, f: 22 } }];

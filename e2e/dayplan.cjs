@@ -52,7 +52,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
-  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
   await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-pm'); await pg.waitForTimeout(400);
   const it = (id) => items.find((x) => x.id === id), rm = (id) => reminders.find((x) => x.id === id);
   // PLAN 243: missed sit in red on "Behind you"; a tap opens the edit sheet with Do it now / I did it / Drop and Tomorrow

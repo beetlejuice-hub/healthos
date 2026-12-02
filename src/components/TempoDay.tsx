@@ -1,67 +1,59 @@
 /**
- * Your day from Tempo, on Today (PLAN 230; owner, 1 Dec: "a simple day overview, what comes next, what i am doing rn").
- * Now · Next · what's left, and the day as a strip with this minute on it (lib/tempoday). Not connected: one line pointing
- * to Settings → Tempo, hidden for good with ✕. Tempo hasn't opened today yet: its habits aren't made, and it says so.
+ * Settings → Your plan (PLAN 230, 245). Since 245 the plan, habits and their history live in HealthOS's own database:
+ * Tempo's rows come over once (sign in to Tempo one last time, or start fresh), then Tempo isn't needed. Until the
+ * database has the tables, HealthOS reads Tempo with its own sign-in, as before.
  */
 
 import { useState } from "react";
-import { dur, hm, tempoNow } from "../lib/tempoday";
-import { signInTempo, signOutTempo, TEMPO, useTempoDay } from "../lib/tempo-client";
-const TempoActions = { signInTempo, signOutTempo };
+import { signInTempo, signOutTempo, startFresh, useTempoDay, type Moved } from "../lib/tempo-client";
 
-const HIDE = "healthos.tempo-hint";
+const n = (x: number | undefined, one: string, many: string) => `${(x ?? 0).toLocaleString("en-GB")} ${x === 1 ? one : many}`;
+const movedLine = (m: Moved) => {
+  const when = new Date(m.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (!m.counts) return `Started here on ${when}.`;
+  const c = m.counts;
+  const parts = [n(c.items, "block", "blocks"), n(c.recurrences, "habit", "habits"), n(c.intervals, "timed stretch", "timed stretches")];
+  if (c.reminders) parts.push(n(c.reminders, "reminder", "reminders"));
+  if (c.log_events) parts.push(n(c.log_events, "log line", "log lines"));
+  return `Brought over from Tempo on ${when}: ${parts.join(", ")}.`;
+};
 
-export function TempoDay({ now }: { now: number }) {
-  const t = useTempoDay();
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(HIDE) === "1"; } catch { return false; } });
-  if (t.status === "loading") return null;
-  if (t.status === "off") return hidden ? null : (
-    <div className="tempo-hint"><span>See what you're doing now and what's next from Tempo — <a href="#settings">connect it in Settings</a></span>
-      <button type="button" aria-label="Hide" onClick={() => { setHidden(true); try { localStorage.setItem(HIDE, "1"); } catch { /* private */ } }}>✕</button></div>);
-  const d = new Date(now), nowMin = d.getHours() * 60 + d.getMinutes();
-  const v = tempoNow(t.items, nowMin, now);
-  const first = v.line[0]?.start ?? nowMin, last = Math.max(nowMin + 30, ...v.line.map((i) => i.start! + i.dur));
-  const span = Math.max(60, last - Math.min(first, nowMin)), x0 = Math.min(first, nowMin);
-  const pos = (m: number) => `${((m - x0) / span) * 100}%`;
-  return (
-    <section className="card tempo-day" aria-label="Your day from Tempo">
-      <div className="td-rows">
-        <div className="td-row" data-what="now">
-          <i>Now</i>
-          {v.now ? <span><b>{v.now.title}</b> <small>{v.now.how === "running" ? `on · ${dur(v.now.leftMin)} left` : `planned till ${hm(v.now.start! + v.now.dur)} · not started`}</small></span>
-            : <span className="td-free">{v.next ? `Free · ${dur(v.freeMin ?? 0)} till the next` : t.items.length ? "Nothing planned for now" : "Nothing in Tempo for today yet"}</span>}
-        </div>
-        {v.next && <div className="td-row" data-what="next"><i>Next</i><span><b>{v.next.title}</b> <small>{hm(v.next.start!)} · in {dur(v.next.inMin)}</small></span></div>}
-      </div>
-      {v.line.length > 0 && <div className="td-strip" aria-hidden="true">
-        {v.line.map((i) => <span key={i.id} data-state={i.state} data-kind={i.kind} style={{ left: pos(i.start!), width: `max(3px, calc(${(i.dur / span) * 100}% - 2px))` }} />)}
-        <em style={{ left: pos(nowMin) }} />
-      </div>}
-      <p className="td-foot"><span>{v.total ? `${v.done} of ${v.total} done · ${v.left} to come${v.noTime ? ` · ${v.noTime} with no set time` : ""}` : "Open Tempo to plan the day — its habits appear once it has opened today."}</span>
-        <a href={TEMPO.app} target="_blank" rel="noreferrer">Open Tempo ›</a></p>
-      {t.status === "error" && <p className="note">Couldn't reach Tempo just now{t.at ? " — showing what came last" : ""}.</p>}
-    </section>
-  );
-}
-
-/** Settings → Tempo: sign in once with the Tempo account; HealthOS then reads the day. */
+/** Settings → Your plan: where it lives, and the one-time move from Tempo. */
 export function TempoConnect() {
   const t = useTempoDay();
   const [email, setEmail] = useState(""), [pw, setPw] = useState(""), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const { signInTempo, signOutTempo } = TempoActions;
+  const signIn = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setErr(await signInTempo(email.trim(), pw)); setBusy(false); setPw(""); };
+  const form = (label: string, note: string) => (
+    <form className="tc-form" onSubmit={signIn}>
+      <p className="note">{note}</p>
+      <input type="email" autoComplete="username" placeholder="Tempo email" aria-label="Tempo email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <input type="password" autoComplete="current-password" placeholder="Tempo password" aria-label="Tempo password" value={pw} onChange={(e) => setPw(e.target.value)} />
+      <button type="submit" className="pill-btn hi" disabled={busy || !email.trim() || !pw}>{busy ? (t.where === "home" || t.bring ? "Bringing it over…" : "…") : label}</button>
+      {err && <p className="err">{err}</p>}
+    </form>
+  );
+  if (t.where === "home" && !t.bring) return (
+    <div className="card tempo-connect" id="tempo">
+      <h3>Your plan <span>lives here</span></h3>
+      <p className="note">Your day plan, habits and their history are in HealthOS now — one app. {t.moved ? movedLine(t.moved) : ""}</p>
+      {t.moved?.counts && <p className="note">Tempo isn't needed any more. Turn its notifications off (Tempo → Settings) so you don't get two.</p>}
+    </div>
+  );
+  if (t.bring) return (
+    <div className="card tempo-connect" id="tempo">
+      <h3>Your plan <span>bring Tempo over, once</span></h3>
+      {form("Bring it over", "Sign in to Tempo one last time: your plan, habits, timed stretches and history copy into HealthOS, then Tempo isn't needed.")}
+      <button type="button" className="linkish" disabled={busy} onClick={async () => { setBusy(true); setErr(await startFresh()); setBusy(false); }}>No Tempo — start the plan here, empty</button>
+    </div>
+  );
   return (
     <div className="card tempo-connect" id="tempo">
-      <h3>Tempo <span>your day plan and habits, here</span></h3>
+      <h3>Your plan <span>read from Tempo for now</span></h3>
       {t.status === "ok" || t.status === "error" ? <>
-        <p className="note">Connected as {t.email}. Plan, start and finish blocks on Today; your habits and the day's settings are below. Tempo shows the same.</p>
-        <button type="button" className="pill-btn" onClick={() => void signOutTempo()}>Disconnect</button>
-      </> : <form className="tc-form" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(await signInTempo(email.trim(), pw)); setBusy(false); setPw(""); }}>
-        <p className="note">Sign in with your Tempo account once. It stays on this phone. Then your plan, habits and day settings live here too — no need to open Tempo.</p>
-        <input type="email" autoComplete="username" placeholder="Tempo email" aria-label="Tempo email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input type="password" autoComplete="current-password" placeholder="Tempo password" aria-label="Tempo password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        <button type="submit" className="pill-btn" disabled={busy || !email.trim() || !pw}>{busy ? "…" : "Connect Tempo"}</button>
-        {err && <p className="err">{err}</p>}
-      </form>}
+        <p className="note">Read from Tempo as {t.email}. Once HealthOS's database has the plan tables (one update in Supabase), it all moves in by itself.</p>
+        {t.moveError && <p className="err">The move stopped: {t.moveError}. It tries again next time the app opens.</p>}
+        <button type="button" className="pill-btn" onClick={() => void signOutTempo()}>Sign out of Tempo</button>
+      </> : form("Sign in to Tempo", "Sign in with your Tempo account. It stays on this phone.")}
     </div>
   );
 }

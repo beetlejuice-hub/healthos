@@ -9,7 +9,7 @@
 import type { SleepSession } from "./band";
 import { nowUntil } from "./notes";
 
-export type McpSnap = { at: number; context: string; notes: { at: number; text: string }[]; asks?: Ask[]; fresh?: string };
+export type McpSnap = { at: number; context: string; notes: { at: number; text: string }[]; asks?: Ask[]; fresh?: string; /** PLAN 245: what Claude already posted (so a checkup doesn't repeat itself) */ posts?: Post[] };
 
 /**
  * What the band brought in after the app last left its snapshot (2 Dec: a 07:43 morning read written from a 12 h old
@@ -34,16 +34,25 @@ export function bandSince(at: number, sleep: SleepSession[], rhr: Record<string,
   return `## New from the band since the app was last open — read this first\n${lines.join("\n")}\nThe rest of this was written before that night came in: where it says "last night" or "this morning", it means the night before. Use the night above for last night.`;
 }
 /** What Claude posts back (PLAN 234: the reads on his plan): shown on Day. */
-export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer"; title: string; text: string; askId?: string };
+export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer" | "checkup"; title: string; text: string; askId?: string };
 /** A question asked in the app for the next Claude run to answer. */
 export type Ask = { id: string; at: number; text: string; done?: number };
-export const POST_KINDS = ["morning", "evening", "week", "research", "answer"] as const;
+export const POST_KINDS = ["morning", "evening", "week", "research", "answer", "checkup"] as const;
+/** PLAN 245: these ping the phone too (a checkup, an answer); the reads just wait on Today. */
+/** A post as one plain line for a notification: markdown out, cut at a word near `max`. */
+export function plainLine(md: string, max = 140): string {
+  const t = md.replace(/```[\s\S]*?```/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^#+\s*|^[-*>]\s+|[*_`~]/gm, "").replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max), sp = cut.lastIndexOf(" ");
+  return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[,;:.\s]+$/, "")}…`;
+}
+export const PUSHED_KINDS: readonly Post["kind"][] = ["checkup", "answer"];
 
 export const MCP_TOOLS = [
   { name: "healthos_today", description: "Everything HealthOS knows about the user right now: about them and their goals, the last 14 days day by day (food, drinks, caffeine, sleep, check-ins with notes, workouts, what they were doing), today so far, supplements, the band (heart rate, HRV, sleep), and what the app's own statistics found (links, trends, steps, experiments). Use it before answering anything about their health, habits, sleep, mood, training or day. Numbers are the app's — quote them, don't recompute.", inputSchema: { type: "object", properties: { section: { type: "string", description: "Optional: only the part whose heading contains this, e.g. 'Last 14 days', 'Today so far', 'found'." } }, additionalProperties: false } },
   { name: "healthos_notes", description: "The user's own notes (things they noticed about themselves, what helps them, ideas), newest first. Optional query: words to look for.", inputSchema: { type: "object", properties: { query: { type: "string" } }, additionalProperties: false } },
   { name: "healthos_asks", description: "Questions the user asked in HealthOS for Claude to answer later (not answered yet), oldest first. Answer each with healthos_post, kind 'answer' and its askId.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "healthos_post", description: "Put something in HealthOS for the user to read on their Day screen: the morning read (kind 'morning'), the evening read ('evening'), the week's review or deep dive ('week'), a research write-up ('research'), or the answer to one of their questions ('answer', with its askId). Markdown, short and concrete, in HealthOS's voice: their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, under ~600 words." }, askId: { type: "string" } }, required: ["kind", "title", "text"], additionalProperties: false } },
+  { name: "healthos_post", description: "Put something in HealthOS for the user to read on their Day screen: the morning read (kind 'morning'), the evening read ('evening'), the week's review or deep dive ('week'), a research write-up ('research'), the answer to one of their questions ('answer', with its askId), or a checkup through the day ('checkup': 1–3 sentences on what they're doing and one thing worth doing next — it pings their phone, so only when it's worth it). Markdown, short and concrete, in HealthOS's voice: their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer", "checkup"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, under ~600 words." }, askId: { type: "string" } }, required: ["kind", "title", "text"], additionalProperties: false } },
 ] as const;
 
 /** healthos_post's write, if this message is one (checked; the Hub keeps it). */
@@ -78,9 +87,11 @@ export function mcpAnswer(m: Rpc, snap: McpSnap | null, now: number): unknown | 
         let text = snap.context;
         if (sec) { const parts = snap.context.split(/\n(?=## )/); const hit = parts.filter((p) => p.split("\n")[0].toLowerCase().includes(sec)); text = hit.length ? hit.join("\n") : `No section with "${sec}". Sections: ${parts.map((p) => p.split("\n")[0]).join(" | ")}`; }
         const fresh = snap.fresh && (!sec || "new from the band".includes(sec) || /sleep|night|band|today/.test(sec)) ? `${snap.fresh}\n\n` : "";
-        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${fresh}${text}` }] });
+        const today = new Date(now).toISOString().slice(0, 10), mine = (snap.posts ?? []).filter((p) => new Date(p.at).toISOString().slice(0, 10) === today);
+        const said = !sec && mine.length ? `\n\n## Claude's posts today (don't repeat them)\n${mine.map((p) => `- ${new Date(p.at).toISOString().slice(11, 16)} UTC ${p.kind}: ${p.title}`).join("\n")}` : "";
+        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${fresh}${text}${said}` }] });
       }
-      if (name === "healthos_post") return mcpPost(m, now, "x") ? ok(m.id, { content: [{ type: "text", text: "Saved — it's on the user's Day screen in HealthOS." }] }) : err(m.id, -32602, "kind (morning | evening | week | research | answer), title and text are needed");
+      if (name === "healthos_post") return mcpPost(m, now, "x") ? ok(m.id, { content: [{ type: "text", text: "Saved — it's on the user's Day screen in HealthOS." }] }) : err(m.id, -32602, "kind (morning | evening | week | research | answer | checkup), title and text are needed");
       if (name === "healthos_asks") { const open = (snap.asks ?? []).filter((x) => !x.done); return ok(m.id, { content: [{ type: "text", text: open.length ? open.map((x) => `- [askId ${x.id}] ${new Date(x.at).toISOString().slice(0, 16).replace("T", " ")}: ${x.text}`).join("\n") : "No open questions." }] }); }
       if (name === "healthos_notes") {
         const q = typeof args.query === "string" ? args.query.toLowerCase().split(/\W+/).filter((w) => w.length > 2) : [];

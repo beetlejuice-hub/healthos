@@ -1,9 +1,10 @@
 -- HealthOS schema. Paste this whole file into Supabase → SQL Editor → Run. Safe to run twice.
 -- Make sure the project picker (top left) says "healthos", not Tempo.
 
--- Guard: stop if this is Tempo's live database (it has an `items` table with data in it).
+-- Guard: stop if this is Tempo's live database (an `items` table with data in it, and no `entries`). Since 0002 HealthOS
+-- has its own `items` too, so `entries` tells them apart.
 do $$ begin
-  if to_regclass('public.items') is not null and exists (select 1 from public.items limit 1) then
+  if to_regclass('public.items') is not null and to_regclass('public.entries') is null and exists (select 1 from public.items limit 1) then
     raise exception 'This looks like the Tempo database, not HealthOS. Switch the project (top left) to healthos and run again.';
   end if;
 end $$;

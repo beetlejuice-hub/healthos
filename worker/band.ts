@@ -21,7 +21,7 @@ import { cadencePairs, recoveryOf, type CadPair } from "../src/lib/cadence";
 import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthimport";
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
-import { bandSince, mcpAnswer, mcpPost, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
+import { bandSince, mcpAnswer, mcpPost, plainLine, PUSHED_KINDS, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
 import { driftOf, FOCUS_GAP_MIN, focusText, nudgeText, PHONE, sessionsOf, type PhoneEv } from "../src/lib/phone";
 import { BRIDGE } from "../src/lib/ai/bridge";
 import type { Places } from "../src/lib/timeline";
@@ -405,7 +405,7 @@ export class BandHub {
       if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link — make a new one in HealthOS → Settings → Claude" } }, 401);
       const at = await this.storage.get<number>("claude:at"), asks = (await this.storage.get<Ask[]>("claude:asks")) ?? [];
       const fresh = at ? bandSince(at, (await this.storage.get<SleepSession[]>("sleep")) ?? [], (await this.storage.get<Record<string, number>>("rhr")) ?? {}, (await this.storage.get<Record<string, number>>("hrv")) ?? {}, (await this.storage.get<number>("tz")) ?? 0) : "";
-      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [], asks, ...(fresh ? { fresh } : {}) } : null;
+      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [], asks, posts: (await this.storage.get<Post[]>("claude:posts")) ?? [], ...(fresh ? { fresh } : {}) } : null;
       const msgs = Array.isArray(body.msg) ? body.msg : [body.msg];
       // healthos_post: kept (the last 60) and shown on Day; an answer closes its question
       for (const m of msgs) {
@@ -413,6 +413,12 @@ export class BandHub {
         if (!post) continue;
         await this.storage.put("claude:posts", [...((await this.storage.get<Post[]>("claude:posts")) ?? []), post].slice(-60));
         if (post.askId) await this.storage.put("claude:asks", asks.map((x) => (x.id === post.askId ? { ...x, done: this.now() } : x)));
+        // a checkup or an answer pings the phone (PLAN 245: "doing checkups on what i am doing, giving advice")
+        const user = PUSHED_KINDS.includes(post.kind) ? await this.storage.get<string>("user") : null;
+        if (user && this.env.PUSH) {
+          const hub = this.env.PUSH.get(this.env.PUSH.idFromName(user));
+          await hub.fetch(new Request("https://push/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: post.title, body: plainLine(post.text), url: "/#today", tag: `claude-${post.kind}` }) })).catch(() => null);
+        }
       }
       const out = msgs.map((m) => mcpAnswer((m ?? {}) as Record<string, unknown>, snap, this.now())).filter((a) => a != null);
       if (!out.length) return new Response(null, { status: 202 });

@@ -229,7 +229,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
       {!running && morning && <MorningCard item={morning} miss={morning.recurrenceId ? miss[morning.recurrenceId] : undefined} busy={busy} onStart={() => startItem(morning)}
         onNotToday={() => void run(async () => { try { await tempoSkip(morning.id); return null; } catch (e) { return String(e); } })}
         onSteps={(st) => void run(async () => { try { await tempoSteps(morning, st); return null; } catch (e) { return String(e); } })} onEdit={() => openEdit(morning.id)} />}
-      {!running && !morning && <StartNextCard picks={picks} busy={busy} sheet={sheet} empty={tempoOn ? undefined : "Connect Tempo in Settings for your plan, or start something now."} onStart={startItem} onEdit={(id) => openEdit(id)} onSheet={() => setSheet(!sheet)} />}
+      {!running && !morning && <StartNextCard picks={picks} busy={busy} sheet={sheet} empty={tempoOn ? undefined : t.bring ? "Bring your Tempo plan over in Settings (once), or start something now." : "Sign in to Tempo in Settings for your plan, or start something now."} onStart={startItem} onEdit={(id) => openEdit(id)} onSheet={() => setSheet(!sheet)} />}
       {t.shift && <p className="yd-shift" role="status"><span>Moved {[...t.shift.moved.slice(0, 3).map((m) => `${short(m.title)} → ${hm(m.to)}`), ...t.shift.off.slice(0, 2).map((o) => `${short(o)} → no set time`)].join(" · ")}{t.shift.moved.length + t.shift.off.length > 5 ? " …" : ""}</span><button type="button" aria-label="Close" onClick={dismissShift}>✕</button></p>}
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l == null ? undefined : l === "open" ? 60 : l, l === "open"))} />}
       {err && <p className="err">{err}</p>}
@@ -284,7 +284,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
         pick={lining} onPick={(id) => setLining((l) => (l == null ? l : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))}
         onLineUp={tempoOn ? () => setLining([]) : undefined}
         onFree={!tempoOn ? undefined : (m) => { setPlanStart(m); setPlanDay(null); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); }} />}
-      {!tempoOn && <p className="yd-empty">Connect Tempo in Settings for your plan, or start something above.</p>}
+      {!tempoOn && <p className="yd-empty">{t.moving ? "Bringing your Tempo plan over…" : t.bring ? <>Your plan lives here now — <a href="#settings">bring Tempo over in Settings</a>, once.</> : "Sign in to Tempo in Settings for your plan, or start something above."}</p>}
     </section>
     {tempoOn && <ComingUp items={t.ahead ?? []} reminders={t.reminders ?? []} today={day} onPlan={planOn} />}
     {editItem && <EditSheet item={editItem} items={t.items} intervals={intervals} now={now} nowMin={nowMin} today={day} busy={busy} run={(f) => void run(f)} onClose={() => setEditId(null)}

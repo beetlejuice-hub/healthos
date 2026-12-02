@@ -62,7 +62,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
-  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
   await pg.goto(APP + '#insights/week');
   const plan = pg.getByRole('region', { name: 'Plan against done' });
   await plan.waitFor({ timeout: 10000 }).catch(() => {});

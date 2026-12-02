@@ -4762,3 +4762,20 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    which is going to start the 1st item, and add the others below it"): hold a block (mouse: drag) to move it, 5-min snap,
    what it lands on moves on (tempoPlace); Line up under the calendar: tap blocks / No set time chips in order, Start runs
    the 1st, the rest placed back to back after it (lib/daycal lineUpSlots, dayactions lineUp). e2e todaytop.
+
+245. [x] **One app: Tempo's data moves in; Claude checks in through the day** (owner, 2 Dec: "WDYM CONNECT TEMPO, YOU
+   SHOULD HAVE ALL THE INFO FROM TEMPO STORED IN UR OWN DATABASE, WE SHOULDVE PULL ALL INFO FROM IT AND MOVE IT TO
+   HEALTHOS TO BECOME ONE APP NOT 2" + "We should connect the healthos to a cloud claude so it can call it even when the
+   mac is not on, and so it can get called more often, doing checkups on what i am doing, giving advice based on all the
+   info and notes it has on me etc").
+   - supabase/migrations/0002_tempo.sql: Tempo's 12 tables as they are in Tempo (checks, indexes, RLS, apply_reflow) +
+     tempo_move. Owner runs it once in the healthos project. 0001's guard now tells the two databases apart by `entries`.
+   - lib/tempo-client: once the tables are there, every read/write goes to HealthOS's own database (signed in as
+     HealthOS). Tempo signed in on the phone → copied once by itself (moveTempo, lib/tempomove: parents first, same ids,
+     user_id swapped, skips rows already there), marked in tempo_move, Tempo signed out. Not signed in → Settings → Your
+     plan: "Bring it over" (Tempo sign-in one last time) or start empty. Before the SQL runs: reads Tempo as before.
+     No "Connect Tempo" anywhere. e2e tempomove.
+   - Checkups: healthos_post kind "checkup" (pings the phone, like "answer"); healthos_today lists what Claude already
+     posted today so it doesn't repeat. Cloud routine "HealthOS checkup", hourly 9:17–21:17 Bucharest, posts only when
+     worth it. Its view of food/plan/notes is as fresh as the app's last open; the band is live.
+   - Still open: Tempo's own Worker keeps sending its notifications from Tempo's database — owner turns them off.

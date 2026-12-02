@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSince, mcpAnswer, type McpSnap } from "./mcp";
+import { bandSince, mcpAnswer, mcpPost, plainLine, type McpSnap } from "./mcp";
 
 const snap: McpSnap = { at: 1000, context: "Today is Tue 1 Dec.\n## About me\nlikes gym\n## Last 14 days\n- Mon: slept 7 h\n## Today so far\ncoffee 08:00", notes: [{ at: Date.UTC(2026, 10, 3), text: "showering makes me refresh mentally" }, { at: Date.UTC(2026, 10, 2), text: "knee hurts after squats" }] };
 const res = (a: unknown) => (a as { result: { content: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }).result;
@@ -59,5 +59,16 @@ describe("the band's newer night goes first (2 Dec: a morning read written from 
     expect(t.split("\n")[1]).toMatch(/^## New from the band/);
     const part = res(mcpAnswer({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "healthos_today", arguments: { section: "about" } } }, s, 1000)).content[0].text;
     expect(part).not.toContain("New from the band");
+  });
+});
+
+describe("checkups (PLAN 245)", () => {
+  it("a checkup is a post kind", () => {
+    expect(mcpPost({ method: "tools/call", params: { name: "healthos_post", arguments: { kind: "checkup", title: "On track", text: "Steps fine." } } }, 5, "c1")).toMatchObject({ kind: "checkup", title: "On track" });
+  });
+  it("a post as one plain line for the notification", () => {
+    expect(plainLine("## Hi\n- **40 g** of [protein](x)")).toBe("Hi 40 g of protein");
+    const long = plainLine("word ".repeat(60), 40);
+    expect(long.length).toBeLessThanOrEqual(41); expect(long.endsWith("…")).toBe(true); expect(long).not.toMatch(/\s…$/);
   });
 });

@@ -46,7 +46,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
   const KEY = 'healthos.v1:u-test', st = async () => { await pg.waitForTimeout(250); return pg.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY); };
   check('one Today: your day sits on it (no second page)', await pg.locator('.yd-top').count() === 1 && await pg.locator('.tabs a.on').innerText() === 'Today' && await pg.locator('.tabs a[href="#day"]').count() === 0);
-  check('no Tempo yet: it says how, and offers to start something', /connect Tempo/i.test(await pg.locator('.yd-col').innerText()) && await pg.locator('.yd-top').getByRole('button', { name: 'Start something' }).count() === 1);
+  check('no Tempo yet: it says how, and offers to start something', /Tempo in Settings/i.test(await pg.locator('.yd-col').innerText()) && await pg.locator('.yd-top').getByRole('button', { name: 'Start something' }).count() === 1);
   check('no "Open Tempo" link any more', await pg.getByRole('link', { name: /Open Tempo/ }).count() === 0);
 
   // Now doing without Tempo
@@ -61,7 +61,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // connect Tempo
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
-  await pg.locator('#tempo').getByRole('button', { name: 'Connect Tempo' }).click(); await pg.waitForTimeout(500);
+  await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
   await pg.goto(APP + '#today'); await pg.waitForSelector('.dv-now');
   await pg.waitForTimeout(300);
   const habit = items.filter((x) => x.recurrence_id === 'r1');

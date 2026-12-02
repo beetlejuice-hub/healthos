@@ -839,6 +839,23 @@ describe("reads on his Claude plan (PLAN 234)", () => {
   });
 });
 
+describe("checkups through the day (PLAN 245)", () => {
+  it("a checkup and an answer ping the phone, a read doesn't; healthos_today lists what was already posted today", async () => {
+    const st = fakeStorage(), pushed: { title: string; body: string; tag: string }[] = []; const now = Date.UTC(2026, 11, 2, 14, 17);
+    const PUSH = { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => { pushed.push(await r.json()); return Response.json({ devices: 1 }); } }) };
+    const h = new BandHub({ storage: st }, { ...env, PUSH }, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
+    const p = (path: string, body: unknown) => h.fetch(new Request(`https://band/${path}`, { method: "POST", headers: { "x-band-user": "u1" }, body: JSON.stringify(body) })).then((r) => r.json() as Promise<Record<string, unknown>>);
+    await p("claude-key", { hash: "kh" });
+    await p("claude-snap", { context: "## Today so far\nprotein 40 g", notes: [] });
+    const say = (id: number, kind: string, title: string, text: string) => p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id, method: "tools/call", params: { name: "healthos_post", arguments: { kind, title, text } } } });
+    await say(1, "morning", "Morning", "Slept 7:32.");
+    await say(2, "checkup", "Thesis is on — protein's behind", "**40 g** of 140 by 15:00. A shake with the next break gets you back on the line; the thesis block runs till 16:00.");
+    expect(pushed).toEqual([{ title: "Thesis is on — protein's behind", body: "40 g of 140 by 15:00. A shake with the next break gets you back on the line; the thesis block runs till 16:00.", url: "/#today", tag: "claude-checkup" }]);
+    const today = await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "healthos_today", arguments: {} } } }) as { result: { content: { text: string }[] } };
+    expect(today.result.content[0].text).toContain("## Claude's posts today (don't repeat them)\n- 14:17 UTC morning: Morning\n- 14:17 UTC checkup: Thesis is on — protein's behind");
+  });
+});
+
 describe("/mcp with the secret in a header (a scheduled Claude task, PLAN 234)", () => {
   it("Authorization: Bearer <account>.<secret> works like the secret in the path; nothing at all is refused", async () => {
     const { handleClaude } = await import("./index");

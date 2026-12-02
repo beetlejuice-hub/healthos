@@ -10,9 +10,16 @@
  *
  * Since PLAN 241 the rest of the day re-flows here as it does in Tempo (lib/dayflow, Tempo's engine): a late start, an
  * overrun, more time or a break pushes what follows, written with Tempo's own apply_reflow.
+ *
+ * Since PLAN 245 (owner, 2 Dec: "WE SHOULDVE PULL ALL INFO FROM IT AND MOVE IT TO HEALTHOS TO BECOME ONE APP NOT 2") the
+ * same tables live in HealthOS's own database (supabase/migrations/0002_tempo.sql). Once they're there, his Tempo rows
+ * are copied over once (moveTempo, marked in tempo_move) and every read and write goes to HealthOS, signed in as
+ * HealthOS. Until the database has them, it reads Tempo as before.
  */
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "./supabase";
+import { batches, MOVE_TABLES, moveRows } from "./tempomove";
 import { useEffect, useState } from "react";
 import { fromRow, intervalOf, type TempoInterval, type TempoItem } from "./tempoday";
 import { splitPartial, nextGap, rootOf, workedMin } from "./tasklog";
@@ -31,6 +38,71 @@ export const TEMPO = {
 let client: SupabaseClient | null = null;
 const tempo = () => (client ??= createClient(TEMPO.url, TEMPO.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "healthos.tempo-auth", detectSessionInUrl: false } }));
 
+/* ------------------------------------------------------------------ one app, not two (PLAN 245) */
+
+/** tempo: HealthOS's database hasn't the tables yet, read Tempo · bring: it has, nothing copied, Tempo not signed in here ·
+ *  home: it's all here. */
+type Stage = "unknown" | "tempo" | "bring" | "home";
+let stage: Stage = "unknown", settling: Promise<Stage> | null = null;
+const db = (): SupabaseClient => (stage === "home" ? supabase : tempo());
+/** What came over from Tempo, and when (null counts: started fresh). */
+export type Moved = { at: string; counts: Record<string, number> | null };
+let moved: Moved | null = null;
+
+async function settle(): Promise<Stage> {
+  const s = (await supabase.auth.getSession()).data.session;
+  if (!s) return "unknown"; // signed out of HealthOS: ask again next time
+  const p = await supabase.from("tempo_move").select("moved_at,counts").limit(1);
+  if (p.error) return "tempo"; // not in this database yet
+  const row = (p.data ?? [])[0] as { moved_at: string; counts: Record<string, number> | null } | undefined;
+  if (row) { moved = { at: row.moved_at, counts: row.counts }; return "home"; }
+  if (!(await tempo().auth.getSession()).data.session) return "bring";
+  set({ ...state, status: "loading", moving: true });
+  try { await moveTempo(s.user.id); return "home"; }
+  catch (e) { set({ ...state, moving: false, moveError: String((e as Error).message ?? e) }); return "tempo"; }
+}
+
+/**
+ * The copy, once: every Tempo table, parents first, each row made the HealthOS user's, same ids (a row already here is
+ * left as it is, so a copy cut short just runs again). Then it's marked, and Tempo signed out here — it isn't needed.
+ */
+export async function moveTempo(uid: string): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const { t, pk, self } of MOVE_TABLES) {
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += 1000) {
+      let q = tempo().from(t).select("*");
+      for (const c of pk.split(",")) q = q.order(c);
+      const r = await q.range(from, from + 999);
+      if (r.error) throw new Error(`${t}: ${r.error.message}`);
+      rows.push(...((r.data ?? []) as Record<string, unknown>[]));
+      if ((r.data ?? []).length < 1000) break;
+    }
+    for (const b of batches(moveRows(rows, uid, self), 500)) {
+      const { error } = await supabase.from(t).upsert(b, { onConflict: pk, ignoreDuplicates: true });
+      if (error) throw new Error(`${t}: ${error.message}`);
+    }
+    counts[t] = rows.length;
+  }
+  const { error } = await supabase.from("tempo_move").upsert({ user_id: uid, counts }, { onConflict: "user_id" });
+  if (error) throw new Error(`tempo_move: ${error.message}`);
+  moved = { at: new Date().toISOString(), counts };
+  await tempo().auth.signOut();
+  return counts;
+}
+
+/** No Tempo to bring: start the plan here, empty. */
+export async function startFresh(): Promise<string | null> {
+  const s = (await supabase.auth.getSession()).data.session;
+  if (!s) return "Not signed in";
+  const { error } = await supabase.from("tempo_move").upsert({ user_id: s.user.id, counts: null }, { onConflict: "user_id" });
+  if (error) return error.message;
+  moved = { at: new Date().toISOString(), counts: null };
+  stage = "home";
+  await refreshTempo();
+  return null;
+}
+
 /** What the last re-flow did, for the quiet note under Now ("Walk → 11:45 · Read → No set time"). */
 export type DayShift = { at: number; moved: { title: string; to: number }[]; off: string[] };
 export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?: string; items: TempoItem[]; intervals?: TempoInterval[]; at?: number; error?: string; shift?: DayShift;
@@ -39,32 +111,37 @@ export type TempoDayState = { status: "off" | "loading" | "ok" | "error"; email?
   /** PLAN 240 item 4: the last week's one-off blocks left planned with a time (the rollover, shown under Missed). */
   left?: TempoItem[];
   /** PLAN 240 item 5: Tempo's reminders not ticked (and ticked in the last day, for undo), and the next 7 days' plan. */
-  reminders?: Reminder[]; ahead?: TempoItem[] };
+  reminders?: Reminder[]; ahead?: TempoItem[];
+  /** PLAN 245: where the plan lives; bring = HealthOS has the tables but Tempo's rows aren't here yet; the copy running;
+   *  what came over; the copy's error. */
+  where?: "home" | "tempo"; bring?: boolean; moving?: boolean; moved?: Moved | null; moveError?: string };
 let state: TempoDayState = { status: "loading", items: [] };
 let madeFor = "";
 const subs = new Set<(s: TempoDayState) => void>();
 const set = (s: TempoDayState) => { state = s; subs.forEach((f) => f(s)); };
 
 export async function refreshTempo(now = Date.now()): Promise<void> {
-  const { data: { session } } = await tempo().auth.getSession();
+  if (stage === "unknown" || stage === "bring") stage = await (settling ??= settle().finally(() => { settling = null; }));
+  if (stage === "bring") { set({ status: "off", items: [], where: "home", bring: true, moveError: state.moveError }); return; }
+  const { data: { session } } = await db().auth.getSession();
   if (!session) { set({ status: "off", items: [] }); return; }
   const day = localDay(now);
   const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,notes,steps,locked,plan_start_min,priority,due_date,due_time_min,window_start_min,window_end_min,day";
-  let { data, error } = await tempo().from("items").select(cols).eq("day", day);
+  let { data, error } = await db().from("items").select(cols).eq("day", day);
   if (error) { set({ ...state, status: "error", email: session.user.email, error: error.message }); return; }
   // today's habits, made here too (PLAN 234: Tempo needn't be opened for them) — once a day per phone
   if (madeFor !== day) {
     madeFor = day;
     try {
-      const [recs, ex, st] = await Promise.all([tempo().from("recurrences").select("*").eq("active", true), tempo().from("recurrence_exceptions").select("recurrence_id,day"),
-        tempo().from("settings").select("*").maybeSingle()]);
+      const [recs, ex, st] = await Promise.all([db().from("recurrences").select("*").eq("active", true), db().from("recurrence_exceptions").select("recurrence_id,day"),
+        db().from("settings").select("*").maybeSingle()]);
       if (!st.error) { const t = settingsOf((st.data ?? null) as Record<string, unknown> | null); dayBounds = { dayStartMin: t.dayStartMin, planEndMin: t.planEndMin }; }
       const due = dueOn((recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)), day, (data ?? []).map((r) => (r as { recurrence_id: string | null }).recurrence_id),
         { excused: new Set((ex.data ?? []).map((r) => `${(r as { recurrence_id: string }).recurrence_id}|${(r as { day: string }).day}`)) });
       if (due.length) {
         // one at a time: Tempo's unique index (a habit once a day) turns a copy Tempo made meanwhile into a harmless refusal
-        for (const r of due) await tempo().from("items").insert(rowFor(r, day, session.user.id));
-        ({ data, error } = await tempo().from("items").select(cols).eq("day", day));
+        for (const r of due) await db().from("items").insert(rowFor(r, day, session.user.id));
+        ({ data, error } = await db().from("items").select(cols).eq("day", day));
       }
     } catch { /* habits are Tempo's on a bad day; the plan still shows */ }
   }
@@ -72,30 +149,30 @@ export async function refreshTempo(now = Date.now()): Promise<void> {
   // the tracked stretches (work, breaks) of today's blocks — the timer, worked time and breaks read them (PLAN 238)
   let intervals: TempoInterval[] = [];
   if (items.length) {
-    const iv = await tempo().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", items.map((i) => i.id));
+    const iv = await db().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", items.map((i) => i.id));
     if (!iv.error) intervals = (iv.data ?? []).map((r) => intervalOf(r as Record<string, unknown>));
   }
   // No set time: Tempo's loadWaiting — planned tasks with no time from earlier days (or none), not a habit's copy, and not
   // the leftover of a habit's copy (Tempo, 29 Oct: tomorrow has its own)
   let waiting: TempoItem[] = state.waiting ?? [];
-  const w = await tempo().from("items").select(cols).is("start_min", null).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).or(`day.lt.${day},day.is.null`);
+  const w = await db().from("items").select(cols).is("start_min", null).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).or(`day.lt.${day},day.is.null`);
   if (!w.error) {
     const rows = (w.data ?? []) as Record<string, unknown>[], parents = [...new Set(rows.map((r) => r.parent_id).filter((x): x is string => typeof x === "string"))];
     let habitRoots = new Set<string>();
-    if (parents.length) { const ps = await tempo().from("items").select("id,recurrence_id").in("id", parents); habitRoots = new Set(((ps.data ?? []) as { id: string; recurrence_id: string | null }[]).filter((x) => x.recurrence_id).map((x) => x.id)); }
+    if (parents.length) { const ps = await db().from("items").select("id,recurrence_id").in("id", parents); habitRoots = new Set(((ps.data ?? []) as { id: string; recurrence_id: string | null }[]).filter((x) => x.recurrence_id).map((x) => x.id)); }
     waiting = rows.filter((r) => !(typeof r.parent_id === "string" && habitRoots.has(r.parent_id))).map(fromRow);
   }
   // the rollover: the last 7 days' one-off blocks still planned with a time; the next 7 days; the reminders (PLAN 240)
   const [l, a, rm] = await Promise.all([
-    tempo().from("items").select(cols).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).not("start_min", "is", null).gte("day", addDays(day, -7)).lt("day", day),
-    tempo().from("items").select(cols).eq("state", "planned").neq("kind", "buffer").gt("day", day).lte("day", addDays(day, 7)),
-    tempo().from("reminders").select("id,text,day,time_min,done_at").or(`done_at.is.null,done_at.gte.${new Date(now - 86_400_000).toISOString()}`).order("day"),
+    db().from("items").select(cols).eq("state", "planned").eq("kind", "task").is("recurrence_id", null).not("start_min", "is", null).gte("day", addDays(day, -7)).lt("day", day),
+    db().from("items").select(cols).eq("state", "planned").neq("kind", "buffer").gt("day", day).lte("day", addDays(day, 7)),
+    db().from("reminders").select("id,text,day,time_min,done_at").or(`done_at.is.null,done_at.gte.${new Date(now - 86_400_000).toISOString()}`).order("day"),
   ]);
   const inRange = (from: string, to: string) => (r: Record<string, unknown>) => typeof r.day === "string" && r.day >= from && r.day <= to;
   const left = l.error ? state.left ?? [] : ((l.data ?? []) as Record<string, unknown>[]).filter(inRange(addDays(day, -7), addDays(day, -1))).filter((r) => r.start_min != null && r.state === "planned").map(fromRow);
   const ahead = a.error ? state.ahead ?? [] : ((a.data ?? []) as Record<string, unknown>[]).filter(inRange(addDays(day, 1), addDays(day, 7))).filter((r) => r.state === "planned").map(fromRow);
   const reminders = rm.error ? state.reminders ?? [] : ((rm.data ?? []) as Record<string, unknown>[]).map(reminderOf);
-  set({ status: "ok", email: session.user.email, items, intervals, waiting, left, ahead, reminders, at: now, ...(state.shift && now - state.shift.at < SHIFT_MS ? { shift: state.shift } : {}) });
+  set({ status: "ok", email: session.user.email, items, intervals, waiting, left, ahead, reminders, at: now, where: stage === "home" ? "home" : "tempo", moved, ...(state.shift && now - state.shift.at < SHIFT_MS ? { shift: state.shift } : {}) });
 }
 
 /* ------------------------------------------------------------------ the re-flow (PLAN 241) */
@@ -113,9 +190,9 @@ async function reflow(items: TempoItem[], id: string, start: number, dur: number
   try {
     // a buffer eaten to nothing is parked (5 min, skipped), not zeroed — Tempo's AB14
     const spent = r.shrinks.filter((x) => x.dur <= 0).map((x) => x.id);
-    const { error } = await tempo().rpc("apply_reflow", { moves: r.moves, shrinks: r.shrinks.map((x) => (x.dur <= 0 ? { id: x.id, dur: 5 } : x)), unplace: r.unplace });
+    const { error } = await db().rpc("apply_reflow", { moves: r.moves, shrinks: r.shrinks.map((x) => (x.dur <= 0 ? { id: x.id, dur: 5 } : x)), unplace: r.unplace });
     if (error) throw error;
-    if (spent.length) await tempo().from("items").update({ state: "skipped" }).in("id", spent);
+    if (spent.length) await db().from("items").update({ state: "skipped" }).in("id", spent);
     if (r.moved.length || r.off.length) state = { ...state, shift: { at: at.getTime(), moved: r.moved, off: r.off } };
   } catch { /* the plan stays put; Tempo re-flows it when it next opens */ }
 }
@@ -135,7 +212,9 @@ export function dismissShift(): void { set({ ...state, shift: undefined }); }
 export async function signInTempo(email: string, password: string): Promise<string | null> {
   const { error } = await tempo().auth.signInWithPassword({ email, password });
   if (error) return error.message;
+  if (stage === "bring") stage = "unknown"; // signed in: bring it over now
   await refreshTempo();
+  if (state.moveError) return `Couldn't bring it all over: ${state.moveError}. Try again.`;
   return null;
 }
 
@@ -159,19 +238,19 @@ export function useTempoDay(): TempoDayState {
 
 const MIN = 60_000;
 const nowMinOf = (at: Date) => at.getHours() * 60 + at.getMinutes();
-const userId = async () => (await tempo().auth.getSession()).data.session?.user.id ?? null;
+const userId = async () => (await db().auth.getSession()).data.session?.user.id ?? null;
 
 /** Stop whatever is running. Switching away pauses it, as Tempo does (Y2): what was worked is done, and the rest — 5 min
  *  or more of its plan — waits as a piece of the same task in the next free spot today. */
 async function stopRunning(at: Date, exceptId?: string, reserve = 30): Promise<void> {
   const running = state.items.filter((i) => i.state === "running" && i.id !== exceptId);
   for (const r of running) await partialOf(r, at, false, reserve);
-  const { error } = await tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null);
+  const { error } = await db().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null);
   if (error) throw error;
 }
 
 async function openWork(itemId: string, at: Date, uid: string): Promise<void> {
-  const { error } = await tempo().from("intervals").insert({ item_id: itemId, kind: "work", user_id: uid, started_at: at.toISOString(), planned_min: null });
+  const { error } = await db().from("intervals").insert({ item_id: itemId, kind: "work", user_id: uid, started_at: at.toISOString(), planned_min: null });
   if (error) throw error;
 }
 
@@ -188,7 +267,7 @@ export async function tempoStart(item: TempoItem, at = new Date()): Promise<void
   if (item.start == null) Object.assign(patch, { start_min: nowMin, plan_start_min: nowMin, dur_min: item.dur, plan_dur_min: item.dur, day: today });
   else if (other) Object.assign(patch, { start_min: nowMin, day: today });
   else if (moved) patch.start_min = nowMin;
-  const { error } = await tempo().from("items").update(patch).eq("id", item.id);
+  const { error } = await db().from("items").update(patch).eq("id", item.id);
   if (error) throw error;
   await openWork(item.id, at, uid);
   if (moved) await reflow(withIt(other ? { ...item, start: null } : item), item.id, nowMin, item.dur, at);
@@ -201,9 +280,9 @@ export async function tempoDone(item: TempoItem, at = new Date()): Promise<void>
     ? { state: "done", actual_end: at.toISOString(), dur_min: Math.max(1, Math.round((at.getTime() - Date.parse(item.actualStart)) / MIN)) }
     : { state: "done" };
   if (item.start == null && item.day && item.day !== localDay(at.getTime())) patch.day = localDay(at.getTime()); // a waiting one, done today
-  const { error } = await tempo().from("items").update(patch).eq("id", item.id);
+  const { error } = await db().from("items").update(patch).eq("id", item.id);
   if (error) throw error;
-  const c = await tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null).eq("item_id", item.id);
+  const c = await db().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null).eq("item_id", item.id);
   if (c.error) throw c.error;
   // ran over: what follows moves after it (finishing early never pulls the day up)
   const nowMin = nowMinOf(at);
@@ -216,7 +295,7 @@ export async function tempoLog(title: string, category: string, at = new Date(),
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   await stopRunning(at, undefined, dur);
   const nowMin = nowMinOf(at);
-  const { data, error } = await tempo().from("items").insert({
+  const { data, error } = await db().from("items").insert({
     user_id: uid, day: localDay(at.getTime()), title, category, kind: "task", locked: false, state: "running",
     plan_start_min: nowMin, plan_dur_min: dur, start_min: nowMin, dur_min: dur, estimate_min: dur, priority: 2, actual_start: at.toISOString(), open_ended: openEnded,
   }).select("id").single();
@@ -233,7 +312,7 @@ export const tempoConnected = () => state.status === "ok" || state.status === "e
 export async function tempoAddDone(title: string, category: string, from: number, to: number): Promise<string> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   const a = new Date(from), startMin = nowMinOf(a), len = Math.max(1, Math.round((to - from) / MIN));
-  const { data, error } = await tempo().from("items").insert({
+  const { data, error } = await db().from("items").insert({
     user_id: uid, day: localDay(from), title, category, kind: "task", locked: false, state: "done",
     plan_start_min: startMin, plan_dur_min: len, start_min: startMin, dur_min: len, estimate_min: len, priority: 2,
     actual_start: a.toISOString(), actual_end: new Date(to).toISOString(),
@@ -247,7 +326,7 @@ export async function tempoAddDone(title: string, category: string, from: number
  *  delete — Tempo's own writes (a hand edit moves the plan too, as Tempo's `reschedule` does). */
 export async function tempoPlan(title: string, category: string, startMin: number | null, durMin: number, day = localDay(Date.now())): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { data, error } = await tempo().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
+  const { data, error } = await db().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
     plan_start_min: startMin, plan_dur_min: durMin, start_min: startMin, dur_min: durMin, estimate_min: durMin, priority: 2 }).select("id").single();
   if (error) throw error;
   // what it lands on moves after it (Tempo's addAndReflow)
@@ -256,17 +335,17 @@ export async function tempoPlan(title: string, category: string, startMin: numbe
   await refreshTempo();
 }
 export async function tempoMove(id: string, startMin: number, durMin?: number): Promise<void> {
-  const { error } = await tempo().from("items").update({ start_min: startMin, plan_start_min: startMin, ...(durMin ? { dur_min: durMin, plan_dur_min: durMin } : {}) }).eq("id", id);
+  const { error } = await db().from("items").update({ start_min: startMin, plan_start_min: startMin, ...(durMin ? { dur_min: durMin, plan_dur_min: durMin } : {}) }).eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }
 export async function tempoSkip(id: string): Promise<void> {
-  const { error } = await tempo().from("items").update({ state: "skipped" }).eq("id", id);
+  const { error } = await db().from("items").update({ state: "skipped" }).eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }
 export async function tempoDelete(id: string): Promise<void> {
-  const { error } = await tempo().from("items").delete().eq("id", id);
+  const { error } = await db().from("items").delete().eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }
@@ -280,10 +359,10 @@ export type HabitsData = { habits: Rec[]; cats: TempoCat[]; settings: TempoSetti
 export async function loadHabits(now = Date.now()): Promise<HabitsData> {
   const today = localDay(now), from = addDays(today, -6);
   const [recs, cats, st, done] = await Promise.all([
-    tempo().from("recurrences").select("*").eq("active", true),
-    tempo().from("categories").select("key,label,color,sort").order("sort"),
-    tempo().from("settings").select("*").maybeSingle(),
-    tempo().from("items").select("recurrence_id,day").not("recurrence_id", "is", null).eq("state", "done").gte("day", from).lte("day", today),
+    db().from("recurrences").select("*").eq("active", true),
+    db().from("categories").select("key,label,color,sort").order("sort"),
+    db().from("settings").select("*").maybeSingle(),
+    db().from("items").select("recurrence_id,day").not("recurrence_id", "is", null).eq("state", "done").gte("day", from).lte("day", today),
   ]);
   if (recs.error) throw recs.error;
   const habits = (recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)).filter((r) => !r.untilDay || r.untilDay >= today)
@@ -297,7 +376,7 @@ const again = async () => { madeFor = ""; await refreshTempo(); };
 
 export async function addHabit(d: HabitDraft, now = Date.now()): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { error } = await tempo().from("recurrences").insert(newHabitRow(d, uid, localDay(now)));
+  const { error } = await db().from("recurrences").insert(newHabitRow(d, uid, localDay(now)));
   if (error) throw error;
   await again(); // today's copy, if it's due today
 }
@@ -306,12 +385,12 @@ export async function addHabit(d: HabitDraft, now = Date.now()): Promise<void> {
 export async function changeHabit(id: string, p: Partial<HabitDraft>, now = Date.now()): Promise<void> {
   const { rec, item } = habitPatch(p);
   if (Object.keys(rec).length) {
-    const r = await tempo().from("recurrences").update(rec).eq("id", id).select("id");
+    const r = await db().from("recurrences").update(rec).eq("id", id).select("id");
     if (r.error) throw r.error;
     if (!r.data?.length) throw new Error("Couldn't change the habit — nothing was updated. Try again.");
   }
   if (Object.keys(item).length) {
-    const r = await tempo().from("items").update(item).eq("recurrence_id", id).gte("day", localDay(now)).eq("state", "planned");
+    const r = await db().from("items").update(item).eq("recurrence_id", id).gte("day", localDay(now)).eq("state", "planned");
     if (r.error) throw r.error;
   }
   await again();
@@ -320,25 +399,25 @@ export async function changeHabit(id: string, p: Partial<HabitDraft>, now = Date
 /** Ends it from today: every day before stays; today's and later copies go unless already started or done. */
 export async function endHabit(id: string, now = Date.now()): Promise<void> {
   const today = localDay(now);
-  const r = await tempo().from("recurrences").update({ until_day: addDays(today, -1) }).eq("id", id);
+  const r = await db().from("recurrences").update({ until_day: addDays(today, -1) }).eq("id", id);
   if (r.error) throw r.error;
-  const it = await tempo().from("items").delete().eq("recurrence_id", id).gte("day", today).eq("state", "planned");
+  const it = await db().from("items").delete().eq("recurrence_id", id).gte("day", today).eq("state", "planned");
   if (it.error) throw it.error;
   await refreshTempo();
 }
 
 export async function saveTempoSettings(p: Partial<TempoSettings>): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { error } = await tempo().from("settings").upsert({ user_id: uid, ...settingsRow(p), updated_at: new Date().toISOString() });
+  const { error } = await db().from("settings").upsert({ user_id: uid, ...settingsRow(p), updated_at: new Date().toISOString() });
   if (error) throw error;
 }
 
 /* ------------------------------------------------------------------ the task sheet (PLAN 238) */
 
 const ivs = () => state.intervals ?? [];
-const patch = async (id: string, p: Record<string, unknown>) => { const { error } = await tempo().from("items").update(p).eq("id", id); if (error) throw error; };
+const patch = async (id: string, p: Record<string, unknown>) => { const { error } = await db().from("items").update(p).eq("id", id); if (error) throw error; };
 const closeIntervals = async (at: Date, itemId?: string) => {
-  let q = tempo().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null);
+  let q = db().from("intervals").update({ ended_at: at.toISOString() }).is("ended_at", null);
   if (itemId) q = q.eq("item_id", itemId);
   const { error } = await q; if (error) throw error;
 };
@@ -356,7 +435,7 @@ async function partialOf(it: TempoItem, at: Date, always: boolean, reserve = 0):
   const nowMin = nowMinOf(at), slot = nextGap(state.items.filter((i) => i.id !== it.id), remainder, nowMin + reserve);
   if (slot == null && it.recurrenceId) return;
   const root = rootOf(it, state.items);
-  const { error } = await tempo().from("items").insert({ user_id: uid, day: localDay(at.getTime()), title: it.title, category: it.category, kind: "task", locked: false, state: "planned",
+  const { error } = await db().from("items").insert({ user_id: uid, day: localDay(at.getTime()), title: it.title, category: it.category, kind: "task", locked: false, state: "planned",
     plan_start_min: slot, plan_dur_min: remainder, start_min: slot, dur_min: remainder, estimate_min: remainder, priority: 2, parent_id: root.id, notes: it.notes ?? null, steps: it.steps ?? null });
   if (error) throw error;
 }
@@ -373,7 +452,7 @@ export async function tempoContinue(it: TempoItem, dur: number, at = new Date())
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   await stopRunning(at, undefined, dur);
   const nowMin = nowMinOf(at), root = rootOf(it, state.items);
-  const { data, error } = await tempo().from("items").insert({ user_id: uid, day: localDay(at.getTime()), title: it.title, category: it.category, kind: "task", locked: false, state: "running",
+  const { data, error } = await db().from("items").insert({ user_id: uid, day: localDay(at.getTime()), title: it.title, category: it.category, kind: "task", locked: false, state: "running",
     plan_start_min: nowMin, plan_dur_min: dur, start_min: nowMin, dur_min: dur, estimate_min: dur, priority: 2, parent_id: root.id, actual_start: at.toISOString(), notes: it.notes ?? null, steps: it.steps ?? null }).select("id").single();
   if (error) throw error;
   const id = String((data as { id: string }).id);
@@ -386,7 +465,7 @@ export async function tempoContinue(it: TempoItem, dur: number, at = new Date())
 export async function tempoBreak(it: TempoItem, plannedMin: number | null, at = new Date()): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   await closeIntervals(at, it.id);
-  const { error } = await tempo().from("intervals").insert({ item_id: it.id, kind: "break", user_id: uid, started_at: at.toISOString(), planned_min: plannedMin });
+  const { error } = await db().from("intervals").insert({ item_id: it.id, kind: "break", user_id: uid, started_at: at.toISOString(), planned_min: plannedMin });
   if (error) throw error;
   await refreshTempo(at.getTime());
 }
@@ -413,12 +492,12 @@ export async function tempoEarlier(it: TempoItem, minutes: number): Promise<void
   const from = new Date(Date.parse(it.actualStart) - minutes * MIN);
   await patch(it.id, { actual_start: from.toISOString(), start_min: nowMinOf(from) });
   const first = ivs().filter((i) => i.itemId === it.id && i.kind === "work").sort((a, b) => a.from - b.from)[0];
-  if (first) { const { error } = await tempo().from("intervals").update({ started_at: from.toISOString() }).eq("id", first.id); if (error) throw error; }
+  if (first) { const { error } = await db().from("intervals").update({ started_at: from.toISOString() }).eq("id", first.id); if (error) throw error; }
   await refreshTempo();
 }
 /** Started by mistake: back to planned, its tracked time gone (Tempo's reopen). */
 export async function tempoUnstart(it: TempoItem): Promise<void> {
-  const d = await tempo().from("intervals").delete().eq("item_id", it.id); if (d.error) throw d.error;
+  const d = await db().from("intervals").delete().eq("item_id", it.id); if (d.error) throw d.error;
   await patch(it.id, { state: "planned", actual_start: null, actual_end: null });
   await refreshTempo();
 }
@@ -429,8 +508,8 @@ export async function tempoFixTimes(it: TempoItem, from: number, to: number): Pr
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
   const len = Math.max(1, Math.round((to - from) / MIN));
   await patch(it.id, { actual_start: new Date(from).toISOString(), actual_end: new Date(to).toISOString(), start_min: nowMinOf(new Date(from)), dur_min: len, state: "done" });
-  const d = await tempo().from("intervals").delete().eq("item_id", it.id); if (d.error) throw d.error;
-  const { error } = await tempo().from("intervals").insert({ item_id: it.id, kind: "work", user_id: uid, started_at: new Date(from).toISOString(), ended_at: new Date(to).toISOString(), planned_min: null });
+  const d = await db().from("intervals").delete().eq("item_id", it.id); if (d.error) throw d.error;
+  const { error } = await db().from("intervals").insert({ item_id: it.id, kind: "work", user_id: uid, started_at: new Date(from).toISOString(), ended_at: new Date(to).toISOString(), planned_min: null });
   if (error) throw error;
   await refreshTempo();
 }
@@ -440,18 +519,18 @@ export async function tempoUnskip(it: TempoItem): Promise<void> { await patch(it
 
 export async function tempoRemind(text: string, day: string, timeMin: number | null): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { error } = await tempo().from("reminders").insert({ user_id: uid, text: text.trim(), day, time_min: timeMin });
+  const { error } = await db().from("reminders").insert({ user_id: uid, text: text.trim(), day, time_min: timeMin });
   if (error) throw error;
   await refreshTempo();
 }
 /** Ticked (or un-ticked: null). */
 export async function tempoRemindDone(id: string, done: boolean): Promise<void> {
-  const { error } = await tempo().from("reminders").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
+  const { error } = await db().from("reminders").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }
 export async function tempoRemindDay(id: string, day: string): Promise<void> {
-  const { error } = await tempo().from("reminders").update({ day }).eq("id", id);
+  const { error } = await db().from("reminders").update({ day }).eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }
@@ -474,17 +553,17 @@ export async function tempoCategory(it: TempoItem, category: string): Promise<vo
 
 /** The look-back (PLAN 243): the 14 days before today — every block and its tracked stretches. Read only. */
 export async function loadLookBack(now = Date.now()): Promise<{ items: TempoItem[]; intervals: TempoInterval[] } | null> {
-  const { data: { session } } = await tempo().auth.getSession();
+  const { data: { session } } = await db().auth.getSession();
   if (!session) return null;
   const day = localDay(now);
   const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,plan_start_min,locked,day";
-  const { data, error } = await tempo().from("items").select(cols).gte("day", addDays(day, -14)).lt("day", day).limit(2000);
+  const { data, error } = await db().from("items").select(cols).gte("day", addDays(day, -14)).lt("day", day).limit(2000);
   if (error) throw error;
   const items = (data ?? []).map((r) => fromRow(r as Record<string, unknown>));
   const intervals: TempoInterval[] = [];
   const ids = items.filter((i) => i.state === "done" || i.state === "running").map((i) => i.id);
   for (let k = 0; k < ids.length; k += 100) {
-    const iv = await tempo().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", ids.slice(k, k + 100));
+    const iv = await db().from("intervals").select("id,item_id,kind,started_at,ended_at,planned_min").in("item_id", ids.slice(k, k + 100));
     if (!iv.error) intervals.push(...(iv.data ?? []).map((r) => intervalOf(r as Record<string, unknown>)));
   }
   return { items, intervals };

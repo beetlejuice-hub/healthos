@@ -29,7 +29,7 @@ export function TempoHabits() {
   return (
     <>
       <div className="card th-card" id="habits" aria-label="Habits">
-        <h3>Habits <span>{d ? `${d.habits.length} · same as in Tempo` : "…"}</span></h3>
+        <h3>Habits <span>{d ? `${d.habits.length}${t.where === "home" ? "" : " · same as in Tempo"}` : "…"}</span></h3>
         {d && d.habits.length === 0 && edit !== "new" && <p className="note">No habits yet. A habit puts its block on your day by itself, on the days you pick.</p>}
         {d && <ul className="th-list">{d.habits.map((h) => (
           <li key={h.id} data-id={h.id}>
@@ -106,7 +106,7 @@ function DaySettings({ s, onSaved }: { s: TempoSettings; onSaved: () => void }) 
     <label><span>{label}</span><span className="th-n"><input type="number" inputMode="numeric" min={0} max={max} aria-label={label} value={x[k]} onChange={(e) => setX({ ...x, [k]: Math.max(0, Math.min(max, Math.round(+e.target.value || 0))) })} /> min</span></label>;
   return (
     <div className="card th-card th-day" aria-label="Your day">
-      <h3>Your day <span>same as in Tempo</span></h3>
+      <h3>Your day <span>when it starts and ends</span></h3>
       <div className="th-grid">
         {time("dayStartMin", "Day starts")}
         {time("planEndMin", "Plan ends")}
