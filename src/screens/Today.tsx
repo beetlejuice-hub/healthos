@@ -7,6 +7,7 @@ import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
 import { YourDay } from "../components/YourDay";
 import { PatternAsk } from "../components/PatternAsk";
+import { useJournalReader } from "./Journal";
 import { SuspectAsk } from "../components/SuspectAsk";
 import { useAutoThreads } from "../components/useAutoThreads";
 import { FromClaude } from "../components/FromClaude";
@@ -206,6 +207,7 @@ export function Today() {
     { key: "stackcheck", name: "stack check", node: <StackAlert /> },
   ];
   useAutoThreads(now);
+  useJournalReader(now); // PLAN 239: the AI reads the journal now and then
   const tile = (t: string) => setOpened((o) => (o === t ? null : t));
   const close = () => setOpened(null);
   const story = useWeekStory(now);
@@ -218,11 +220,14 @@ export function Today() {
     <div className="calm today2">
       <div className="t2-head">
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
-        <a href="#settings">Settings</a>
+        <span className="t2-links"><a href="#journal" className="t2-journal" aria-label="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6" /></svg>Journal</a><a href="#settings">Settings</a></span>
       </div>
       <BandAlarm now={now} />
       {/* PLAN 235: your day — the sun's path, what you're doing, Start / Done / Switch, the plan (Tempo inside) */}
       <YourDay now={now} />
+      {/* PLAN 237: logging right under the day — one tap, no scrolling */}
+      <Pad now={now} stack={stack} onPickUsual={() => setPickUsual(true)} />
+      {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
       {/* renovation (canvas A, "the morning brief"): last night, one thing to watch, what to do now */}
       <Brief now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
@@ -232,8 +237,6 @@ export function Today() {
       {opened === "stack" && <Stack now={now} onClose={close} />}
       {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
       {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
-      <Pad now={now} stack={stack} onPickUsual={() => setPickUsual(true)} />
-      {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
       <RecoveryCard now={now} />
       <ForecastCard now={now} />
 

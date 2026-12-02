@@ -46,7 +46,7 @@ mkdir -p "$DIR"
 curl -fsSL "$BASE/mac/healthos-bridge.py" -o "$DIR/bridge.py"
 curl -fsSL "$BASE/mac/install.sh" -o "$DIR/install.sh"
 umask 077
-printf '{"link": "%s", "model": "sonnet", "claude": "%s"}\n' "$LINK" "$CLAUDE" > "$DIR/config.json"
+printf '{"link": "%s", "model": "sonnet", "deep": "opus", "claude": "%s"}\n' "$LINK" "$CLAUDE" > "$DIR/config.json"
 chmod 600 "$DIR/config.json"
 
 PATHS="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"

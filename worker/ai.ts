@@ -18,7 +18,7 @@ import {
 import { checkFoundLinks, checkReadLinks, checkSupplementLinks } from "./links";
 import { ledgerAsOf, mineIn, type Ledger } from "./ledger";
 import { unpinned } from "../src/lib/ai/pin";
-import { bridgeAnswer, bridgedRound, bridgeJob } from "../src/lib/ai/bridge";
+import { BRIDGE, bridgeAnswer, bridgedRound, bridgeJob, readText } from "../src/lib/ai/bridge";
 
 type Hubs = { idFromName: (n: string) => unknown; get: (id: unknown) => { fetch: (r: Request) => Promise<Response> } };
 export type AiEnv = GeminiEnv & { ANTHROPIC_API_KEY?: string; SUPABASE_URL?: string; SUPABASE_KEY?: string; AI_DAILY_CAP?: string; AI_MONTHLY_USD?: string;
@@ -139,18 +139,18 @@ function messagesFor(b: AiRequest, today: string): Anthropic.Beta.BetaMessagePar
         ? `Look up: ${b.text}\nThe food lists didn't have it. If it's a shop product (Lidl, Kaufland bakery, a brand), search for its label values; if it's a dish and you aren't sure, search a Romanian or Hungarian recipe or nutrition table. Give it its usual portion.\nAnswer with ONLY a JSON object, no prose, in this shape: ${DESCRIBE_SHAPE}`
         : b.text ? `What I had: ${b.text}` : "What's in this photo? Log it." },
     ] }];
-    case "supplement": return [{ role: "user", content: `I just added: ${b.name}${b.dose ? ` (${b.dose})` : ""}.\n\nAbout me and my stack:\n${b.context}` }];
+    case "supplement": return [{ role: "user", content: readText(b, today) }];
     // this message's tool rounds go after it exactly as they came (PLAN 67)
     case "chat": return [...b.messages.map((m) => ({ role: m.role, content: m.text })), ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
-    case "questions": return [{ role: "user", content: `Today is ${today}.\n\nMy data:\n${b.context}\n\nAlready asked: ${b.asked.join(" | ") || "nothing yet"}` }];
+    case "questions": return [{ role: "user", content: readText(b, today) }];
     // the data block is cached: a read's look-up rounds send it again, byte for byte, at ~10% (PLAN 160)
-    case "digest": return [{ role: "user", content: [{ type: "text", text: `Today is ${today}. Write my morning read.\n\nMy data:\n${b.context}\n\nAlready shown: ${b.shown.join(" | ") || "nothing yet"}`, cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
-    case "night": return [{ role: "user", content: [{ type: "text", text: `Read back my day, ${b.day}.\n\nMy data:\n${b.context}`, cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
-    case "review": return [{ role: "user", content: `Write my ${b.kind} read: ${b.from} to ${b.to}.\n\nMy data:\n${b.context}` }];
-    case "verdict": return [{ role: "user", content: `My experiment ended. Give me its verdict.\n\n${b.context}` }];
+    case "digest": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
+    case "night": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
+    case "review": return [{ role: "user", content: readText(b, today) }];
+    case "verdict": return [{ role: "user", content: readText(b, today) }];
     // PLAN 210: research looks up their days too (the reads' look-ups), its rounds after it as they came
-    case "research": return [{ role: "user", content: [{ type: "text", text: `Today is ${today}. Research this for me.\n\n${b.context}`, cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
-    case "dive": return [{ role: "user", content: [{ type: "text", text: `Today is ${today}. Do this week's deep dive.\n\nMy data:\n${b.context}`, cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
+    case "research": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
+    case "dive": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
   }
 }
 
@@ -253,12 +253,17 @@ export async function callModel(b: AiRequest, choice: ModelChoice, apiKey: strin
   }
   const text = textOf(res.content);
   const raw = schema ? JSON.parse(text) : jsonFrom(text);
-  const checked = task === "describe" ? checkDescribe(raw) : task === "supplement" ? checkSupplement(raw) : task === "chat" ? checkChat(raw) : task === "questions" ? checkQuestions(raw) : task === "night" ? checkNight(raw) : task === "review" ? checkReview(raw) : task === "dive" ? checkDive(raw) : task === "verdict" ? checkVerdict(raw) : task === "research" ? checkResearch(raw) : checkDigest(raw);
-  // every link it cites, opened: a dead one or one about something else takes its item with it (PLAN 160)
-  const answer = task === "digest" || task === "night" ? await checkReadLinks(checked as DigestAnswer | NightAnswer, deps.fetch)
-    : task === "supplement" ? await checkSupplementLinks(checked as SupplementAnswer, deps.fetch)
-    : task === "dive" || task === "verdict" || task === "research" ? await checkFoundLinks(checked as DiveAnswer | VerdictAnswer, deps.fetch) : checked;
-  return { refused: false as const, answer, usage };
+  return { refused: false as const, answer: await finishAnswer(task, raw, deps.fetch), usage };
+}
+
+/** An answer checked: its shape (the task's check), then every link it cites, opened — a dead one or one about something
+ *  else takes its item with it (PLAN 160). The API's answers and the Mac's (PLAN 237) both come through here. */
+export async function finishAnswer(task: Task, raw: unknown, f: Deps["fetch"]): Promise<unknown> {
+  const r = raw as never;
+  const checked = task === "describe" ? checkDescribe(r) : task === "supplement" ? checkSupplement(r) : task === "chat" ? checkChat(r) : task === "questions" ? checkQuestions(r) : task === "night" ? checkNight(r) : task === "review" ? checkReview(r) : task === "dive" ? checkDive(r) : task === "verdict" ? checkVerdict(r) : task === "research" ? checkResearch(r) : checkDigest(r);
+  return task === "digest" || task === "night" ? await checkReadLinks(checked as DigestAnswer | NightAnswer, f)
+    : task === "supplement" ? await checkSupplementLinks(checked as SupplementAnswer, f)
+    : task === "dive" || task === "verdict" || task === "research" ? await checkFoundLinks(checked as DiveAnswer | VerdictAnswer, f) : checked;
 }
 
 /**
@@ -304,7 +309,7 @@ export async function handleAi(req: Request, env: AiEnv, deps: Deps = { fetch: (
   if (problem) return json({ error: problem }, 400);
 
   // PLAN 236: his Mac answers food logging and chat on his Claude plan while it's there; otherwise on as before
-  const mac = await viaBridge(body, env, user.id, today, deps.now());
+  const mac = await viaBridge(body, env, user.id, today, deps.now(), deps.fetch);
   if (mac) return json({ answer: mac, costUsd: 0, model: "plan", via: "bridge" });
   if (!env.ANTHROPIC_API_KEY) return fail("no-key", 503);
 
@@ -372,15 +377,21 @@ async function bridgeAlive(env: AiEnv, id: string): Promise<boolean> {
   try { return !!((await (await hubOf(env, id).fetch(new Request("https://band/bridge-status", { method: "POST", body: "{}" }))).json()) as { alive?: boolean }).alive; } catch { return false; }
 }
 /** The Mac's answer in the API's shape, or null (not a job it takes, the Mac not there, it failed or took too long). */
-export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: string, now: number): Promise<unknown | null> {
+export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: string, now: number, f: Deps["fetch"] = fetch): Promise<unknown | null> {
   if (!env.BAND) return null;
   const round = bridgedRound(b);
   if (round) return round;
   const job = bridgeJob(b, today);
   if (!job) return null;
   try {
-    const r = (await (await hubOf(env, id).fetch(new Request("https://band/bridge-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job }) }))).json()) as { text?: string };
-    return typeof r.text === "string" ? bridgeAnswer(job, r.text, now) : null;
+    const waitMs = job.deep ? BRIDGE.deepWaitMs : BRIDGE.waitMs;
+    const r = (await (await hubOf(env, id).fetch(new Request("https://band/bridge-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job, waitMs }) }))).json()) as { text?: string };
+    if (typeof r.text !== "string") return null;
+    if (job.task === "describe" || job.task === "chat") return bridgeAnswer(job, r.text, now);
+    const a = await finishAnswer(job.task, jsonFrom(r.text), f);
+    // the reads' numbers pinned to what they were given, as the API's (PLAN 225)
+    const pins = b.task === "digest" || b.task === "night" ? pinOf(b, a) : [];
+    return pins.length ? { ...(a as object), unpinned: pins } : a;
   } catch { return null; } // its answer in the wrong shape: the API tries
 }
 

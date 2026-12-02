@@ -48,6 +48,8 @@ export type AiState = {
   shown: string[];
   /** What the reads told you, by topic, and what they mean to look into (lib/ai/said; owner, 28 Oct: "should keep a log of what it said … so it doesnt forget things it already said a million trimes"). */
   said?: Said[]; threads?: Thread[];
+  /** PLAN 239: what the AI noticed in the journal, newest last (lib/journal). */
+  journalReads?: { at: number; text: string; chars: number }[];
   /** What you're tired of — "Not again" (PLAN 194) — and the built-in ones you lifted (lib/ai/said BORED). */
   never?: Never[]; neverLifted?: string[];
   /** Every paper a read cited, so it's never cited again (PLAN 194). */

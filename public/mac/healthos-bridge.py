@@ -32,7 +32,7 @@ from pathlib import Path
 HOME = Path.home() / ".healthos-bridge"
 CONFIG = HOME / "config.json"
 LOG = HOME / "bridge.log"
-JOB_TIMEOUT_S = 100  # the Worker waits 110 s, then the API answers instead
+JOB_TIMEOUT_S = 100  # the Worker waits 110 s (a read: 280 s, its job says), then the API answers instead
 MAX_AT_ONCE = 3
 
 SAFE = ["--allowedTools", "Read", "WebSearch", "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "Task"]
@@ -60,7 +60,8 @@ def config() -> dict:
     m = re.match(r"^(https?://[^/]+)/(?:mcp|bridge)/([\w-]{2,64})\.([0-9a-f]{48})/?$", str(c.get("link", "")).strip())
     if not m:
         sys.exit("That link doesn't look like the one from HealthOS → Settings → Claude → Your Mac (https://…/bridge/…).")
-    return {"base": m.group(1), "key": f"{m.group(2)}.{m.group(3)}", "model": c.get("model", "sonnet"), "claude": c.get("claude", "")}
+    # model: food logging and chat (quick); deep: the reads and research (PLAN 237)
+    return {"base": m.group(1), "key": f"{m.group(2)}.{m.group(3)}", "model": c.get("model", "sonnet"), "deep": c.get("deep", "opus"), "claude": c.get("claude", "")}
 
 
 def claude_bin(c: dict) -> str | None:
@@ -101,7 +102,8 @@ def limit_reset(text: str, now: float | None = None) -> float | None:
 
 
 def args_for(c: dict, bin_: str, job: dict, lean: bool) -> list[str]:
-    a = [bin_, "-p", "--output-format", "json", *(["--model", c["model"]] if c.get("model") else [])]
+    model = c.get("deep") if job.get("deep") else c.get("model")
+    a = [bin_, "-p", "--output-format", "json", *(["--model", model] if model else [])]
     if lean:
         a += ["--tools", "Read,WebSearch" if job.get("web") else "Read", "--system-prompt", job["system"], "--strict-mcp-config", "--disable-slash-commands"]
     return a + SAFE
@@ -112,6 +114,7 @@ state = {"lean": True, "paused_until": 0.0, "last_job": 0.0}
 
 def run_job(c: dict, bin_: str, jid: str, job: dict) -> None:
     t0 = time.time()
+    limit = max(30, min(270, int(job.get("waitS") or JOB_TIMEOUT_S) - 10))
     with tempfile.TemporaryDirectory(prefix="healthos-") as folder:
         prompt = job["prompt"]
         img = job.get("image")
@@ -121,12 +124,12 @@ def run_job(c: dict, bin_: str, jid: str, job: dict) -> None:
             prompt += f"\n\nThe photo: photo.{ext} (in the current folder)."
         try:
             proc = subprocess.run(args_for(c, bin_, job, state["lean"]), input=prompt if state["lean"] else f"{job['system']}\n\n{prompt}",
-                                  cwd=folder, capture_output=True, text=True, timeout=JOB_TIMEOUT_S)
+                                  cwd=folder, capture_output=True, text=True, timeout=limit)
             if state["lean"] and _OLD_CLI.search(proc.stderr or ""):
                 state["lean"] = False  # an older Claude Code: the plain call from now on
-                proc = subprocess.run(args_for(c, bin_, job, False), input=f"{job['system']}\n\n{prompt}", cwd=folder, capture_output=True, text=True, timeout=JOB_TIMEOUT_S)
+                proc = subprocess.run(args_for(c, bin_, job, False), input=f"{job['system']}\n\n{prompt}", cwd=folder, capture_output=True, text=True, timeout=limit)
         except subprocess.TimeoutExpired:
-            log(f"{job.get('task')} timeout after {JOB_TIMEOUT_S}s")
+            log(f"{job.get('task')} timeout after {limit}s")
             return send(c, jid, error="took too long")
     try:
         w = json.loads(proc.stdout)

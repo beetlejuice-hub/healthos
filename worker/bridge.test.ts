@@ -55,10 +55,20 @@ describe("the bridge", () => {
     await mac("done", { id: got.id, error: "usage limit" });
     expect(await asked).toBeNull();
   });
-  it("reads aren't the Mac's (they stay on the API and the scheduled runs)", async () => {
+  it("the reads too (PLAN 237): the verdict's answer checked like the API's, a dead link takes its study with it", async () => {
     const { BAND, mac } = await world();
     await mac("next", { wait: 0 });
-    expect(await viaBridge({ task: "digest", context: "", shown: [] } as never, { BAND } as never, "u1", "2026-12-01", 1)).toBeNull();
+    const f = (async (u: string | URL | Request) => (String(u).includes("dead") ? new Response("gone", { status: 404 }) : new Response("<title>Creatine and sleep</title> creatine sleep trial", { status: 200, headers: { "content-type": "text/html" } }))) as typeof fetch;
+    const asked = viaBridge({ task: "verdict", context: "## The experiment\nCreatine at night" }, { BAND } as never, "u1", "2026-12-02", 1, f);
+    let got: { id?: string; job?: { task: string; deep?: boolean } } = {};
+    for (let k = 0; k < 20 && !got.id; k++) got = (await (await mac("next", { wait: 0 })).json()) as typeof got;
+    expect(got.job).toMatchObject({ task: "verdict", deep: true });
+    await mac("done", { id: got.id, text: JSON.stringify({ text: "Sleep held steady. Fits the trials.", next: "Keep it at night.", found: [
+      { title: "Creatine and sleep", text: "No change in sleep.", source: { title: "Creatine and sleep", url: "https://example.org/creatine-sleep" } },
+      { title: "Gone", text: "x", source: { title: "Gone", url: "https://example.org/dead" } }] }) });
+    const a = (await asked) as { text: string; found: { source: { url: string } }[] };
+    expect(a.text).toMatch(/Sleep held steady/);
+    expect(a.found.map((x) => x.source.url)).not.toContain("https://example.org/dead");
   });
 });
 

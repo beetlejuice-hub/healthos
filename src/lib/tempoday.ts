@@ -10,7 +10,22 @@ export type TempoItem = {
   id: string; title: string; category: string; kind: "task" | "buffer" | "break";
   start: number | null; dur: number; state: "planned" | "running" | "done" | "skipped";
   alongside?: boolean; openEnded?: boolean; actualStart?: string | null; actualEnd?: string | null;
+  /** The habit it's a copy of (Tempo's recurrence), if any (PLAN 237). */
+  recurrenceId?: string | null;
+  /** PLAN 238: the first piece of the task this one continues (a 2nd run, the rest after "Not finished"). */
+  parentId?: string | null;
+  /** What the morning meant: the planned length (Partial measures the rest against it). */
+  planDur?: number | null;
+  notes?: string | null;
+  steps?: { t: string; done: boolean }[] | null;
 };
+
+/** A tracked stretch (Tempo's intervals): work or a break, open while `to` is null. */
+export type TempoInterval = { id: string; itemId: string; kind: "work" | "break"; from: number; to: number | null; plannedMin?: number | null };
+export const intervalOf = (r: Record<string, unknown>): TempoInterval => ({
+  id: String(r.id), itemId: String(r.item_id), kind: r.kind === "break" ? "break" : "work", from: Date.parse(String(r.started_at)),
+  to: r.ended_at ? Date.parse(String(r.ended_at)) : null, plannedMin: typeof r.planned_min === "number" ? r.planned_min : null,
+});
 
 export type TempoNow = {
   now: (TempoItem & { how: "running" | "due"; leftMin: number }) | null;
@@ -28,7 +43,9 @@ export const fromRow = (r: Record<string, unknown>): TempoItem => ({
   id: String(r.id), title: String(r.title ?? ""), category: String(r.category ?? ""), kind: (r.kind as TempoItem["kind"]) ?? "task",
   start: typeof r.start_min === "number" ? r.start_min : null, dur: typeof r.dur_min === "number" ? r.dur_min : 30,
   state: (r.state as TempoItem["state"]) ?? "planned", alongside: !!r.alongside, openEnded: !!r.open_ended, actualStart: (r.actual_start as string | null) ?? null,
-  actualEnd: (r.actual_end as string | null) ?? null,
+  actualEnd: (r.actual_end as string | null) ?? null, ...(typeof r.recurrence_id === "string" ? { recurrenceId: r.recurrence_id } : {}),
+  ...(typeof r.parent_id === "string" ? { parentId: r.parent_id } : {}), ...(typeof r.plan_dur_min === "number" ? { planDur: r.plan_dur_min } : {}),
+  ...(typeof r.notes === "string" && r.notes ? { notes: r.notes } : {}), ...(Array.isArray(r.steps) ? { steps: (r.steps as { t: unknown; done: unknown }[]).filter((x) => typeof x?.t === "string").map((x) => ({ t: String(x.t), done: !!x.done })) } : {}),
 });
 
 export function tempoNow(items: TempoItem[], nowMin: number, nowMs?: number): TempoNow {

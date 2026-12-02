@@ -4629,3 +4629,39 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      like the API's (checkDescribe; a chat's proposals come back as propose/remember calls with the reply in the turn,
      the round after answered without a job). Mac away, its error, its plan limit (the script pauses until the reset),
      a wrong shape: the API answers. Reads, research and the rest stay as they were.
+
+## 2 Dec — "2 do 3 do", the task tracking, the journal (his words)
+
+> "2 do 3 do lmk whats next, 10 ideas" · "it should be super intuitive what task is coming next, what i should work on,
+> the whole today page and task tracking, logging should be more easier more intuitive. and better visible on day arch
+> too" · "there's a lot to change on the tempo integration. so i should be able to set at least timer for when i start a
+> new task. also clicking and reopening, doing a 2nd run, etc … pls rethink and max effort make a better version of the
+> task logging … also the day view doesnt look like the protorype u shared" · "Journal in healthos: make it a small
+> button or sum that opens a notes-like infinite big page where i can just jot, note, every part of the day, ai reads it
+> and analyzes from time to tme"
+
+237. [x] **The reads on the Mac too; what's next on the arch** — the bridge takes the morning and evening reads, reviews,
+   deep dives, verdicts, research, questions and supplement checks (lib/ai/bridge BRIDGE_READS: the API's own words via
+   readText, no look-up tools, the Mac's "deep" model — opus by default — and up to 280 s; the answer goes through the
+   same checks and link checks as the API's, worker/ai.ts finishAnswer). On the arch (canvas "Today: what's next, at a
+   glance", direction A): planned blocks in their colour with names inside the arch, the next one glowing, habits as
+   rings (filled when done); lib/upnext: the next block, the free time before it and what fits it (a habit not done that
+   fits, or the next work block started early); habit chips with this week's count and days running. The log pad sits
+   right under the day card.
+238. [x] **Task tracking, done properly** (lib/tasklog, components/TaskSheet, lib/tempo-client, lib/dayactions — Tempo's
+   own writes): a timer on every start (the planned length first, or 15/25/45/60/90, or open) with a notification when
+   it's up (push/timer → the reminder plan) and "over by" on the card with +10/+30; a break (5/10/15/open) and Back;
+   more time; "I started earlier"; undo a start; Not finished (Tempo's Partial: what was worked is done, the rest in the
+   next free spot as a piece of the same task) — switching away does the same, after the new task; a done task:
+   Continue (a 2nd run, a piece pointing at the first), fix its times, "didn't do it"; a planned one: move, length, skip
+   today, tomorrow; any: rename, a note, steps, delete. Runs show as "2nd run · 1 h 40 in all". The Now card is the
+   prototype's (v2/Day): label, time range, big title, a progress bar, time left, ♥, phone in it, flow; Done and Not
+   finished big, then Break · +10 · Switch · Focus · More. The day line is open by default with the prototype's chips
+   (♥ avg, felt after, flow, phone, kcal, caffeine, not planned, runs) and coral rows for 15+ min phone stretches outside
+   any block; tap a block for its heart-rate line and its sheet.
+239. [x] **The journal** (screens/Journal, lib/journal): Today's header has a Journal button → one long page, the days
+   one after another (older ones load as you scroll up), today's at the bottom, saved as you type; the day's first words
+   and writing again after 20+ min put the time in ("— 14:40 —"). The AI gets the last 7 days of it in its context (the
+   oldest cut first past ~7k characters) and reads it on its own when there are 200+ new characters and 12 h have
+   passed (or "Read it now"), as a chat call (so through the Mac when it's on); what it noticed shows at the top.
+   REVAMP-PROMPT.md: the hand-off for a modern, more usable look across the app (Today first).

@@ -1016,6 +1016,7 @@ const describe = (e: Entry, supps: Supplement[]): [string, string] => {
     case "answer": return e.key.startsWith("smoke:") ? ["Cigarettes", SMOKE_LABEL[e.answer as SmokeBand] ?? e.answer] : e.key.startsWith("ate:") ? ["A day not logged", ATE[e.answer as Ate]?.said ?? e.answer] : [e.question, e.answer];
     case "notice": return ["Noticed", `“${e.text}”`];
     case "doing": return ["Doing", `${e.what}${e.end ? ` · till ${new Date(e.end).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}`];
+    case "journal": return ["Journal", `${e.text.trim().split("\n").filter((l) => l.trim() && !/^— \d{2}:\d{2} —$/.test(l.trim())).at(-1)?.slice(0, 80) ?? ""}`];
     case "sleep": return ["Last night's sleep", `${e.rating != null ? `${e.rating} / 10` : "not rated"}${e.slow ? " · slow to fall asleep" : ""}${e.tags?.length ? ` · ${e.tags.map(nightLabel).join(", ")}` : ""}${e.phoneMin != null ? ` · ${phoneLabel(e.phoneMin)}` : ""}`];
   }
 };

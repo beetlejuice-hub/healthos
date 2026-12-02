@@ -1,5 +1,5 @@
-export type Route = "day" | "today" | "log" | "workout" | "insights" | "ai" | "settings" | "dev";
-export const ROUTES: Route[] = ["day", "today", "log", "workout", "insights", "ai", "settings", "dev"];
+export type Route = "day" | "today" | "log" | "workout" | "insights" | "ai" | "settings" | "dev" | "journal";
+export const ROUTES: Route[] = ["day", "today", "log", "workout", "insights", "ai", "settings", "dev", "journal"];
 
 /** Current route and optional sub-path from the hash: `#log/drink` → ["log", "drink"]. */
 export function readRoute(): [Route, string | undefined] {

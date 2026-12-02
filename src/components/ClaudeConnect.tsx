@@ -66,9 +66,9 @@ function MacBridge() {
   return (
     <div className="cc-mac" aria-label="Your Mac">
       <b>Your Mac <span className={`cc-dot${s?.alive ? " on" : ""}`} aria-hidden="true" /></b>
-      <p className="note">{s?.alive ? <>Answering — food logging and chat run on your Claude plan while it's on{s.at ? ` (asked ${Math.max(0, Math.round((Date.now() - s.at) / 1000))} s ago)` : ""}. Lid closed or asleep: the app's AI answers, nothing to switch.</>
+      <p className="note">{s?.alive ? <>Answering — food logging, chat, the morning and evening reads, reviews and research run on your Claude plan while it's on{s.at ? ` (asked ${Math.max(0, Math.round((Date.now() - s.at) / 1000))} s ago)` : ""}. Lid closed or asleep: the app's AI answers, nothing to switch.</>
         : s?.at ? <>Not answering right now (last seen {dayLabel(s.at)} {clock(s.at)}). Asleep, off, or out of plan for now — the app's AI answers meanwhile.</>
-        : "Let Claude Code on your Mac answer the app's food logging and chat — on your Claude plan instead of the API. It runs in the background like flipperbot; when the Mac's off, the app's AI answers as before."}</p>
+        : "Let Claude Code on your Mac answer the app's food logging, chat, reads and research — on your Claude plan instead of the API. It runs in the background like flipperbot; when the Mac's off, the app's AI answers as before."}</p>
       <div className="cu-btns"><button type="button" className={`pill-btn${s?.at ? "" : " pri"}`} onClick={() => void make()}>{s?.at ? "Set it up again" : "Set up on my Mac"}</button></div>
       {err && <p className="note err">{err}</p>}
       {cmd && <div className="ah-setup">

@@ -2,6 +2,7 @@ import { NowScreen } from "./components/NowScreen";
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type React from "react";
 import { Today } from "./screens/Today";
+import { Journal } from "./screens/Journal";
 import { useClaudeSnap } from "./lib/claude-client";
 import { readRoute, type Route } from "./lib/nav";
 import { Auth, NewPassword } from "./components/Auth";
@@ -112,10 +113,11 @@ export function App() {
   if (location.pathname.replace(/\/$/, "") === "/now") return <NowScreen />;
 
   return (
-    <div className={`app r-${route === "dev" ? "settings" : route === "day" ? "today" : route}`}>
+    <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route}`}>
       <main className="screen">
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
         {(route === "today" || route === "day") && <Today />}
+        {route === "journal" && <Journal />}
         {route === "log" && <Log />}
         {route === "workout" && <WorkoutScreen />}
         {route === "insights" && <Insights />}

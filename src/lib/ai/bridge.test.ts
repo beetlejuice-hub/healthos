@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bridgeAnswer, bridgedRound, bridgeJob } from "./bridge";
+import { bridgeAnswer, bridgedRound, bridgeJob, readText } from "./bridge";
 import type { ChatAnswer } from "./tasks";
 
 describe("the bridge: jobs for the Mac, its answers back in the API's shape", () => {
@@ -18,7 +18,7 @@ describe("the bridge: jobs for the Mac, its answers back in the API's shape", ()
     expect(j.prompt).toMatch(/Context — my data right now:\n## Today\n- 1,200 kcal/);
     expect(j.prompt).toMatch(/Me: hi\n\nYou: yo\n\nMe: how's my protein\?/);
     expect(j.system).toMatch(/no look-up tools/);
-    expect(bridgeJob({ task: "digest", context: "", shown: [] } as never, "2026-12-01")).toBeNull();
+    expect(bridgeJob({ task: "digest", context: "", shown: [], turn: [{ role: "user", content: [] }] } as never, "2026-12-01")).toBeNull(); // a look-up round stays on the API
   });
   it("food answer: checked like the API's (a bad item dropped, micro kept)", () => {
     const j = bridgeJob({ task: "describe", text: "oats" }, "2026-12-01")!;
@@ -39,5 +39,21 @@ describe("the bridge: jobs for the Mac, its answers back in the API's shape", ()
     expect(next).toEqual({ reply: "", remember: [] });
     expect(bridgedRound({ task: "chat", context: "", messages: [], turn: [{ role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "day", input: {} }] }] as never })).toBeNull();
     expect(bridgeJob({ task: "chat", context: "", messages: [{ role: "user", text: "x" }], turn: a.turn }, "2026-12-01")).toBeNull();
+  });
+});
+
+describe("the reads on the Mac too (PLAN 237)", () => {
+  it("the morning read: the API's own words, no look-ups, the bigger model and a longer wait", () => {
+    const j = bridgeJob({ task: "digest", context: "## Today\n- slept 7:10", shown: ["Old title"] }, "2026-12-02")!;
+    expect(j.prompt.startsWith(readText({ task: "digest", context: "## Today\n- slept 7:10", shown: ["Old title"] }, "2026-12-02"))).toBe(true);
+    expect(j.prompt).toMatch(/Already shown: Old title/);
+    expect(j.system).toMatch(/no look-up tools/);
+    expect(j).toMatchObject({ deep: true, web: true, waitS: 270 });
+  });
+  it("a read with a fixed shape gets its schema; the quick questions stay quick", () => {
+    const q = bridgeJob({ task: "questions", context: "x", asked: [] }, "2026-12-02")!;
+    expect(q).toMatchObject({ deep: false, web: false, waitS: 100 });
+    expect(q.prompt).toMatch(/matching this JSON schema:\n\{/);
+    expect(bridgeJob({ task: "review", kind: "week", from: "2026-11-23", to: "2026-11-29", context: "x" }, "2026-12-02")!.prompt).toMatch(/Write my week read: 2026-11-23 to 2026-11-29/);
   });
 });

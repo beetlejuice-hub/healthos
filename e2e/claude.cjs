@@ -40,7 +40,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('#claude').screenshot({ path: OUT + 'claude.png' });
   // PLAN 236: your Mac — the command to paste, then "Answering" once it asks
   const mac = pg.getByLabel('Your Mac');
-  check('your Mac: off, and what it would do', /on your Claude plan instead of the API/.test(await mac.innerText()));
+  check("your Mac: off, and what it would do", /reads and research — on your Claude plan instead of the API/.test(await mac.innerText()));
   await mac.getByRole('button', { name: 'Set up on my Mac' }).click(); await pg.waitForTimeout(300);
   check(`the one command to paste (${(await mac.locator('code.ah-key').innerText().catch(() => '')).slice(0, 70)}…)`, /^curl -fsSL https:\/\/healthos\.example\/mac\/install\.sh \| sh -s -- 'https:\/\/healthos\.example\/bridge\/u-test\.c{48}'$/.test(await mac.locator('code.ah-key').innerText()));
   await mac.screenshot({ path: OUT + 'claude-mac.png' });

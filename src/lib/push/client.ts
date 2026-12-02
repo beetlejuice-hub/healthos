@@ -6,6 +6,7 @@
 import { supabase } from "../supabase";
 import { getState, subscribe as onStore } from "../store";
 import { DEFAULT_NOTIFY, plan } from "./plan";
+import { timerReminder } from "./timer";
 
 const ON_KEY = "healthos.push.on", SENT_KEY = "healthos.push.sent";
 
@@ -74,7 +75,8 @@ export const status = () => api<{ devices: DeviceStatus[]; next: number | null }
 export async function syncPlan(force = false): Promise<void> {
   if (!isOn()) return;
   const s = getState();
-  const reminders = plan({ now: Date.now(), entries: s.entries, supplements: s.supplements, bedMinute: s.settings.bedMinute, prefs: s.settings.notify ?? DEFAULT_NOTIFY, halfLifeMin: s.settings.halfLifeMin });
+  const timer = timerReminder(Date.now()); // the running task's (PLAN 238)
+  const reminders = [...plan({ now: Date.now(), entries: s.entries, supplements: s.supplements, bedMinute: s.settings.bedMinute, prefs: s.settings.notify ?? DEFAULT_NOTIFY, halfLifeMin: s.settings.halfLifeMin }), ...(timer ? [timer] : [])].sort((a, b) => a.at - b.at);
   const body = JSON.stringify(reminders);
   let last: string | null = null;
   try { last = localStorage.getItem(SENT_KEY); } catch { /* blocked storage */ }

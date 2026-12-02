@@ -11,17 +11,36 @@
  * the round after them is answered here without another job. Pure.
  */
 
-import { checkChat, checkDescribe, jsonFrom, SYSTEM, type AiRequest, type ChatAnswer, type DescribedItem } from "./tasks";
+import { checkChat, checkDescribe, jsonFrom, SCHEMAS, SYSTEM, type AiRequest, type ChatAnswer, type DescribedItem, type Task } from "./tasks";
 
-export type BridgeJob = { task: "describe" | "chat"; system: string; prompt: string; image?: { mediaType: string; data: string }; web: boolean };
+/** deep: a read or research — the Mac's bigger model and a longer wait. */
+export type BridgeJob = { task: Task; system: string; prompt: string; image?: { mediaType: string; data: string }; web: boolean; deep?: boolean; waitS?: number };
 
-export const BRIDGE = { aliveMs: 75_000, waitMs: 110_000, pollMs: 25_000 } as const;
+export const BRIDGE = { aliveMs: 75_000, waitMs: 110_000, deepWaitMs: 280_000, pollMs: 25_000 } as const;
+/** The reads and research the Mac takes too (PLAN 237; owner, 2 Dec: "2 do" — "let the bridge handle the reads too"). */
+export const BRIDGE_READS = ["digest", "night", "review", "dive", "verdict", "research", "questions", "supplement"] as const;
+
+/** What a read asks, in words — the same text the API gets (worker/ai.ts messagesFor uses this). */
+export function readText(b: AiRequest, today: string): string {
+  switch (b.task) {
+    case "supplement": return `I just added: ${b.name}${b.dose ? ` (${b.dose})` : ""}.\n\nAbout me and my stack:\n${b.context}`;
+    case "questions": return `Today is ${today}.\n\nMy data:\n${b.context}\n\nAlready asked: ${b.asked.join(" | ") || "nothing yet"}`;
+    case "digest": return `Today is ${today}. Write my morning read.\n\nMy data:\n${b.context}\n\nAlready shown: ${b.shown.join(" | ") || "nothing yet"}`;
+    case "night": return `Read back my day, ${b.day}.\n\nMy data:\n${b.context}`;
+    case "review": return `Write my ${b.kind} read: ${b.from} to ${b.to}.\n\nMy data:\n${b.context}`;
+    case "verdict": return `My experiment ended. Give me its verdict.\n\n${b.context}`;
+    case "research": return `Today is ${today}. Research this for me.\n\n${b.context}`;
+    case "dive": return `Today is ${today}. Do this week's deep dive.\n\nMy data:\n${b.context}`;
+    default: return "";
+  }
+}
+const NO_LOOKUPS = "\n\nHere you have no look-up tools (compare, series, nights, day, find, sessions): work from the data in the message — it has the last 14 days, today and what the app found — and say plainly when it can't tell. Search the web as the task says. Leave \"looked_into\" empty.";
 export const BRIDGE_ID = "br_";
 
 const FOOD_SHAPE = `{"items":[{"kind":"food","name":"","amount":"1 bowl","per100":{"kcal":0,"p":0,"c":0,"f":0},"unit":{"name":"bowl","g":350},"count":1,"confidence":"high|medium|low","note":"where the numbers come from, in a few words","nutri":{"sugar":0,"satFat":0,"salt":0,"fiber":0,"fvl":0,"redMeat":false,"cheese":false},"micro":{"sodium":0,"potassium":0,"magnesium":0,"calcium":0,"iron":0,"zinc":0,"vitC":0,"vitD":0,"b12":0,"folate":0,"omega3":0}},{"kind":"drink","name":"","amount":"1 cup","ml":250,"caffeineMg":0,"alcoholG":0,"kcal":0,"confidence":"medium","note":""}],"dropped":[]}`;
 const CHAT_SHAPE = `{"reply":"your answer in Markdown","proposals":[{"change":"log_food","why":"one short line","name":"","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"time":"HH:MM","day":"today"}],"remember":["a lasting fact, only when they said one"]}`;
 
-/** The job for the Mac, or null when this request isn't one it takes (a read, research — those stay on the API). */
+/** The job for the Mac, or null when this request isn't one it takes (a look-up round). */
 export function bridgeJob(b: AiRequest, today: string): BridgeJob | null {
   if (b.task === "describe") {
     const what = b.text ? (b.lookup ? `Look up: ${b.text}\nThe food lists didn't have it: if it's a shop product, search for its label values; if it's a dish, a typical home recipe.` : `What I had: ${b.text}`) : "What's in this photo? Log it.";
@@ -34,6 +53,13 @@ export function bridgeJob(b: AiRequest, today: string): BridgeJob | null {
     return { task: "chat", web: true,
       system: `${SYSTEM.chat.replace(/^Tools \(owner[^\n]*\n/m, "")}\n\nHere you have no look-up tools: answer from the context below (it has the last 14 days and today), and search the web when the question needs outside facts. Changes and logging: put each one in "proposals" (the propose tool's fields: change, why, and that change's fields) — the app shows each as a card with Apply.`,
       prompt: `Today is ${today}.\n\nContext — my data right now:\n${b.context}\n\nOur conversation (answer my last message):\n${talk}\n\nAnswer with ONLY a JSON object, no prose around it, in this shape (proposals and remember may be empty lists):\n${CHAT_SHAPE}` };
+  }
+  if ((BRIDGE_READS as readonly string[]).includes(b.task)) {
+    if ("turn" in b && b.turn?.length) return null; // a look-up round: the API's (the Mac never asks for one)
+    const schema = (SCHEMAS as Record<string, unknown>)[b.task];
+    return { task: b.task, deep: b.task !== "questions", waitS: b.task === "questions" ? 100 : 270, web: b.task !== "questions" && b.task !== "review",
+      system: `${SYSTEM[b.task]}${NO_LOOKUPS}`,
+      prompt: `${readText(b, today)}${schema ? `\n\nAnswer with ONLY a JSON object, no prose, matching this JSON schema:\n${JSON.stringify(schema)}` : "\n\nAnswer with ONLY the JSON object the instructions describe, no prose around it."}` };
   }
   return null;
 }
@@ -49,6 +75,7 @@ export function bridgedRound(b: AiRequest): ChatAnswer | null {
 export function bridgeAnswer(job: BridgeJob, text: string, now: number): { items: DescribedItem[]; dropped: string[] } | ChatAnswer {
   const raw = jsonFrom(text) as Record<string, unknown>;
   if (job.task === "describe") return checkDescribe(raw as never);
+  if (job.task !== "chat") throw new Error("a read's answer is checked in the Worker (worker/ai.ts finishRead)");
   const reply = typeof raw.reply === "string" ? raw.reply.trim() : "";
   const props = (Array.isArray(raw.proposals) ? raw.proposals : []).filter((p): p is Record<string, unknown> => !!p && typeof p === "object" && typeof (p as { change?: unknown }).change === "string").slice(0, 8);
   const keep = (Array.isArray(raw.remember) ? raw.remember : []).filter((x): x is string => typeof x === "string" && x.length > 3 && x.length < 200).slice(0, 3);

@@ -334,12 +334,12 @@ export class BandHub {
   }
 
   /** A job from /api/ai: handed to the Mac when it asked lately; the answer, or why not (off, timeout, its error). */
-  private async bridgeAsk(job: unknown): Promise<Response> {
+  private async bridgeAsk(job: unknown, waitMs: number = BRIDGE.waitMs): Promise<Response> {
     const at = this.bridgeAt || ((await this.storage.get<number>("bridge:at")) ?? 0);
     if (!at || this.now() - at > BRIDGE.aliveMs) return json({ off: true });
     const id = `j${this.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const out = await new Promise<{ text?: string; error?: string; timeout?: true }>((res) => {
-      const t = setTimeout(() => { this.bridgeJobs = this.bridgeJobs.filter((x) => x.id !== id); res({ timeout: true }); }, BRIDGE.waitMs);
+      const t = setTimeout(() => { this.bridgeJobs = this.bridgeJobs.filter((x) => x.id !== id); res({ timeout: true }); }, waitMs);
       this.bridgeJobs.push({ id, job, taken: false, done: (r) => { clearTimeout(t); res(r); } });
       const w = this.bridgeWaiters; this.bridgeWaiters = []; w.forEach((f) => f());
     });
@@ -416,7 +416,7 @@ export class BandHub {
       return json(Array.isArray(body.msg) ? out : out[0]);
     }
     // The bridge (PLAN 236): the app's food logging and chat, answered by Claude Code on his Mac while it's there
-    if (path === "bridge-ask") return this.bridgeAsk(body.job);
+    if (path === "bridge-ask") return this.bridgeAsk(body.job, Math.min(BRIDGE.deepWaitMs, Number(body.waitMs) || BRIDGE.waitMs));
     if (path === "bridge-key") { await this.storage.put("bridge:key", String(body.hash ?? "")); return json({ ok: true }); }
     if (path === "bridge-status") { const at = this.bridgeAt || ((await this.storage.get<number>("bridge:at")) ?? 0); return json({ at: at || null, alive: !!at && this.now() - at < BRIDGE.aliveMs }); }
     if (path === "bridge-next" || path === "bridge-done") {

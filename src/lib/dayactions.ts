@@ -6,7 +6,7 @@
 
 import { act, getState } from "./store";
 import { openDoing } from "./dayline";
-import { tempoAddDone, tempoConnected, tempoDone, tempoLog, tempoStart } from "./tempo-client";
+import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPartial, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
 
 const closeOpen = (at: number) => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); };
@@ -28,15 +28,16 @@ export async function finishNow(item?: TempoItem): Promise<string | null> {
   try { await tempoDone(item, new Date(at)); return null; } catch (e) { return msg(e); }
 }
 
-/** "Now doing": a planned block by its name starts that block; anything else is logged, and goes into Tempo as it runs. */
-export async function logDoing(what: string, cat: string, planned: TempoItem[]): Promise<string | null> {
+/** "Now doing": a planned block by its name starts that block; anything else is logged, and goes into Tempo as it runs —
+ *  for `dur` minutes (the timer; PLAN 238), or open-ended. */
+export async function logDoing(what: string, cat: string, planned: TempoItem[], dur = 30, openEnded = false): Promise<string | null> {
   const match = planned.find((i) => i.state === "planned" && i.title.trim().toLowerCase() === what.trim().toLowerCase());
-  if (match) return startBlock(match);
+  if (match) return startFor(match, dur, openEnded);
   const at = Date.now();
   closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
   if (!tempoConnected()) return null;
-  try { const id = await tempoLog(what.trim(), cat, new Date(at)); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+  try { const id = await tempoLog(what.trim(), cat, new Date(at), dur, openEnded); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
 }
 
 /** A block the band spotted, confirmed: in HealthOS's record, and in Tempo as done. */
@@ -51,4 +52,45 @@ export async function addPast(what: string, cat: string, from: number, to: numbe
   const e = act.addEntry({ kind: "doing", at: from, what, cat, end: to });
   if (!tempoConnected()) return null;
   try { const id = await tempoAddDone(what, cat, from, to); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+}
+
+/* ---- the task sheet (PLAN 238): each keeps HealthOS's "doing" record in step with Tempo ---- */
+
+const doingOf = (tempoId: string) => getState().entries.filter((e) => e.kind === "doing" && e.tempoId === tempoId);
+const tryIt = async (f: () => Promise<unknown>) => { try { await f(); return null; } catch (e) { return msg(e); } };
+
+/** Start a planned block with a timer of `dur` minutes (or open-ended). */
+export async function startFor(item: TempoItem, dur: number | null, openEnded = false): Promise<string | null> {
+  const at = Date.now();
+  closeOpen(at);
+  act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
+  return tryIt(() => tempoStartFor(item, dur, openEnded, new Date(at)));
+}
+/** Not finished: what was worked is done, the rest waits later today. */
+export async function partialNow(item: TempoItem): Promise<string | null> { const at = Date.now(); closeOpen(at); return tryIt(() => tempoPartial(item, new Date(at))); }
+/** A 2nd run of a task, now, for `dur` minutes. */
+export async function continueRun(item: TempoItem, dur: number): Promise<string | null> {
+  const at = Date.now();
+  closeOpen(at);
+  const e = act.addEntry({ kind: "doing", at, what: item.title, cat: item.category });
+  try { const id = await tempoContinue(item, dur, new Date(at)); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+}
+export const breakNow = (item: TempoItem, min: number | null) => tryIt(() => tempoBreak(item, min));
+export const backNow = (item: TempoItem) => tryIt(() => tempoBack(item));
+/** "I started earlier": Tempo's start and this record's, moved back. */
+export async function startedEarlier(item: TempoItem, minutes: number): Promise<string | null> {
+  for (const e of doingOf(item.id)) act.updateEntry(e.id, { at: e.at - minutes * 60_000 });
+  return tryIt(() => tempoEarlier(item, minutes));
+}
+/** Started by mistake, or didn't do it after all: back to planned, its record gone. */
+export async function undoStart(item: TempoItem, done = false): Promise<string | null> {
+  for (const e of doingOf(item.id)) act.removeEntry(e.id);
+  return tryIt(() => (done ? tempoReopen(item) : tempoUnstart(item)));
+}
+/** When it really happened. */
+export async function fixTimes(item: TempoItem, from: number, to: number): Promise<string | null> {
+  const ds = doingOf(item.id);
+  if (ds.length) { act.updateEntry(ds[0].id, { at: from, end: to }); for (const e of ds.slice(1)) act.removeEntry(e.id); }
+  else act.addEntry({ kind: "doing", at: from, what: item.title, cat: item.category, end: to, tempoId: item.id });
+  return tryIt(() => tempoFixTimes(item, from, to));
 }

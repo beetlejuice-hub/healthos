@@ -137,7 +137,9 @@ export type Entry =
   | { id: string; kind: "notice"; at: number; text: string }
   /** What you're doing, from now (PLAN 231: the Day line, "Now doing"): one tap starts it, the next one or Done ends it.
    *  `cat` a Tempo category (work, health, admin, social, rest…); `tempoId` the Tempo block it is, when it is one. */
-  | { id: string; kind: "doing"; at: number; what: string; cat?: string; end?: number; tempoId?: string };
+  | { id: string; kind: "doing"; at: number; what: string; cat?: string; end?: number; tempoId?: string }
+  /** The journal (PLAN 239): one page a day, in your own words, jotted through the day; the AI reads it. `day` YYYY-MM-DD. */
+  | { id: string; kind: "journal"; at: number; day: string; text: string; edited?: number };
 
 export type EntryKind = Entry["kind"];
 export type EntryOf<K extends EntryKind> = Extract<Entry, { kind: K }>;
