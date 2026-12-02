@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mcpAnswer, type McpSnap } from "./mcp";
+import { bandSince, mcpAnswer, type McpSnap } from "./mcp";
 
 const snap: McpSnap = { at: 1000, context: "Today is Tue 1 Dec.\n## About me\nlikes gym\n## Last 14 days\n- Mon: slept 7 h\n## Today so far\ncoffee 08:00", notes: [{ at: Date.UTC(2026, 10, 3), text: "showering makes me refresh mentally" }, { at: Date.UTC(2026, 10, 2), text: "knee hurts after squats" }] };
 const res = (a: unknown) => (a as { result: { content: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }).result;
@@ -39,5 +39,25 @@ describe("notes say whether they're still true (PLAN 236)", () => {
     expect(t).toMatch(/feeling ill \[how they felt then — passed, not now\]/);
     expect(t).toMatch(/so tired today \[how they are now\]/);
     expect(t).toMatch(/showering refreshes me$/m);
+  });
+});
+
+describe("the band's newer night goes first (2 Dec: a morning read written from a 12 h old snapshot)", () => {
+  const H = 3_600_000, wed = Date.UTC(2026, 11, 2), tz = -60; // UTC+1
+  const night = { id: "n", start: wed - 80 * 60_000, end: wed + 365 * 60_000, asleepMin: 433, awakeMin: 12, toFallAsleepMin: 10, nap: false, stageMin: { deep: 82, rem: 108, light: 243, awake: 12 }, stages: [] };
+  it("a night ending after the snapshot is told, local times, with what it replaces", () => {
+    const t = bandSince(wed - 4 * H, [night], { "2026-12-02": 52 }, { "2026-12-02": 50.4 }, tz);
+    expect(t).toMatch(/read this first/);
+    expect(t).toContain("- Night ending Wed 2 Dec 07:05: 23:40–07:05, asleep 7 h 13 (deep 1 h 22, REM 1 h 48, light 4 h 03, awake 12 min)");
+    expect(t).toContain("- 2026-12-02: resting heart 52, HRV 50");
+    expect(t).toMatch(/it means the night before/);
+  });
+  it("nothing newer → nothing; and it leads healthos_today", () => {
+    expect(bandSince(wed + 7 * H, [night], {}, {}, tz)).toBe("");
+    const s: McpSnap = { ...snap, fresh: bandSince(wed - 4 * H, [night], {}, {}, tz) };
+    const t = res(mcpAnswer({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "healthos_today", arguments: {} } }, s, 1000)).content[0].text;
+    expect(t.split("\n")[1]).toMatch(/^## New from the band/);
+    const part = res(mcpAnswer({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "healthos_today", arguments: { section: "about" } } }, s, 1000)).content[0].text;
+    expect(part).not.toContain("New from the band");
   });
 });

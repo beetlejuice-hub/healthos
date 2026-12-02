@@ -6,9 +6,33 @@
  * JSON-RPC message and the snapshot in, the answer out.
  */
 
+import type { SleepSession } from "./band";
 import { nowUntil } from "./notes";
 
-export type McpSnap = { at: number; context: string; notes: { at: number; text: string }[]; asks?: Ask[] };
+export type McpSnap = { at: number; context: string; notes: { at: number; text: string }[]; asks?: Ask[]; fresh?: string };
+
+/**
+ * What the band brought in after the app last left its snapshot (2 Dec: a 07:43 morning read written from a 12 h old
+ * snapshot described the night before). The Hub has the nights, resting heart and HRV itself, so they're told here,
+ * read at the moment Claude asks. tz is getTimezoneOffset (local = UTC − tz min). "" when nothing is newer.
+ */
+export function bandSince(at: number, sleep: SleepSession[], rhr: Record<string, number>, hrv: Record<string, number>, tz: number): string {
+  const loc = (t: number) => new Date(t - tz * 60_000), hm = (t: number) => loc(t).toISOString().slice(11, 16);
+  const dur = (m: number) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}`);
+  const day = (t: number) => loc(t).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const since = loc(at).toISOString().slice(0, 10);
+  const lines: string[] = [];
+  for (const s of sleep.filter((x) => x.end > at).sort((a, b) => a.start - b.start)) {
+    const st = s.stageMin ?? {}, parts = [["deep", st.deep], ["REM", st.rem], ["light", st.light], ["awake", st.awake ?? s.awakeMin]].filter((p): p is [string, number] => typeof p[1] === "number" && p[1] > 0);
+    lines.push(`- ${s.nap ? "Nap" : "Night"} ending ${day(s.end)} ${hm(s.end)}: ${hm(s.start)}–${hm(s.end)}${s.asleepMin != null ? `, asleep ${dur(s.asleepMin)}` : ""}${parts.length ? ` (${parts.map(([k, m]) => `${k} ${dur(m)}`).join(", ")})` : ""}`);
+  }
+  for (const d of [...new Set([...Object.keys(rhr), ...Object.keys(hrv)])].filter((d) => d >= since).sort()) {
+    const bits = [rhr[d] != null ? `resting heart ${Math.round(rhr[d])}` : "", hrv[d] != null ? `HRV ${Math.round(hrv[d])}` : ""].filter(Boolean);
+    if (bits.length) lines.push(`- ${d}: ${bits.join(", ")}`);
+  }
+  if (!sleep.some((x) => x.end > at && !x.nap)) return lines.length ? `## New from the band since the app was last open\n${lines.join("\n")}` : "";
+  return `## New from the band since the app was last open — read this first\n${lines.join("\n")}\nThe rest of this was written before that night came in: where it says "last night" or "this morning", it means the night before. Use the night above for last night.`;
+}
 /** What Claude posts back (PLAN 234: the reads on his plan): shown on Day. */
 export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer"; title: string; text: string; askId?: string };
 /** A question asked in the app for the next Claude run to answer. */
@@ -53,7 +77,8 @@ export function mcpAnswer(m: Rpc, snap: McpSnap | null, now: number): unknown | 
         const sec = typeof args.section === "string" ? args.section.trim().toLowerCase() : "";
         let text = snap.context;
         if (sec) { const parts = snap.context.split(/\n(?=## )/); const hit = parts.filter((p) => p.split("\n")[0].toLowerCase().includes(sec)); text = hit.length ? hit.join("\n") : `No section with "${sec}". Sections: ${parts.map((p) => p.split("\n")[0]).join(" | ")}`; }
-        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${text}` }] });
+        const fresh = snap.fresh && (!sec || "new from the band".includes(sec) || /sleep|night|band|today/.test(sec)) ? `${snap.fresh}\n\n` : "";
+        return ok(m.id, { content: [{ type: "text", text: `${stamp}\n${fresh}${text}` }] });
       }
       if (name === "healthos_post") return mcpPost(m, now, "x") ? ok(m.id, { content: [{ type: "text", text: "Saved — it's on the user's Day screen in HealthOS." }] }) : err(m.id, -32602, "kind (morning | evening | week | research | answer), title and text are needed");
       if (name === "healthos_asks") { const open = (snap.asks ?? []).filter((x) => !x.done); return ok(m.id, { content: [{ type: "text", text: open.length ? open.map((x) => `- [askId ${x.id}] ${new Date(x.at).toISOString().slice(0, 16).replace("T", " ")}: ${x.text}`).join("\n") : "No open questions." }] }); }
