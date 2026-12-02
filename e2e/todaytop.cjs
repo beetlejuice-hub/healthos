@@ -128,6 +128,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
 
   // 14:10 · nothing running: Start next, the habit skipped most on top
+  items.push(row('walk', D, 'Walk', 960, 30, { category: 'health' }));
   await pg.clock.setFixedTime(new Date(`${D}T14:10:00`)); await pg.reload(); await pg.waitForSelector('.tt-next'); await pg.waitForTimeout(500);
   const next = pg.getByRole('region', { name: 'Start next' });
   await next.waitFor({ timeout: 5000 }).catch(() => {});
@@ -153,8 +154,31 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.getByLabel('How long, minutes').fill('35');
   await pg.locator('.dv-planform').screenshot({ path: OUT + 'todaytop-plan.png' });
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(100);
+  // drag a block to move it (owner: "do 1"): Walk 16:00 → 16:30, on the 5 minutes
+  const th = pg.locator('.dc-b', { hasText: 'Walk' }), tb = await th.boundingBox();
+  await pg.mouse.move(tb.x + 40, tb.y + 12); await pg.mouse.down(); await pg.mouse.move(tb.x + 40, tb.y + 30, { steps: 4 });
+  check(`…while dragged it says where it lands (${await th.locator('small').innerText()})`, /^16:1\d–/.test(await th.locator('small').innerText()) && await th.getAttribute('data-drag') !== null);
+  await pg.mouse.move(tb.x + 40, tb.y + 12 + 34.5, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(600);
+  check(`drag Walk down half an hour: it starts 16:30 (${items.find((x) => x.id === 'walk').start_min})`, items.find((x) => x.id === 'walk').start_min === 990 && await pg.getByRole('dialog').count() === 0);
   await next.getByRole('button', { name: 'Start Gym' }).click(); await pg.waitForTimeout(600);
   check(`a row's Start starts that one, at its own length (${items.find((x) => x.id === 'gym').dur_min})`, items.find((x) => x.id === 'gym').state === 'running' && await pg.locator('.yd-nc h1').innerText().catch(() => '') === 'Gym' && items.find((x) => x.id === 'gym').dur_min === 60);
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
+
+  // Line up (owner: "click on no set time and planned task to make it in order, which is going to start the 1st item, and add the
+  // others below it"): Inbox zero (no set time), then Lunch (missed) → Inbox runs now, Lunch right after it
+  items.push(row('box', D, 'Inbox zero', null, 20, { category: 'admin' }));
+  await pg.reload(); await pg.waitForSelector('.dc'); await pg.waitForTimeout(500);
+  await pg.locator('.dc').getByRole('button', { name: 'Line up' }).click(); await pg.waitForTimeout(200);
+  const bar = pg.getByRole('group', { name: 'Line up' });
+  check('Line up: a bar asks for the order, the whole day shows', /in the order/.test(await bar.innerText().catch(() => '')) && await pg.locator('.dc[data-open][data-pick]').count() === 1);
+  await pg.getByRole('button', { name: 'Inbox zero, no set time: line up' }).click();
+  await pg.getByRole('button', { name: /^Lunch, 13:00–13:45, missed: line up/ }).click(); await pg.waitForTimeout(150);
+  const bt = (await bar.innerText()).replace(/\s+/g, ' ');
+  check(`…each tap gets its number (${bt})`, /1 Inbox zero → 2 Lunch/.test(bt) && await pg.locator('.dc .dc-n').count() === 2 && /Start Inbox zero/.test(bt));
+  await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-lineup.png' });
+  await bar.getByRole('button', { name: /^Start Inbox zero/ }).click(); await pg.waitForTimeout(900);
+  const bx = items.find((x) => x.id === 'box'), lu = items.find((x) => x.id === 'lunch');
+  check(`…the first starts now, the next one right after (Inbox ${bx.state} · Lunch ${lu.start_min})`, bx.state === 'running' && lu.start_min === 870 && await pg.locator('.yd-nc h1').innerText().catch(() => '') === 'Inbox zero');
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
 
   // 16:40 · a big late lunch: calories over, said in numbers, no scolding

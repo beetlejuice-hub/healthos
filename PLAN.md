@@ -4758,3 +4758,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    card (name, time left, bar) or the Start next options; DayCal = Tempo-style calendar, folded to the next ~4 h, opens to
    the whole day, red now line, free slots tap to plan, blocks tap to edit (lib/daycal lanes). Typed minutes in the edit
    sheet, Something else and + Plan (MinInput). Gym ran 25 min: a planned row now starts at its own length.
+   Then (owner: "do 1, also being able to hit a button and click on no set time and planned task to make it in order,
+   which is going to start the 1st item, and add the others below it"): hold a block (mouse: drag) to move it, 5-min snap,
+   what it lands on moves on (tempoPlace); Line up under the calendar: tap blocks / No set time chips in order, Start runs
+   the 1st, the rest placed back to back after it (lib/daycal lineUpSlots, dayactions lineUp). e2e todaytop.

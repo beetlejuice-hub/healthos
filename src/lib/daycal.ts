@@ -18,3 +18,12 @@ export function lanesOf<T>(list: Span<T>[]): Placed<T>[] {
   return out;
 }
 
+
+/** Line up (owner, 2 Dec: "make it in order, which is going to start the 1st item, and add the others below it"): the first
+ *  starts now, each next one right after the one before, on the 5 minutes. Returns each one's start (minutes of the day). */
+export function lineUpSlots(durs: number[], nowMin: number): number[] {
+  const out: number[] = [];
+  let t = nowMin;
+  durs.forEach((d, k) => { out.push(k === 0 ? Math.floor(nowMin) : t); t = Math.ceil(((k === 0 ? nowMin : t) + d) / 5) * 5; });
+  return out;
+}

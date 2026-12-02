@@ -134,7 +134,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const lunch = items.find((x) => x.id === 'lunch');
   check(`move: lunch to 12:30, the plan with it (${lunch.start_min}/${lunch.plan_start_min})`, lunch.start_min === 750 && lunch.plan_start_min === 750);
   await pg.screenshot({ path: OUT + 'day-plan.png', fullPage: true });
-  await pg.locator('.dc-toggle').click(); // 18:00 is past the next few hours: the whole day
+  await pg.locator('.dc-toggle:not(.dc-line)').click(); // 18:00 is past the next few hours: the whole day
   await pg.getByRole('button', { name: /^Gym, 18:00–19:00: edit/ }).click();
   pg.once('dialog', (d) => d.accept());
   await sheet.getByRole('button', { name: 'Delete' }).click(); await pg.waitForTimeout(400);

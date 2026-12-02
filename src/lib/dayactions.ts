@@ -6,8 +6,9 @@
 
 import { act, getState } from "./store";
 import { openDoing } from "./dayline";
-import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPartial, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
+import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPartial, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
+import { lineUpSlots } from "./daycal";
 
 const closeOpen = (at: number) => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); };
 const msg = (e: unknown) => `Saved here — Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`;
@@ -76,6 +77,16 @@ export async function continueRun(item: TempoItem, dur: number): Promise<string 
   const e = act.addEntry({ kind: "doing", at, what: item.title, cat: item.category });
   try { const id = await tempoContinue(item, dur, new Date(at)); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
 }
+/** Line up: start the first now, the rest one after another below it (each placed as Tempo places, what's there moves on). */
+export async function lineUp(order: TempoItem[], nowMin: number): Promise<string | null> {
+  const [first, ...rest] = order;
+  if (!first) return null;
+  const e = await startBlock(first);
+  if (e) return e;
+  const at = lineUpSlots(order.map((i) => i.dur), nowMin);
+  return tryIt(async () => { for (const [k, it] of rest.entries()) await tempoPlace(it, at[k + 1]); });
+}
+
 export const breakNow = (item: TempoItem, min: number | null) => tryIt(() => tempoBreak(item, min));
 export const backNow = (item: TempoItem) => tryIt(() => tempoBack(item));
 /** "I started earlier": Tempo's start and this record's, moved back. */

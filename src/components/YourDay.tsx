@@ -13,7 +13,7 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBand } from "../lib/band-client";
 import { ASK_WORDS, catOf, contextOf, dayBlocks, doingChoices, nextFree, pendingCheck, type Block } from "../lib/dayline";
-import { addPast, addSpotted, backNow, breakNow, finishNow, logDoing, partialNow, startBlock } from "../lib/dayactions";
+import { addPast, addSpotted, backNow, breakNow, finishNow, lineUp, logDoing, partialNow, startBlock } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, timerOf } from "../lib/tasklog";
 import { LengthPick, MinInput } from "./TaskSheet";
 import { DayCal, type Loose } from "./DayCal";
@@ -150,6 +150,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
   const openEdit = (id: string | null | undefined) => { if (id) setEditId(id); };
   const [missOpen, setMissOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(() => { try { return localStorage.getItem(CAL_KEY) === "1"; } catch { return false; } });
+  const [lining, setLining] = useState<string[] | null>(null); // Line up: the picked, in order
 
   if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} phoneIn={runPhone} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
 
@@ -165,7 +166,7 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
   // the calendar (owner, 2 Dec: "a super cool and simple collapsable calendar-like view of my upcoming tasks, where i am now")
   const toggleCal = () => { setCalOpen(!calOpen); try { localStorage.setItem(CAL_KEY, calOpen ? "0" : "1"); } catch { /* private */ } };
   const runEnd = timer && !paused ? now + Math.max(0, timer.left) * MIN : planEnd != null ? dayStart + planEnd * MIN : null;
-  const loose: Loose[] = waiting.slice(0, 6).map((i) => ({ id: i.id, title: i.title, dur: i.dur, color: ncOf(i) }));
+  const loose: Loose[] = waiting.slice(0, lining ? 20 : 6).map((i) => ({ id: i.id, title: i.title, dur: i.dur, color: ncOf(i) }));
   const breakMin = paused ? Math.round((now - paused.from) / MIN) : 0;
 
   // PLAN 244: the morning card before noon; else Start next — today's blocks and No set time, best first
@@ -268,8 +269,20 @@ export function YourDay({ now, mid, lastNight, recs: extraRecs = [] }: { now: nu
       </div>}
       {tempoOn && rems.length > 0 && <Reminders list={rems} today={day} busy={busy} run={(f) => void run(f)} />}
 
+      {lining && <div className="dc-pickbar" role="group" aria-label="Line up">
+        <p>{lining.length ? lining.map((id, k) => `${k + 1} ${short(findItem(id)?.title ?? "")}`).join("  →  ") : "Tap them in the order you'll do them"}</p>
+        <div className="dv-btns">
+          <button type="button" className="pill-btn hi" disabled={!lining.length || busy}
+            onClick={() => { const order = lining.map(findItem).filter((i): i is TempoItem => !!i); setLining(null); void run(() => lineUp(order, nowMin)); }}>
+            {lining.length ? `Start ${short(findItem(lining[0])?.title ?? "")}` : "Start"}</button>
+          <button type="button" className="pill-btn" onClick={() => setLining(null)}>Cancel</button>
+        </div>
+      </div>}
       {(tempoOn || blocks.length > 0) && <DayCal blocks={blocks} dayStart={dayStart} now={now} runEnd={runEnd} missed={missedIds} sleep={sleep ? { start: sleep.start, end: sleep.end } : null} loose={loose}
-        open={calOpen} onToggle={toggleCal} onTap={(id) => openEdit(id)} color={(b) => ncOf(b)}
+        open={calOpen || lining != null} onToggle={toggleCal} onTap={(id) => openEdit(id)} color={(b) => ncOf(b)}
+        onMove={tempoOn ? (id, m) => { const it = findItem(id); if (it) void run(async () => { try { await tempoPlace(it, m); return null; } catch (e) { return String(e); } }); } : undefined}
+        pick={lining} onPick={(id) => setLining((l) => (l == null ? l : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))}
+        onLineUp={tempoOn ? () => setLining([]) : undefined}
         onFree={!tempoOn ? undefined : (m) => { setPlanStart(m); setPlanDay(null); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); }} />}
       {!tempoOn && <p className="yd-empty">Connect Tempo in Settings for your plan, or start something above.</p>}
     </section>

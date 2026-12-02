@@ -58,7 +58,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const next = pg.getByRole('region', { name: 'Start next' }), due = (await next.innerText()).replace(/\s+/g, ' ');
   check(`behind: Thesis first in Start next, 10 min late (${due.slice(0, 80)})`, await next.locator('.tt-title').innerText() === 'Thesis' && /Late/.test(await next.locator('.tt-tag').innerText()) && /10 min late/.test(await next.locator('.tt-why').innerText()));
   const chips = (await pg.locator('.dc .dc-b b').allInnerTexts()).filter((x) => ['Thesis', 'Walk', 'Lunch', 'Read'].includes(x));
-  check(`the day as a calendar: Thesis, Walk, Lunch in the next hours, Read (21:00) past the fold (${chips})`, JSON.stringify(chips) === '["Thesis","Walk","Lunch"]' && /The whole day · 1 more/.test(await pg.locator('.dc-toggle').innerText()));
+  check(`the day as a calendar: Thesis, Walk, Lunch in the next hours, Read (21:00) past the fold (${chips})`, JSON.stringify(chips) === '["Thesis","Walk","Lunch"]' && /The whole day · 1 more/.test(await pg.locator('.dc-toggle:not(.dc-line)').innerText()));
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
