@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -72,10 +73,22 @@ def claude_bin(c: dict) -> str | None:
     return None
 
 
+def tls() -> ssl.SSLContext:
+    """python.org's Python ships without the certificates to check HTTPS (every ask failed with CERTIFICATE_VERIFY_FAILED,
+    3 Dec, so the Mac never answered and everything went to the API key): use the Mac's own bundle when it's there."""
+    ctx = ssl.create_default_context()
+    if Path("/etc/ssl/cert.pem").exists():
+        ctx.load_verify_locations("/etc/ssl/cert.pem")
+    return ctx
+
+
+TLS = tls()
+
+
 def post(c: dict, op: str, body: dict, timeout: float = 40) -> dict:
     req = urllib.request.Request(f"{c['base']}/bridge/{c['key']}/{op}", data=json.dumps(body).encode(), method="POST",
                                  headers={"content-type": "application/json", "user-agent": "healthos-bridge"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=TLS) as r:
         return json.loads(r.read() or b"{}")
 
 
@@ -196,8 +209,11 @@ def run() -> None:
                 time.sleep(wait)
                 wait = min(60, wait * 2)
             continue
-        except (urllib.error.URLError, OSError, ValueError):
-            time.sleep(wait)  # offline, asleep: try again, slower each time
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            # offline, asleep: try again, slower each time — said once in the log, so a failure that never clears shows
+            if wait == 5:
+                log(f"can't reach HealthOS ({str(e)[:160]}) — trying again")
+            time.sleep(wait)
             wait = min(60, wait * 2)
             continue
         if got.get("id") and isinstance(got.get("job"), dict):
