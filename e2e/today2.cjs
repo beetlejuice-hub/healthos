@@ -3,6 +3,8 @@
 // day, then sections on one surface — a small label left, one action right, a hairline above: So far (one row of
 // numbers; a tap opens its card under the row, its "+" logs one), Needs you, For you (one ask at a time), How you are
 // (one row of cells, a tap opens that slider), Notes. Kept from Today A (28 Oct): one card at a time, For you cycles.
+// PLAN 248 (owner, 3 Dec: "a million stuff staring at me … put all questions or stuff to see in one place"): sections are
+// soft cards; the day is a bar that opens the calendar; Needs you, the reads and last night went into the For you stack.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
 (async () => {
@@ -31,9 +33,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   let { ctx, pg } = await open('2026-10-06T07:45:00');
   const labels = async () => (await pg.locator('.t3 .t3-sec > .t3-sh > .t3-lab').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.firstChild.textContent))).join(' / ');
   const L = await labels();
-  check(`07:45: the sections, in order (${L})`, /^The day \/ (Last night \/ )?So far \/ (Needs you \/ )?How you are$/.test(L));
-  const raised = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && (getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' || getComputedStyle(e).backgroundImage !== 'none') && !e.matches('.t2-head, .t2-links')).map((e) => e.className));
-  check(`one raised card, the task (${raised.join(' | ')})`, raised.length === 1 && /t3-hero/.test(raised[0]));
+  check(`07:45: the sections, in order (${L})`, /^So far \/ How you are$/.test(L));
+  // PLAN 248: the task card, the day's bar, then soft cards (24 px) — So far, How you are, For you, notes
+  const cardsNow = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(t3-hero|t3-cal|t2-status|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
+  check(`the task card, the day's bar, then soft cards (${cardsNow.join(' | ')})`, /^t3-hero:\S+ \| t3-cal:24px \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
+  check('the day is a bar you can see: date, blocks, a chevron', await pg.locator('.t3-calbar[aria-expanded="false"] .t3-calic b').count() === 1 && /^Your day/.test(await pg.locator('.t3-calw b').innerText()) && await pg.locator('.t3-rib, .t3-strip').count() === 0);
   check('no Brief feel row on Today: the check-in is in How you are', await pg.locator('.brief-row[data-row="feel"]').count() === 0);
   // the numbers in one row (PLAN 243 kept: "for coffe it should show how much mg is in me")
   const tl = (await pg.locator('.t3-tiles .t3-tl').allInnerTexts()).join(',');
@@ -51,7 +55,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const tap = async (id) => { await pg.locator(`.t2-tile[data-card="${id}"]`).first().click(); await pg.waitForTimeout(150); };
   check('no detail cards until a tile is tapped', await cards() === 0);
   await tap('fuel');
-  const under = (id) => pg.evaluate((id) => { const s = document.querySelector('.t2-status'), c = document.getElementById(id), n = document.querySelector('.t3-needs'); return !!c && !!(s.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(n) & 4); }, id);
+  const under = (id) => pg.evaluate((id) => { const s = document.querySelector('.t2-status'), c = document.getElementById(id), n = document.getElementById('feel'); return !!c && !!(s.compareDocumentPosition(c) & 4) && !!(c.compareDocumentPosition(n) & 4); }, id);
   check('the kcal tile opens the Food card, under the row', await pg.locator('#fuel.open .fuel-open').count() === 1 && await under('fuel') && await cards() === 1);
   check('…and its tile says so', await pg.locator('.t2-tile[data-card="fuel"][aria-expanded="true"]').count() >= 1);
   await pg.screenshot({ path: OUT + 'today2-morning.png', fullPage: true });
@@ -97,7 +101,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`one ask at a time, counted, the next one named (${c1} · ${nxt})`, /^For you · 1 of \d+$/.test(c1) && total >= 2 && await visible() === 1 && /^next: \S/.test(nxt));
   // the renovated Today (13 Nov, canvas A): the stack that's due leads the brief, and isn't asked again in For you
   const brow = pg.locator('.brief-row[data-row="stack"]');
-  check(`the missed morning stack leads the brief, For you starts after it (${(await brow.innerText().catch(() => '')).split('\n')[0]} · ${(await cur.innerText()).split('\n')[0]})`, /Morning stack/.test(await brow.innerText().catch(() => '')) && !/Morning stack/.test(await cur.innerText()) && /Saffron/.test(await cur.innerText()));
+  // PLAN 248: the brief is For you's first card now, tagged "Now"
+  check(`the missed morning stack leads For you, in the brief (${(await brow.innerText().catch(() => '')).split('\n')[0]} · ${await cur.getAttribute('data-key')} · ${await fy.locator('.fy-tag').innerText()})`, /Morning stack/.test(await brow.innerText().catch(() => '')) && await cur.getAttribute('data-key') === 'brief' && await fy.locator('.fy-tag').innerText() === 'Now');
   // "Pick…" on a due stack opens the Stack card under the tiles, at its list
   // from further down the page, as on a phone with more on it: the card opens up top and the page goes to it
   await pg.setViewportSize({ width: 390, height: 600 }); await pg.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await pg.waitForTimeout(100);
@@ -112,8 +117,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await brow.getByRole('button', { name: 'Took all' }).click(); await pg.waitForTimeout(200);
   check(`ticking the stack moves its number (${before} → ${await stackTile()})`, /0 of 3 taken/.test(before) && /2 of 3 taken/.test(await stackTile()));
   check(`…the brief says it's taken, in place (${(await brow.innerText()).replace(/\s+/g, ' ')})`, /✓ Taken/.test(await brow.innerText()));
-  const n = total; // the stack wasn't one of For you's
-  check(`…and For you is as it was (${await count()})`, await count() === `For you · 1 of ${n}` && await visible() === 1 && /Saffron/.test(await cur.innerText()));
+  const n = total;
+  check(`…and For you is as it was (${await count()})`, await count() === `For you · 1 of ${n}` && await visible() === 1 && await cur.getAttribute('data-key') === 'brief');
   // a cycle (owner, 28 Oct: "i should be able to cycle through it - rn i said skip to a couple items and they disappeared")
   const k2 = await cur.getAttribute('data-key'), key = () => cur.getAttribute('data-key');
   await fy.locator('.fy-skip').click(); await pg.waitForTimeout(150);
@@ -145,7 +150,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const restRow = pg.locator('.t3-row[data-row="rest"]');
   check(`a rest day from the plan, no workout today (${await restRow.innerText().catch(() => 'none')})`, /Rest day\s*walking, abs/i.test(await restRow.innerText().catch(() => '')));
   const ask = await pg.locator('.fy-item[data-current]').innerText().catch(() => '');
-  check(`the evening stack is the first ask (${ask.split('\n')[0]})`, /^due:/.test(await pg.locator('.fy-item[data-current]').getAttribute('data-key').catch(() => '')) && /stack|Saffron/i.test(ask));
+  check(`the evening stack is the first ask (${ask.split('\n')[0]})`, /^(due:|brief$)/.test(await pg.locator('.fy-item[data-current]').getAttribute('data-key').catch(() => '')) && /stack|Saffron/i.test(ask));
   check('21:20: nothing scrolls sideways', !(await sideways(pg)));
   await pg.screenshot({ path: OUT + 'today2-evening.png', fullPage: true });
   // Trained this evening: no rest-day line.

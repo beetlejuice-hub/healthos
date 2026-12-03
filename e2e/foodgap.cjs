@@ -3,7 +3,7 @@
 // — "2 yes"). Monday 26 Oct, 09:00: weekdays logged at ~2,300 with the usual lunch and dinner, the weekend not (a coffee on
 // Saturday). Today asks once about Sat–Sun — not three meal rows for Sunday as well; "More" keeps an answer on each day,
 // the card goes, Undo brings it back. A control week with the weekend logged asks nothing.
-const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, tables, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-10-26T09:00:00').getTime(), D = 864e5, KEY = 'healthos.v1:u-test';
 
@@ -31,7 +31,8 @@ const NOW = new Date('2026-10-26T09:00:00').getTime(), D = 864e5, KEY = 'healtho
       localStorage.setItem(k, JSON.stringify(s)); }, [KEY, NOW, D, control]);
     await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel'); await pg.waitForTimeout(600);
     const card = pg.getByRole('region', { name: 'Days not logged' });
-    if (control) { check('control: the weekend logged — nothing asked', await card.count() === 0); await ctx.close(); continue; }
+    if (control) { check('control: the weekend logged — nothing asked', await pg.locator('#catchup').count() === 0); await ctx.close(); continue; }
+    await forYou(pg, 'foodgap'); // PLAN 248: one card of the For you stack
     // (the weekend's drafts that used to come first went in PLAN 201: the question is asked straight away)
     const t = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ');
     check(`Today asks once about the weekend, against the usual day (${t})`, /^Not logged Sat 24 – Sun 25 Oct How did you eat\? Kept as a guess — your usual day \(2,300 kcal\) and your goal leave these days out either way\. As usual More Less Don't remember · Log them instead$/i.test(t));

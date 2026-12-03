@@ -7,7 +7,8 @@
 // last night is the body's numbers under it, and the reading cards are on Insights → Week. Sleep: the night
 // in one line, its picture before the numbers, last night against your usual row by row, tonight's bedtime; the nights
 // over time folded, and a fold left open stays open. PLAN 247 (owner, 2 Dec, the one sheet): last night, the numbers,
-// then "Needs you" (the brief's rows, no check-in row: "How you are" is right under it), then the check-in.
+// then "Needs you" (the brief's rows, no check-in row: "How you are" is right under it), then the check-in. PLAN 248: the
+// brief is the first card of For you, under How you are; last night is a card after it.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
 
@@ -39,11 +40,12 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   // PLAN 235: your day (now, the arch) is the first card; the brief comes right after it
   // PLAN 237: the log row sits right under your day, then the brief
   const after = (a, b) => pg.evaluate(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; }, [a, b]);
-  check('08:00: the day, last night\'s body, the numbers, then the brief\'s rows, then the check-in', await after('.t3-day', '.t2-body') && await after('.t2-body', '.t3-sofar') && await after('.t3-sofar', '.t3-needs .brief') && await after('.t3-needs', '#feel'));
-  check(`…no reading lines in it: last night is the numbers (${say} · ${(await pg.locator('.t2-body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)})`, say === '' && /bpm/.test(await pg.locator('.t2-body').innerText().catch(() => '')));
+  check('08:00: the day, the numbers, the check-in, then For you — the brief\'s rows first', await after('.t3-day', '.t3-sofar') && await after('.t3-sofar', '#feel') && await after('#feel', '.fy .brief') && await pg.locator('.fy-item[data-current][data-key="brief"]').count() === 1);
+  const body = (await pg.locator('.fy-item[data-key="lastnight"] .t2-body').textContent().catch(() => '')).replace(/\s+/g, ' ');
+  check(`…no reading lines in it: last night is the numbers, the card after it (${say} · ${body.slice(0, 80)})`, say === '' && /bpm/.test(body));
   const rows = await brief.locator('.brief-row').evaluateAll((els) => els.map((e) => e.dataset.row));
   check(`…then what to do now, no check-in row (${rows.join(', ')})`, !rows.includes('feel') && rows.includes('workout') && rows[0] === (rows.includes('stack') ? 'stack' : 'workout'));
-  await pg.locator('.t3-needs').screenshot({ path: OUT + 'brief-0800.png' });
+  await pg.locator('.fy').screenshot({ path: OUT + 'brief-0800.png' });
   if (rows.includes('stack')) {
     const r = brief.locator('.brief-row[data-row="stack"]'), h0 = (await r.boundingBox()).height, y0 = (await brief.locator('.brief-row[data-row="workout"]').boundingBox()).y;
     await r.getByRole('button', { name: /Took/ }).click(); await pg.waitForTimeout(250);

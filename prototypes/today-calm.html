@@ -1,0 +1,254 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today, calmer — one stack, a calendar you can see, what the AI knows</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0f1012; --card:#1a1c20; --card2:#23262b; --track:#26292f; --ink:#f3f3f1; --ink2:#a2a4a9; --dim:#7c7f86;
+ --work:#a8c0ff; --health:#7fd1b0; --rest:#b9a3e8; --admin:#e6c26a; --edu:#ef9f7c; --now:#f6c35b; --miss:#ff5d5d; --warm:#ff8a65;
+ --pro:#f29b8b; --kcal:#9fc2ff; --caf:#f0b27a; --supp:#c7a8f0; --ok:#a8dcc0;
+ --f:"Barlow",system-ui,sans-serif; --fc:"Barlow Condensed","Arial Narrow",sans-serif; --ease:cubic-bezier(.2,.8,.2,1); }
+* { box-sizing:border-box; } body { margin:0; background:#08090a; color:var(--ink); font-family:var(--f); padding:28px 18px 60px; }
+button { font:inherit; color:inherit; cursor:pointer; }
+.page { max-width:1700px; margin:0 auto; } h1.t { font:700 26px var(--f); margin:0 0 6px; }
+.lede { color:var(--ink2); font-size:15px; line-height:1.55; max-width:980px; margin:0 0 8px; } .lede q { color:var(--ink); font-style:italic; }
+.pick { display:inline-block; margin:6px 0 22px; padding:8px 14px; border-radius:14px; background:#f6c35b18; color:var(--now); font-size:14px; line-height:1.45; max-width:980px; }
+.row { display:flex; gap:26px; flex-wrap:wrap; justify-content:center; align-items:flex-start; }
+.col { width:380px; } .col > h3 { font:700 18px var(--f); margin:0 0 4px; } .col > h3 span { color:var(--now); margin-right:6px; }
+.col > p.idea { color:var(--ink2); font-size:13.5px; line-height:1.45; margin:0 0 10px; min-height:78px; }
+
+/* the phone: same dusk palette, softer — rounder, sentence-case heads, more air, nothing shouting */
+.phone { background:var(--bg); border-radius:34px; padding:20px 14px 18px; border:1px solid #26292e; display:grid; gap:14px; position:relative; }
+.top { display:flex; justify-content:space-between; align-items:flex-end; padding:0 4px; }
+.top small { color:var(--dim); font-size:13px; } .top h1 { font:700 32px/1 var(--f); margin:2px 0 0; letter-spacing:-.01em; }
+.top .jr { width:38px; height:38px; border-radius:50%; background:var(--card); display:grid; place-items:center; color:var(--ink2); }
+.card { background:var(--card); border-radius:24px; padding:16px; box-shadow:0 1px 0 #ffffff08 inset, 0 8px 24px #0006; }
+.h { font:600 15px var(--f); color:var(--ink); margin:0 0 10px; display:flex; align-items:baseline; gap:8px; }
+.h span { color:var(--dim); font-weight:500; font-size:13px; }
+
+/* the task card */
+.hero { --c:var(--health); background:linear-gradient(160deg, color-mix(in srgb, var(--c) 22%, var(--card)), var(--card) 72%); border:1px solid color-mix(in srgb, var(--c) 30%, transparent); }
+.hero .k { font-size:13px; color:var(--ink2); display:flex; gap:8px; align-items:center; }
+.hero .k i { width:8px; height:8px; border-radius:50%; background:var(--c); box-shadow:0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); }
+.hero h2 { font:700 28px/1.05 var(--f); margin:6px 0 4px; letter-spacing:-.01em; }
+.hero p { margin:0 0 14px; color:var(--ink2); font-size:14px; }
+.btns { display:flex; gap:8px; } .btns button { border:0; border-radius:18px; font:700 16px var(--f); padding:13px 16px; background:var(--card2); transition:transform .15s var(--ease); }
+.btns button:active { transform:scale(.97); } .btns .go { flex:1; background:var(--c); color:#0b0c0d; }
+
+/* the calendar — a real bar now, not a small "Calendar ▾" word; opens to Tempo's day card */
+.cal { padding:0; overflow:hidden; }
+.cal-bar { width:100%; display:flex; align-items:center; gap:12px; border:0; background:none; padding:14px 16px; text-align:left; }
+.cal-ic { width:40px; height:40px; border-radius:14px; background:#a8c0ff1f; color:var(--work); display:grid; place-items:center; flex:none; }
+.cal-ic b { font:700 16px/1 var(--f); } .cal-ic small { display:block; font-size:9px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); }
+.cal-bar .w { flex:1; display:grid; gap:2px; } .cal-bar .w b { font-size:16px; } .cal-bar .w small { color:var(--ink2); font-size:13px; }
+.cal-bar .chev { width:30px; height:30px; border-radius:50%; background:var(--card2); display:grid; place-items:center; transition:transform .3s var(--ease); }
+.cal.open .chev { transform:rotate(180deg); }
+.cal-body { display:grid; grid-template-rows:0fr; transition:grid-template-rows .35s var(--ease); } .cal.open .cal-body { grid-template-rows:1fr; }
+.cal-body > div { overflow:hidden; }
+.tl { position:relative; padding:4px 14px 16px 58px; display:grid; gap:6px; }
+.tl .b { position:relative; border-radius:14px; padding:9px 12px; background:color-mix(in srgb, var(--c) 16%, var(--card2)); border-left:4px solid var(--c); display:flex; justify-content:space-between; align-items:baseline; }
+.tl .b b { font-size:14.5px; } .tl .b small { color:var(--ink2); font-size:12px; }
+.tl .b em { position:absolute; left:-48px; top:10px; font-style:normal; font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.tl .b.done { opacity:.55; } .tl .b.done b::after { content:" ✓"; color:var(--health); }
+.tl .b.miss { --c:var(--miss); } .tl .b.miss small { color:var(--miss); }
+.tl .b.big { min-height:58px; align-items:flex-start; }
+.tl .now { position:relative; height:0; border-top:2px solid var(--now); margin:4px 0; } .tl .now::before { content:"13:40"; position:absolute; left:-46px; top:-8px; font-size:11.5px; font-weight:700; color:var(--now); }
+.tl .now::after { content:""; position:absolute; left:-5px; top:-6px; width:10px; height:10px; border-radius:50%; background:var(--now); }
+.tl .gap { border:1.5px dashed #ffffff1c; background:none; border-left:1.5px dashed #ffffff1c; color:var(--dim); font-size:13px; padding:8px 12px; border-radius:14px; }
+.tl .gap b { color:var(--ink2); font-weight:500; }
+
+/* so far: the logging tiles — untouched in spirit, a touch softer */
+.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.tile { background:var(--card2); border-radius:18px; padding:10px 10px 9px; position:relative; }
+.tile small { color:var(--ink2); font-size:12px; } .tile b { display:block; font:700 22px/1.1 var(--f); margin:2px 0 6px; } .tile b span { font:500 12px var(--f); color:var(--dim); }
+.tile .tr { height:5px; border-radius:4px; background:var(--track); overflow:hidden; } .tile .tr i { display:block; height:100%; border-radius:4px; background:var(--c); }
+.tile .plus { position:absolute; right:7px; top:7px; width:26px; height:26px; border-radius:50%; border:0; background:#ffffff12; font:600 17px/1 var(--f); }
+
+/* how you are */
+.feel { display:flex; gap:6px; } .feel button { flex:1; border:0; border-radius:16px; padding:10px 0 8px; background:var(--card2); display:grid; gap:2px; justify-items:center; font-size:12px; color:var(--ink2); }
+.feel button b { font-size:18px; color:var(--ink); } .feel button.on { background:#7fd1b026; color:var(--health); outline:1.5px solid #7fd1b066; }
+.sleepl { display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #ffffff0d; font-size:13.5px; color:var(--ink2); }
+.sleepl b { color:var(--ink); }
+
+/* THE STACK — everything that wants you, in one place, one at a time */
+.stack .h { justify-content:space-between; } .stack .h .n { display:flex; gap:4px; }
+.stack .h .n i { width:7px; height:7px; border-radius:50%; background:#ffffff1f; transition:background .3s, width .3s var(--ease); }
+.stack .h .n i.on { background:var(--now); width:18px; border-radius:4px; } .stack .h .n i.done { background:#7fd1b088; }
+.deck { position:relative; min-height:216px; }
+.deck .sc { position:absolute; inset:0 0 auto 0; border-radius:20px; padding:14px; background:var(--card2); transition:transform .45s var(--ease), opacity .45s var(--ease); transform-origin:50% 100%; }
+.deck .sc[data-pos="1"] { transform:translateY(10px) scale(.95); opacity:.6; z-index:2; } .deck .sc[data-pos="2"] { transform:translateY(20px) scale(.9); opacity:.3; z-index:1; }
+.deck .sc[data-pos="0"] { z-index:3; } .deck .sc[data-pos="hide"] { opacity:0; transform:translateY(30px) scale(.86); pointer-events:none; }
+.deck .sc[data-pos="gone"] { opacity:0; transform:translateX(-110%) rotate(-6deg); pointer-events:none; }
+.deck .sc[data-pos="1"] *, .deck .sc[data-pos="2"] * { visibility:hidden; }
+.sc .tag { display:inline-flex; gap:6px; align-items:center; font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; background:color-mix(in srgb, var(--c) 18%, transparent); color:var(--c); }
+.sc h4 { font:700 19px/1.2 var(--f); margin:10px 0 6px; } .sc p { margin:0 0 12px; color:var(--ink2); font-size:14px; line-height:1.45; }
+.sc .opts { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; } .sc .opts button { border:0; border-radius:14px; padding:9px 13px; background:#ffffff10; font-size:14px; font-weight:600; }
+.sc .opts button:hover { background:color-mix(in srgb, var(--c) 30%, transparent); }
+.sc .foot { display:flex; justify-content:space-between; align-items:center; }
+.sc .foot button { border:0; background:none; color:var(--dim); font-size:13.5px; padding:6px 2px; } .sc .foot .pri { color:var(--ink); background:#ffffff12; padding:8px 14px; border-radius:12px; font-weight:600; }
+.sc .bars { display:flex; gap:3px; align-items:flex-end; height:34px; margin:0 0 12px; } .sc .bars i { flex:1; border-radius:3px; background:#ffffff1a; } .sc .bars i.hi { background:var(--c); }
+.clear { text-align:center; padding:26px 10px 18px; } .clear .ok { width:54px; height:54px; border-radius:50%; margin:0 auto 10px; display:grid; place-items:center; background:#7fd1b022; color:var(--health); font-size:26px; }
+.clear b { font-size:18px; } .clear p { color:var(--ink2); margin:6px 0 0; font-size:14px; }
+.later { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:12px; } .later span { font-size:12px; padding:4px 10px; border-radius:999px; background:var(--card2); color:var(--dim); }
+.stack-line { width:100%; display:flex; align-items:center; gap:10px; border:0; background:var(--card); border-radius:24px; padding:14px 16px; text-align:left; box-shadow:0 8px 24px #0006; }
+.stack-line .badge { min-width:30px; height:30px; border-radius:15px; background:var(--now); color:#111; font-weight:700; display:grid; place-items:center; padding:0 8px; }
+
+/* AI tab */
+.ai-top h1 { font:700 32px/1 var(--f); margin:0; } .ai-top { padding:0 4px; display:flex; justify-content:space-between; align-items:flex-end; } .ai-top a { color:var(--ink2); font-size:13.5px; }
+.know .item { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; padding:11px 0; border-top:1px solid #ffffff0d; }
+.know .item:first-of-type { border-top:0; padding-top:2px; }
+.know .dot { width:30px; height:30px; border-radius:11px; display:grid; place-items:center; font-size:14px; grid-row:span 2; background:color-mix(in srgb, var(--c) 18%, transparent); color:var(--c); }
+.know .item b { font-size:15px; font-weight:600; line-height:1.3; } .know .item small { color:var(--dim); font-size:12.5px; }
+.know .item.new b::before { content:"new"; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#111; background:var(--now); border-radius:6px; padding:1px 5px; margin-right:7px; vertical-align:2px; }
+.know details { border-top:1px solid #ffffff0d; margin-top:2px; } .know summary { list-style:none; cursor:pointer; padding:12px 0 2px; color:var(--ink2); font-size:14px; display:flex; justify-content:space-between; }
+.know summary::-webkit-details-marker { display:none; } .know summary::after { content:"›"; transform:rotate(90deg); transition:transform .3s; } .know details[open] summary::after { transform:rotate(-90deg); }
+.know .mo { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin:12px 0 0; }
+.msg { max-width:86%; padding:10px 13px; border-radius:18px; font-size:14.5px; line-height:1.45; } .msg.me { margin-left:auto; background:#3a6df0; border-bottom-right-radius:6px; }
+.msg.ai { background:var(--card); border-bottom-left-radius:6px; color:var(--ink); }
+.chat { display:grid; gap:8px; } .ask { display:flex; gap:8px; } .ask div { flex:1; background:var(--card); border-radius:18px; padding:12px 14px; color:var(--dim); font-size:14.5px; } .ask button { border:0; border-radius:18px; padding:0 16px; background:var(--card2); font-weight:600; }
+.fold { display:flex; justify-content:space-between; background:var(--card); border-radius:18px; padding:12px 14px; font-size:14px; color:var(--ink2); }
+.tabs { display:flex; justify-content:space-around; padding:10px 0 0; border-top:1px solid #ffffff0d; color:var(--dim); font-size:11.5px; } .tabs span.on { color:var(--ink); } .tabs span.on::before { content:""; display:block; width:18px; height:3px; border-radius:2px; background:var(--now); margin:0 auto 4px; }
+.was { color:var(--dim); font-size:12.5px; line-height:1.45; margin:12px 0 0; } .was s { color:#ff8a65aa; }
+</style></head><body><div class="page">
+<h1 class="t">Today, calmer</h1>
+<p class="lede">You said <q>a million stuff staring at me … put all questions or stuff to see in one place where i can check one after another.</q> So everything that wants you now waits in <b>one stack</b>. You see one card, and the others sit behind it. Answer it or tap Later, and the next one slides up. When the stack is empty, it says so and goes quiet. The things you log stay on the page. <b>The day line is gone.</b> The calendar is now a full bar under the task card that opens to Tempo's day card. Corners are rounder and headings are softer (no more condensed capitals). The cards move smoothly. Buttons on the phones work, so try the stack and the calendar.</p>
+<div class="pick">My pick: build all four as shown. Count and sort the stack the way the page already does (asks first, then reads, then heads-ups). On the AI tab, "What I've learned about you" puts what you told it together with what it found in your data, newest first. Studies it found stay in their own list, because they're about the world, not you.</div>
+
+<div class="row">
+<!-- 1 -->
+<div class="col"><h3><span>1</span>Today, at 13:40</h3><p class="idea">Top to bottom: what you're doing, the calendar bar, what you've logged, how you feel, then the stack with five things in it. Before, all of that was open on the page at once. Now you see one card.</p>
+<div class="phone">
+  <div class="top"><div><small>Wed 3 Dec · 13:40</small><h1>Today</h1></div><span class="jr">✎</span></div>
+  <div class="card hero"><div class="k"><i></i>Now · 13:30–14:30</div><h2>Deep work: HealthOS</h2><p>50 min left · then Lunch 14:30</p><div class="btns"><button class="go">Done</button><button>Partial</button><button>⋯</button></div></div>
+  <div class="card cal" id="cal1"><button class="cal-bar" onclick="this.parentNode.classList.toggle('open')"><span class="cal-ic"><span><small>Dec</small><b>3</b></span></span><span class="w"><b>Your day · 9 blocks</b><small>4 done · next Lunch 14:30 · 1 gap to fill</small></span><span class="chev">⌄</span></button>
+    <div class="cal-body"><div><div class="tl">
+      <div class="b done" style="--c:var(--rest)"><em>07:30</em><b>Morning routine</b><small>30 m</small></div>
+      <div class="b done" style="--c:var(--health)"><em>08:00</em><b>Gym · push</b><small>1 h 10</small></div>
+      <div class="b miss"><em>09:30</em><b>Email + admin</b><small>missed</small></div>
+      <div class="gap"><b>10:15–12:00</b> · nothing logged · <u>fill it</u></div>
+      <div class="b done" style="--c:var(--admin)"><em>12:00</em><b>Groceries</b><small>40 m</small></div>
+      <div class="b big" style="--c:var(--work)"><em>13:30</em><b>Deep work: HealthOS</b><small>running</small></div>
+      <div class="now"></div>
+      <div class="b" style="--c:var(--rest)"><em>14:30</em><b>Lunch</b><small>45 m</small></div>
+      <div class="b" style="--c:var(--edu)"><em>16:00</em><b>Read · sleep book</b><small>1 h</small></div>
+      <div class="b" style="--c:var(--rest)"><em>23:00</em><b>Bed</b><small>wind down 22:30</small></div>
+    </div></div></div></div>
+  <div class="card"><div class="h">So far <span>since 07:12</span></div><div class="tiles">
+    <div class="tile" style="--c:var(--pro)"><small>Protein</small><b>82<span> / 160 g</span></b><div class="tr"><i style="width:51%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:var(--kcal)"><small>Kcal</small><b>1,140</b><div class="tr"><i style="width:44%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:var(--caf)"><small>Caffeine</small><b>140<span> mg</span></b><div class="tr"><i style="width:46%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:var(--ok)"><small>Steps</small><b>6.2k</b><div class="tr"><i style="width:62%"></i></div></div>
+    <div class="tile" style="--c:var(--supp)"><small>Stack</small><b>3/5</b><div class="tr"><i style="width:60%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:#68c3e0"><small>Water</small><b>1.2<span> L</span></b><div class="tr"><i style="width:48%"></i></div><button class="plus">+</button></div>
+  </div></div>
+  <div class="card"><div class="h">How you are <span>last 10:05 · okay</span></div><div class="feel"><button><b>😞</b>low</button><button class="on"><b>🙂</b>okay</button><button><b>😊</b>good</button><button><b>⚡</b>energy</button><button><b>🧠</b>focus</button></div>
+    <div class="sleepl"><span>Last night <b>7 h 12</b> · 7/10 · 81/100</span><span>›</span></div></div>
+  <div class="card stack" id="stackA"></div>
+  <div class="tabs"><span class="on">Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div>
+<p class="was">Gone from the page: <s>the day line</s> · <s>Needs you (4 rows)</s> · <s>Morning read card</s> · <s>For you</s> · <s>Last night's body watch</s> · <s>notices</s>. All of them now come through the stack.</p></div>
+
+<!-- 2 -->
+<div class="col"><h3><span>2</span>The stack, stepped through</h3><p class="idea">Every kind of card looks the same, with a coloured tag that says what it is. Answer it or tap Later, and the next one slides up. Later puts the card at the back, so nothing is lost. The dots show how far you've got. Press the buttons here.</p>
+<div class="phone">
+  <div class="card stack" id="stackB"></div>
+  <div class="card"><div class="h">What goes in the stack <span>today's 18 kinds, one place</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--now)">? Question</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--work)">☀ Morning read</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--caf)">◷ Coffee cut-off</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--supp)">◉ Stack due</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--edu)">⌁ Gap to fill</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--health)">◎ Watching</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--pro)">♥ Your heart</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--rest)">☾ Last night</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--ok)">✓ Experiment</span></span>
+      <span class="sc" style="position:static;padding:0;background:none"><span class="tag" style="--c:var(--warm)">! Heads-up</span></span>
+    </div>
+    <p class="was" style="margin-top:12px">Things that need you right away, like a workout that's running or a band alarm, still jump to the top of the stack. A workout that's running also shows on the task card.</p></div>
+</div></div>
+
+<!-- 3 -->
+<div class="col"><h3><span>3</span>All caught up</h3><p class="idea">When the stack is empty, it shrinks to one small line, so the page is just your day and your numbers. If a new card arrives later (for example the evening read), a gold badge appears on that line.</p>
+<div class="phone">
+  <div class="top"><div><small>Wed 3 Dec · 18:20</small><h1>Today</h1></div><span class="jr">✎</span></div>
+  <div class="card hero" style="--c:var(--edu)"><div class="k"><i></i>Next · 19:00</div><h2>Read · sleep book</h2><p>in 40 min · 1 h</p><div class="btns"><button class="go">Start now</button><button>⋯</button></div></div>
+  <div class="card cal"><button class="cal-bar" onclick="this.parentNode.classList.toggle('open')"><span class="cal-ic"><span><small>Dec</small><b>3</b></span></span><span class="w"><b>Your day · 9 blocks</b><small>7 done · next Read 19:00</small></span><span class="chev">⌄</span></button><div class="cal-body"><div></div></div></div>
+  <div class="card"><div class="h">So far</div><div class="tiles">
+    <div class="tile" style="--c:var(--pro)"><small>Protein</small><b>148<span> / 160 g</span></b><div class="tr"><i style="width:92%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:var(--kcal)"><small>Kcal</small><b>2,210</b><div class="tr"><i style="width:85%"></i></div><button class="plus">+</button></div>
+    <div class="tile" style="--c:var(--caf)"><small>Caffeine</small><b>40<span> mg</span></b><div class="tr"><i style="width:13%"></i></div><button class="plus">+</button></div>
+  </div></div>
+  <button class="stack-line"><span class="clear" style="padding:0"><span class="ok" style="width:30px;height:30px;font-size:15px;margin:0">✓</span></span><span style="flex:1"><b>All caught up</b><br><small style="color:var(--ink2)">5 done today · the night read comes ~21:30</small></span></button>
+  <button class="stack-line"><span class="badge">1</span><span style="flex:1"><b>For you</b><br><small style="color:var(--ink2)">Your day, read back · just came</small></span><span>›</span></button>
+  <p class="was" style="margin:0 4px">These are the two states of the same line: all caught up, then one new card. Tapping it opens the stack.</p>
+  <div class="tabs"><span class="on">Today</span><span>Log</span><span>Workout</span><span>Insights</span><span>AI</span></div>
+</div></div>
+
+<!-- 4 -->
+<div class="col"><h3><span>4</span>AI · What I've learned about you</h3><p class="idea">You said <q>lists what it found of me, always showing newer ones first, rest collapsed.</q> It's at the top of the AI tab. The newest three are shown, and older ones fold by month. Tapping a line shows where it came from, and you can remove it. Before, this list was only reachable from Settings → AI.</p>
+<div class="phone">
+  <div class="ai-top"><h1>Your AI</h1><a>Settings</a></div>
+  <div class="card know"><div class="h">What I've learned about you <span>27 · newest first</span></div>
+    <div class="item new" style="--c:var(--rest)"><span class="dot">☾</span><b>You fall asleep ~20 min faster on days you train before noon</b><small>from your data · today</small></div>
+    <div class="item new" style="--c:var(--now)"><span class="dot">✎</span><b>You're cutting coffee to 2 a day this month</b><small>you told me · yesterday</small></div>
+    <div class="item" style="--c:var(--caf)"><span class="dot">◷</span><b>Coffee after 15:00 shows up in your deep sleep (12 of 14 nights)</b><small>from your data · Mon</small></div>
+    <details><summary>24 older</summary>
+      <div class="mo">November</div>
+      <div class="item" style="--c:var(--health)"><span class="dot">◎</span><b>Kiwi before bed: no clear change after 14 days</b><small>what the watch showed · 28 Nov</small></div>
+      <div class="item" style="--c:var(--now)"><span class="dot">✎</span><b>Your knee gets sore on heavy squat days</b><small>you told me · 19 Nov</small></div>
+      <div class="item" style="--c:var(--pro)"><span class="dot">♥</span><b>Your resting heart rate is ~4 bpm higher the day after drinking</b><small>from your data · 12 Nov</small></div>
+      <div class="mo">October</div>
+      <div class="item" style="--c:var(--now)"><span class="dot">✎</span><b>Goal: 160 g protein, lean bulk</b><small>you told me · 30 Oct</small></div>
+    </details>
+  </div>
+  <div class="fold"><span><b style="color:var(--ink)">Earlier chats</b> · 6 days</span><span>›</span></div>
+  <div class="chat">
+    <div class="msg ai">New this morning: your deep sleep was best on the 3 days you trained before noon. Want me to keep an eye on it?</div>
+    <div class="msg me">yes, watch it for 2 weeks</div>
+    <div class="msg ai">Done. I'll ask each evening. It's in your stack on Today.</div>
+  </div>
+  <div class="ask"><div>Ask…</div><button>Send</button></div>
+  <div class="tabs"><span>Today</span><span>Log</span><span>Workout</span><span>Insights</span><span class="on">AI</span></div>
+</div></div>
+</div>
+
+<script>
+const CARDS = [
+  { c:"var(--now)", tag:"? Quick question", h:"Did the kiwi help you fall asleep last night?", p:"Day 9 of 14 of your watch.", opts:["Yes, faster","No change","Didn't have it"] },
+  { c:"var(--work)", tag:"☀ Morning read", h:"A steadier start than last week", p:"7 h 12 of sleep and HRV back to your usual. Coffee before 10 has meant fewer afternoon dips for you. Today looks like a good day for the heavy session.", bars:[3,4,3,5,6,7,8], read:true },
+  { c:"var(--caf)", tag:"◷ Coffee cut-off", h:"Last coffee by 15:00", p:"Bed is at 23:00. A coffee after 15:00 still leaves 50+ mg in you at bedtime.", read:true },
+  { c:"var(--edu)", tag:"⌁ Gap to fill", h:"10:15–12:00 · 1 h 45, nothing logged", p:"What were you doing?", opts:["Work","Errands","Rest","Social","Other…"] },
+  { c:"var(--rest)", tag:"☾ Last night", h:"Body watch: woke twice, both after 04:00", p:"Your heart rate was up 6 bpm from 03:40. The last time this happened was after a late meal.", read:true },
+];
+function deck(el, opts) {
+  let order = CARDS.map((_, i) => i), done = 0; const total = CARDS.length;
+  function draw(goneIdx) {
+    const dots = CARDS.map((_, i) => `<i class="${i < done ? "done" : i === done ? "on" : ""}"></i>`).join("");
+    if (!order.length) { el.innerHTML = `<div class="h">For you <span>${total} of ${total}</span></div><div class="clear"><div class="ok">✓</div><b>All caught up</b><p>Next: your day, read back, around 21:30.</p><div class="later"><span>5 answered</span><span>0 left</span></div><p style="margin-top:12px"><button style="border:0;background:none;color:var(--ink2);text-decoration:underline" onclick="this.closest('.stack')._reset()">start again (demo)</button></p></div>`; return; }
+    el.innerHTML = `<div class="h"><span style="color:var(--ink);font-size:15px;font-weight:600">For you <span>· ${order.length} left</span></span><span class="n">${dots}</span></div><div class="deck"></div>`;
+    const d = el.querySelector(".deck");
+    const ids = goneIdx != null ? [goneIdx, ...order] : order;
+    ids.forEach((ci) => {
+      const k = CARDS[ci], pos = ci === goneIdx ? "gone" : String(order.indexOf(ci));
+      const s = document.createElement("div"); s.className = "sc"; s.style.setProperty("--c", k.c); s.dataset.pos = +pos > 2 ? "hide" : pos;
+      s.innerHTML = `<span class="tag">${k.tag}</span><h4>${k.h}</h4><p>${k.p}</p>` + (k.bars ? `<div class="bars">${k.bars.map((v, j) => `<i class="${j === 6 ? "hi" : ""}" style="height:${v * 12}%"></i>`).join("")}</div>` : "")
+        + (k.opts ? `<div class="opts">${k.opts.map((o) => `<button data-a>${o}</button>`).join("")}</div>` : "")
+        + `<div class="foot"><button data-l>Later</button>${k.read ? `<button class="pri" data-a>Got it</button>` : `<span style="color:var(--dim);font-size:12.5px">${opts.n(ci)}</span>`}</div>`;
+      d.appendChild(s);
+      if (ci === goneIdx) requestAnimationFrame(() => requestAnimationFrame(() => { s.dataset.pos = "gone"; }));
+    });
+    if (goneIdx != null) { const g = d.querySelector('[data-pos="gone"]'); g.dataset.pos = "0"; requestAnimationFrame(() => requestAnimationFrame(() => { g.dataset.pos = "gone"; })); }
+    const front = d.querySelector('.sc[data-pos="0"]:not(:first-child)') || [...d.children].find((x) => x.dataset.pos === "0");
+    const h = Math.max(...[...d.children].filter((x) => x.dataset.pos === "0").map((x) => x.offsetHeight)); d.style.minHeight = (h + 24) + "px"; [...d.children].forEach((x) => { x.style.minHeight = h + "px"; });
+    d.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => { const ci = order.shift(); done++; draw(ci); });
+    d.querySelectorAll("[data-l]").forEach((b) => b.onclick = () => { const ci = order.shift(); order.push(ci); draw(); });
+  }
+  el._reset = () => { order = CARDS.map((_, i) => i); done = 0; draw(); };
+  draw();
+}
+deck(document.getElementById("stackA"), { n: (i) => `${i + 1} of 5` });
+deck(document.getElementById("stackB"), { n: (i) => `${i + 1} of 5` });
+// stack B starts on card 2 to show a read
+document.querySelector("#stackB [data-a]")?.click();
+document.getElementById("cal1").classList.add("open");
+</script>
+</div></body></html>

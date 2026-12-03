@@ -1,7 +1,7 @@
 // Pin the AI's numbers (PLAN 225; owner, 17 Nov: "4"). A morning read whose server check listed "49" as a number the AI
 // wasn't given: opened, that number is dotted (with why on hover), the rest of the text plain, and a line under the read
 // says what dotted means; a read with nothing listed has neither. The same in a chat reply.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-11-17T09:30:00').getTime(), KEY = 'healthos.v1:u-test';
 
@@ -24,7 +24,7 @@ const NOW = new Date('2026-11-17T09:30:00').getTime(), KEY = 'healthos.v1:u-test
       chat: [{ role: 'user', text: 'how was my HRV?', at: now - 60_000 }, { role: 'assistant', text: 'HRV was **52 ms**, resting heart 49 bpm.', at: now - 30_000, ...(u ? { unpinned: u } : {}) }] };
     localStorage.setItem(k, JSON.stringify(s)); }, [KEY, NOW, unpinned]);
   const read = pg.getByRole('region', { name: 'Morning read' });
-  const openRead = async () => { await pg.goto(APP + '#today'); await pg.reload(); await read.waitFor({ timeout: 8000 }).catch(() => {}); await read.locator('.mr-head').click().catch(() => {}); await pg.waitForTimeout(300); };
+  const openRead = async () => { await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('.fy-item[data-key="morning"] section', { state: 'attached', timeout: 8000 }).catch(() => {}); await forYou(pg, 'morning'); await read.locator('.mr-head').click().catch(() => {}); await pg.waitForTimeout(300); };
 
   await seed(null); await openRead();
   check('nothing listed: nothing dotted, no note', await read.count() === 1 && await read.locator('.unpin').count() === 0);

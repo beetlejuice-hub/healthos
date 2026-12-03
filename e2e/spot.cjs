@@ -36,7 +36,7 @@ const MIN = 60_000, D = (hm) => new Date(`2026-12-01T${hm}:00`).getTime(), NOW =
   const st = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')));
   const w = st.entries.find((e) => e.kind === 'doing');
   check('Add: a done walk, 17:40–18:05, in his record', w && w.what === 'Walk' && w.at === D('17:40') && w.end === D('18:05'));
-  await pg.locator('.t3-strip').click(); await pg.waitForTimeout(200); // done blocks show in the calendar (a tap on the ribbon)
+  await pg.locator('.t3-calbar').click(); await pg.waitForTimeout(200); // done blocks show in the calendar (a tap on the day's bar)
   const line = await pg.locator('.yd-past').innerText().catch(() => '');
   check(`…behind you on the day (${line.replace(/\n/g, ' / ')})`, /✓ Walk\s*17:40/.test(line));
   check('the gym session (already a workout) isn\'t asked', await pg.locator('.dv-spot').count() === 0 || !/workout/i.test(await pg.locator('.dv-spot').innerText()));

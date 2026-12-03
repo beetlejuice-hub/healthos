@@ -4791,3 +4791,15 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    LONG CARD)". Prototype: prototypes/today-one.html. He picked A: "A is def better, make it 100x better". Built 2 Dec:
    the task card is the only box, sections under it (The day as a ribbon → tap for the calendar, the gap question with
    Skip, So far as one row of tiles, Needs you, How you are as one row of cells). He's using it for a few days to test.
+248. [x] **Today, calmer + what the AI learned** (owner, 3 Dec: "There is like a million stuff staring at me in the first
+   page we need to fix this asap… put all questions or stuff to see in one place where i can check one after another.
+   Stuff like logging etc remains. Also remove the day line, i need the collapseble calendar view… make it more visible…
+   Also in ai chat add a part where it lists what it found of me, always showing newer ones first, rest collapsed").
+   Prototype: prototypes/today-calm.html. His: "ok this is awesome, pls do. idk ab the emojis, we can keep our icons for
+   now… also i really like graphs and data so can add that too". Built 3 Dec: the ribbon is gone; the day is a bar (date
+   in a ring of how much is done, blocks, what's next, gaps) that opens the calendar and stays how you left it. So far
+   (logging), How you are (a 7-day sparkline per cell), then one For you stack: brief, last night, the gap question,
+   reminders, habits to fit in, the reads — one card at a time, a coloured tag, Later / Got it, "All caught up"; a band
+   alarm or a running workout goes to the front. Coffee cut-off draws the caffeine in you to bedtime. Soft 24 px cards,
+   sentence-case heads. AI tab: "What I've learned about you" — memory, record, experiments, journal; newest 3 open with
+   "new", older folded by month, ✕ forgets. Test: e2e/calm.cjs.

@@ -1,7 +1,7 @@
 // Owner, 9 Oct: "At morning the next day it should ask thing at today page things like did u take magnesium (supp), and
 // other things i did not log that day but shouldve done". 12 days of habits (magnesium each evening, coffee each morning,
 // lunch and dinner), then a yesterday with only lunch logged: this morning Today asks about the rest, once.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 const D = 86_400_000;
 (async () => {
@@ -29,7 +29,7 @@ const D = 86_400_000;
     s.supplements = [{ id: 'mag', name: 'Magnesium glycinate', dose: '200 mg', slot: 'evening', at: 21 * 60 + 30, active: true }];
     localStorage.setItem(k, JSON.stringify(s)); localStorage.removeItem('healthos.catchup.no');
   }, D);
-  await pg.reload(); await pg.waitForSelector('#feel');
+  await pg.reload(); await pg.waitForSelector('#feel'); await forYou(pg, 'catchup'); // PLAN 248: a card of the For you stack
   const st = () => pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}'));
   const card = pg.locator('#catchup');
   const rows = async () => card.locator('.cu-row').evaluateAll((els) => els.map((e) => e.dataset.kind + ': ' + e.querySelector('span').textContent));

@@ -3,7 +3,7 @@
 // 90 days where two beers one evening go with a low mood the next day (planted). The morning read is asked to explain THAT
 // link — its numbers, why (searched), a chain, a test — and the item it comes back as is drawn by the app: alcohol on top,
 // next-day mood under it, the drinking days lit. A control world with no link sends no lead.
-const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, tables, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-10-27T08:30:00').getTime(), D = 864e5, KEY = 'healthos.v1:u-test';
 const ITEMS = [
@@ -59,6 +59,7 @@ const ITEMS = [
     check('…as its "pattern" item, a connection', /Angle for the "pattern" item: Today's lead — a "connection"/.test(ctxText));
     const card = pg.locator('section.morning:not(.mr-pending)');
     await card.waitFor({ timeout: 8000 }).catch(() => {});
+    await forYou(pg, 'morning'); // PLAN 248: a card of the For you stack
     await card.locator('.mr-head').click(); await card.locator('.mr-row').first().click(); await pg.waitForTimeout(300);
     const kind = await card.locator('.mr-row').first().locator('.mr-kind').innerText();
     const chart = card.locator('.lc');

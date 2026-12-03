@@ -4,7 +4,7 @@
 // helps" first in "For you", both his tips in his words; "Doing it" on music is kept as an answer and the ask goes; Undo
 // brings it back. Later he types "music doesn't help me focus anymore": the next low check-in offers exercise only. The AI
 // is told his tips. 320 px fits.
-const { chromium, APP, OUT, handle, rate, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, rate, tables, forYou, fyKeys } = require('./harness.cjs');
 
 const KEY = 'healthos.v1:u-test';
 
@@ -36,8 +36,9 @@ const KEY = 'healthos.v1:u-test';
     check(`${width}: focus 7 — nothing suggested`, await ask.count() === 0);
     await pg.clock.fastForward('00:30:00'); await pg.reload(); await pg.waitForSelector('#feel'); await pg.waitForTimeout(300);
     await checkIn(3);
+    const keys = await fyKeys(pg); await forYou(pg, 'tip'); // PLAN 248: after the brief (what to do now), first
     const t = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ');
-    check(`${width}: focus 3 — his tips, first in "For you" (${t})`, await cur.getAttribute('data-key').catch(() => '') === 'tip' && await ask.isVisible()
+    check(`${width}: focus 3 — his tips, first in "For you" after the brief (${keys.join(',')}: ${t})`, keys.filter((k) => k !== 'brief')[0] === 'tip' && await cur.getAttribute('data-key').catch(() => '') === 'tip' && await ask.isVisible()
       && /^Focus 3 what you said helps/i.test(t) && /“?music helps me focus”?.*Doing it.*“?exercise clears my head”?.*Doing it/.test(t));
     check(`${width}: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= width);
     if (width === 390) await ask.screenshot({ path: OUT + 'tips-ask.png' });

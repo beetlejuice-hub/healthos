@@ -84,6 +84,7 @@ const RATED = { id: 'sl', kind: 'sleep', at: NOW - H, rating: 7 };
   const t1 = await text(pg);
   check(`Today says it didn't come, why, and when it tries again (${t1.replace(/\n/g, ' · ')})`, /^Morning read\s+didn't come through\. The AI is busy — try again in a minute\. Trying again at 08:32\.\s*Try again$/i.test(t1));
   check(`fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await forYou(pg, 'readwait'); // PLAN 248: a card of the For you stack
   if (await note(pg).count()) { await note(pg).evaluate((e) => e.scrollIntoView({ block: 'center' })); await note(pg).screenshot({ path: OUT + 'readretry-failed.png' }); }
   await pg.screenshot({ path: OUT + 'readretry-today.png' });
 

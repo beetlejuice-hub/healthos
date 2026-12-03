@@ -5,7 +5,7 @@
 // opposite" goes to the chat with the item attached; the AI remembers it; its reply shows under the item and in the AI
 // tab. (2) The Noticed box: "Started magnesium glycinate…" is kept as a note and put on the list to look into (no AI call); "Ask now" has the AI read it, which proposes
 // adding it to the stack; the reply and its Apply card show under the box; Apply puts it in the stack — not before.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-10-22T09:00:00').getTime(), KEY = 'healthos.v1:u-test';
 const ITEM = { type: 'pattern', title: 'Beer nights cost you a point of sleep', text: '6.1 after drinks vs 7.2 without.', sure: 'yours', measure: 'sleep' };
@@ -44,6 +44,7 @@ const PROPOSE = { id: 'p1', name: 'propose', input: { change: 'add_supplement', 
 
   // 1. a read's item: "For me it's the opposite"
   const mr = pg.locator('section.morning:not(.mr-pending)');
+  await forYou(pg, 'morning'); // PLAN 248: a card of the For you stack
   await mr.locator('.mr-head').click(); await mr.locator('.mr-row').first().click(); await pg.waitForTimeout(150);
   await mr.getByRole('button', { name: "For me it's the opposite" }).click();
   await mr.locator('.ask-reply:not(.typing)').waitFor({ timeout: 5000 }).catch(() => {});

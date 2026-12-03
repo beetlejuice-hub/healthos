@@ -20,8 +20,9 @@ const { chromium, APP, OUT, handle, rate } = require('./harness.cjs');
 
   // 13:00 — the first check-in: top of Today, a tap per feeling.
   // PLAN 237: the log row moved up under your day; PLAN 243: the brief's rows sit under the icons, the check-in under both
-  const box = await pg.locator('#feel').boundingBox(), pad = await pg.locator('.t2-status').boundingBox(), brief = await pg.locator('.brief').boundingBox().catch(() => null);
-  check(`How now? sits under the brief and the tiles (y ${box && Math.round(box.y)}, tiles end ${pad && Math.round(pad.y + pad.height)})`, box && pad && box.y > pad.y && box.y - (pad.y + pad.height) < 600 && (!brief || brief.y < box.y));
+  // PLAN 248: under the tiles, For you (the brief first) after it
+  const box = await pg.locator('#feel').boundingBox(), pad = await pg.locator('.t2-status').boundingBox(), fy = await pg.locator('.fy').boundingBox().catch(() => null);
+  check(`How now? sits under the tiles, For you after it (y ${box && Math.round(box.y)}, tiles end ${pad && Math.round(pad.y + pad.height)})`, box && pad && box.y > pad.y && box.y - (pad.y + pad.height) < 600 && (!fy || fy.y > box.y));
   await rate(pg, 'mood', 4);
   await rate(pg, 'stress', 7);
   await pg.waitForTimeout(250);

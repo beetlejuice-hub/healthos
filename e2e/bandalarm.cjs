@@ -3,7 +3,7 @@
 // of Today, with when the newest data is from, and Reconnect — which opens Google's page; nothing on it closes it. The
 // app tells the Worker its clock (for the pushes' quiet hours). Connected, newest reading 14 h old: a quieter line, not
 // the red one. Control: connected and fresh — neither. 320 px fits.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -37,14 +37,21 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await alarm.waitFor({ timeout: 10000 }).catch(() => {});
   const text = (await alarm.innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(`broken: a red line on Today — disconnected, the newest data's time, Reconnect (${text})`, /^Your band is disconnected Google stopped sending your Fitbit's data — the newest is from Wed 4 Nov 07:40\. Nothing new comes in until you reconnect; within 7 days the gap fills back in\. Reconnect$/.test(text));
-  const top = await pg.evaluate(() => { const h = document.querySelector('.t2-head'), a = document.querySelector('.band-alarm'); return !!h && !!a && h.nextElementSibling === a; });
-  check('…at the top, right under the heading', top);
+  // PLAN 248: it can't wait, so it's the For you card on show, before anything else, tagged in red
+  const tagEl = pg.locator('.fy-tag');
+  check(`…first in For you, whatever else is there (${await tagEl.innerText().catch(() => '')})`, await pg.locator('.fy-item[data-current][data-key="band"] .band-alarm').count() === 1 && await tagEl.innerText() === 'Your band');
   check(`…nothing on it closes it (buttons: ${JSON.stringify(await alarm.getByRole('button').allInnerTexts())})`, JSON.stringify(await alarm.getByRole('button').allInnerTexts()) === '["Reconnect"]');
-  const bg = await alarm.evaluate((e) => getComputedStyle(e).backgroundColor);
+  const bg = await pg.locator('.fy-deck').evaluate((e) => getComputedStyle(e).backgroundColor); // the card goes red
   check(`…red (${bg})`, /rgb\((\d+), (\d+), (\d+)\)/.test(bg) && (([, r, g]) => +r > +g * 2)(bg.match(/rgb\((\d+), (\d+), (\d+)\)/)));
   check(`the app tells the Worker its clock (${JSON.stringify([...new Set(calls.map((c) => c.tz))])})`, calls.length > 0 && calls.every((c) => /^-?\d+$/.test(c.tz || '')));
   check(`320: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 320);
   await alarm.screenshot({ path: OUT + 'bandalarm.png' });
+  // Later moves past it like any card (it stays in the cycle, no longer pulled to the front)
+  if (await pg.locator('.fy-skip').count()) {
+    await pg.locator('.fy-skip').click(); await pg.waitForTimeout(150);
+    check(`…Later moves on from it (${await pg.locator('.fy-item[data-current]').getAttribute('data-key')})`, await pg.locator('.fy-item[data-current]').getAttribute('data-key') !== 'band' && await pg.locator('.fy-item[data-key="band"] .band-alarm').count() === 1);
+  }
+  await forYou(pg, 'band');
   await Promise.all([pg.waitForURL(/accounts\.google\.com/, { timeout: 8000 }).catch(() => {}), alarm.getByRole('button', { name: 'Reconnect' }).click()]);
   check(`Reconnect opens Google's page (${pg.url().slice(0, 60)})`, /^https:\/\/accounts\.google\.com\//.test(pg.url()) && calls.some((c) => c.op === 'start'));
 

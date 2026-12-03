@@ -3772,30 +3772,9 @@ span.yd-pd { cursor: default; }
 .t3 .tt-row:hover, .t3 .tt-row:focus-visible { background: #ffffff18; }
 
 /* the day as a ribbon: tap it for the calendar */
-.t3-strip { all: unset; cursor: pointer; display: grid; gap: 4px; }
-.t3-strip:focus-visible .t3-rib { box-shadow: 0 0 0 2px var(--c-ink-2); }
-.t3-rib { position: relative; display: block; height: 34px; border-radius: 10px; background: var(--c-card); overflow: hidden; }
-.t3-rib i { position: absolute; top: 6px; bottom: 6px; border-radius: 5px; background: var(--c); }
-.t3-rib i.dn { opacity: .9; }
-.t3-rib i.rn { box-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
-.t3-rib i.pl { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); opacity: .8; }
-.t3-rib i.ms { background: color-mix(in srgb, var(--miss) 30%, transparent); box-shadow: inset 0 0 0 1.5px var(--miss); }
-.t3-rib i.gp { top: 0; bottom: 0; border-radius: 0; background: repeating-linear-gradient(135deg, #ffffff22 0 3px, transparent 3px 7px); }
-.t3-rib i.nw { top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--now); box-shadow: 0 0 8px var(--now); }
-.t3-ribt { position: relative; display: block; height: 13px; font: 600 11px var(--f-bar), var(--f-sans); color: var(--c-dim); font-variant-numeric: tabular-nums; }
-.t3-ribt span { position: absolute; top: 0; transform: translateX(-50%); }
-.t3-ribt span:first-child { transform: none; }
-.t3-ribt span:last-child:not(:first-child) { transform: translateX(-100%); }
 .t3 .t3-day .yd-past { margin-top: -2px; }
 
 /* the next few blocks, one line each */
-.t3-next { display: grid; }
-.t3-nx { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; font-weight: 600; color: var(--c-ink); }
-.t3-nx + .t3-nx { border-top: 1px solid #ffffff08; }
-.t3-nx time { flex: none; width: 42px; font-size: 13px; font-weight: 600; color: var(--c-ink-2); font-variant-numeric: tabular-nums; }
-.t3-nx span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.t3-nx small { flex: none; font-size: 12.5px; font-weight: 500; color: var(--c-dim); }
-.t3-calbtn { justify-self: start; margin-top: -2px; }
 
 /* the gap question */
 .t3-gap { display: grid; gap: 9px; padding: 12px; border-radius: 16px; background: repeating-linear-gradient(135deg, #ffffff05 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px #ffffff14; }
@@ -3837,20 +3816,13 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 
 /* "Needs you": one row shape */
 .t3-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 2px 0; }
-.t3-row + .t3-row, .t3-needs .brief + .t3-row { border-top: 1px solid #ffffff08; }
+.t3-row + .t3-row { border-top: 1px solid #ffffff08; }
 .t3-row .t3-dot { align-self: center; }
 .t3-tx { flex: 1; min-width: 0; }
 .t3-tx b { display: block; font-size: 15.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t3-tx small { display: block; font-size: 13px; color: var(--c-ink-2); line-height: 1.3; }
 .t3-acts { flex: none; display: flex; gap: 6px; }
-.t3 .t3-acts .pill-btn, .t3-needs .brief-row .pill-btn { min-height: 32px; height: 32px; padding: 0 13px; font: 700 13.5px var(--f-bar), var(--f-sans); border-radius: 999px; }
-.t3-needs .brief { display: contents; }
-.t3-needs .brief-now { border-top: 0; }
-.t3-needs .brief-row { padding: 0; min-height: 48px; }
-.t3-needs .brief-row + .brief-row { margin-top: 0; border-top: 1px solid #ffffff08; }
-.t3-needs .noticed-line { margin: 0; padding: 10px 12px; border-radius: 14px; }
-.t3-needs:not(:has(.t3-row, .brief-row, .noticed-line, .brief-say)) { display: none; }
-.t3-reads:empty { display: none; }
+.t3 .t3-acts .pill-btn, .fy .brief-row .pill-btn { min-height: 32px; height: 32px; padding: 0 13px; font: 700 13.5px var(--f-bar), var(--f-sans); border-radius: 999px; }
 
 /* "How you are": one row of cells, a tap opens that one slider */
 .t3 .t3-feel { gap: 10px; }
@@ -3878,17 +3850,127 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .t3-night .bodywatch { padding: 12px 14px; border-radius: 16px; }
 .t3-night:not(:has(.t2-bn, .bodywatch, [data-fold], .t2-body > *)) { display: none; }
 .t3 .t3-sec.t2-status { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 4px 0 0; padding: 14px 2px 4px; background: none; }
-.t3-needs .brief-row { grid-template-columns: 9px minmax(0, 1fr) auto; gap: 12px; }
-.t3-needs .brief-row::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--c-dim); }
-.t3-needs .brief-row[data-row="stack"]::before { background: var(--supp); }
-.t3-needs .brief-row[data-row="workout"]::before { background: var(--gym); }
-.t3-needs .brief-row[data-row="story"]::before { background: var(--mood); }
-.t3-needs .brief-row b { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t3-needs .brief-row span:not(.brief-acts) { display: block; font-size: 13px; line-height: 1.3; }
-.t3-needs .brief-row > div { min-width: 0; }
-.t3, .t3-sec, .t3 .t3-sec.yd-col, .t3-next, .t3-gap, .t3 .t3-hero { grid-template-columns: minmax(0, 1fr); }
+.t3, .t3-sec, .t3 .t3-sec.yd-col, .t3-gap, .t3 .t3-hero { grid-template-columns: minmax(0, 1fr); }
 .t3 .t3-hero .dv-ask { padding: 12px; border-radius: 16px; background: #00000030; }
 .t3 .t3-hero .dv-faces button { background: #ffffff0d; min-height: 54px; }
 .t3 .t3-day .yd-fold { min-height: 32px; align-items: center; padding: 0 4px; font: 600 13.5px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink-2); }
 .t3 .t3-day .yd-fold span { font-size: 13px; }
 .t3 .t3-day .yd-ahead { margin-top: -8px; }
+
+/* ------------------------------------------------------------------ PLAN 248: Today, calmer (prototypes/today-calm.html)
+   owner, 3 Dec: "a million stuff staring at me … put all questions or stuff to see in one place where i can check one after
+   another", "remove the day line", the calendar "hiding behind a small text … make it more visible", "more friendly or
+   modern, smoother". Sections are soft cards (rounder, sentence-case heads, more air); the day is a real bar that opens
+   to the calendar; everything to see or answer is one stack, a card at a time. */
+.t3 { gap: 12px; --t3-ease: cubic-bezier(.2, .8, .2, 1); }
+.t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 > .fy, .t3 > .notice-box { margin-top: 0; padding: 16px; border: 0; border-radius: 24px; background: var(--c-card);
+  box-shadow: inset 0 1px 0 #ffffff08, 0 8px 24px #0005; }
+.t3-lab, .t3 > .fy .fy-k, .t3 > .notice-box > h3 { font: 600 15px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink); }
+.t3-lab span, .t3 > .fy .fy-k span { font: 500 13px var(--f-bar), var(--f-sans); color: var(--c-dim); }
+.t3 > .notice-box > h3 span { font-size: 13px; color: var(--c-dim); }
+.t3 .t3-tile, .t3 .t3-cells button { background: var(--c-card-2); border-radius: 16px; transition: transform .15s var(--t3-ease), background .2s; }
+.t3 .t3-tile:active, .t3 .t3-cells button:active, .t3-calbar:active, .t3-pill:active, .fy-foot button:active { transform: scale(.97); }
+.t3 .t3-sofar .t3-tile { padding: 10px 9px 9px; }
+.t3 .t3-plus { border-radius: 0 16px 0 12px; }
+.t3-night .t2-bn { background: var(--c-card-2); }
+/* the feelings: a week's line under each */
+.t3-cells button { height: auto; min-height: 58px; padding: 7px 4px 6px; }
+.t3-spark { display: block; width: 100%; max-width: 46px; height: 12px; margin-top: 2px; color: var(--c); opacity: .75; }
+
+/* the day: a bar you can't miss — a date tile ringed by how much of the day is done, what's next, a chevron */
+.t3 .t3-cal { padding: 0; gap: 0; overflow: hidden; }
+.t3-calbar { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 14px;
+  transition: transform .15s var(--t3-ease); }
+.t3-calbar:focus-visible { box-shadow: inset 0 0 0 2px var(--c-ink-2); border-radius: 24px; }
+.t3-calic { position: relative; flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.t3-calic svg { position: absolute; inset: 0; }
+.t3-calic > span { position: relative; display: grid; justify-items: center; line-height: 1; }
+.t3-calic small { font: 700 8.5px var(--f-bar), var(--f-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--c-ink-2); }
+.t3-calic b { font: 700 17px/1 var(--f-bar), var(--f-sans); color: var(--c-ink); margin-top: 1px; }
+.t3-calw { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.t3-calw b { font: 600 16px var(--f-bar), var(--f-sans); color: var(--c-ink); }
+.t3-calw small { font-size: 13px; color: var(--c-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t3-calw small [data-miss] { color: var(--miss); }
+.t3-chev { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--c-card-2); color: var(--c-ink-2); transition: transform .3s var(--t3-ease); }
+.t3-cal.open .t3-chev { transform: rotate(180deg); color: var(--c-ink); }
+.t3-cal > :not(.t3-calbar) { margin: 0 14px 14px; }
+.t3-calbody { display: grid; gap: 10px; min-width: 0; animation: t3-open .35s var(--t3-ease) both; }
+@keyframes t3-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.t3 .t3-cal .yd-line-add { display: flex; gap: 6px; margin: 0; }
+.t3-pill { all: unset; cursor: pointer; box-sizing: border-box; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: var(--c-card-2);
+  font: 600 13.5px var(--f-bar), var(--f-sans); color: var(--c-ink-2); transition: transform .15s var(--t3-ease), background .2s; }
+.t3-pill:hover, .t3-pill:focus-visible, .t3-pill[aria-expanded="true"] { background: #33373d; color: var(--c-ink); }
+
+/* the stack: one card on show, the next ones peeking under it; a coloured tag says what kind it is */
+.t3 > .fy { gap: 12px; }
+.fy-dots { gap: 4px; align-items: center; }
+.fy-dots i { width: 7px; height: 7px; background: #ffffff1f; transition: background .3s, width .3s var(--t3-ease, ease); }
+.fy-dots i[data-on] { width: 18px; border-radius: 4px; background: var(--now, #f6c35b); }
+.fy-dots i[data-done] { background: color-mix(in srgb, var(--ok) 60%, transparent); }
+.fy-deck { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; padding: 14px; border-radius: 20px; background: var(--c-card-2); }
+.fy-deck[hidden] { display: none; }
+.fy-deck[data-more] { margin-bottom: 10px; }
+.fy-deck[data-more]::before, .fy-deck[data-more="2"]::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 20px;
+  background: var(--c-card-2); transform: translateY(8px) scale(.95); opacity: .55; transform-origin: 50% 100%; }
+.fy-deck[data-more="2"]::after { transform: translateY(16px) scale(.9); opacity: .28; }
+.t3 > .fy { isolation: isolate; }
+.fy-tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 12px var(--f-bar), var(--f-sans);
+  background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); animation: fy-in .4s var(--t3-ease, ease) both; }
+.fy-tag i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.fy-items { min-width: 0; }
+.fy-item[data-current] { animation: fy-in .4s var(--t3-ease, ease) both; }
+@keyframes fy-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.fy-foot { border-top: 0; padding-top: 2px; align-items: center; }
+.fy-foot .fy-next { text-align: left; font-size: 12.5px; color: var(--c-dim); }
+.fy-back { all: unset; cursor: pointer; flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #ffffff0d; color: var(--c-ink-2); font-size: 17px; }
+.fy-foot .fy-skip { all: unset; cursor: pointer; padding: 6px 4px; font: 600 13.5px var(--f-bar), var(--f-sans); color: var(--c-ink-2); text-decoration: none; }
+.fy-done { all: unset; cursor: pointer; padding: 8px 14px; border-radius: 12px; background: #ffffff14; font: 600 13.5px var(--f-bar), var(--f-sans); color: var(--c-ink); }
+.fy-back:hover, .fy-skip:hover, .fy-done:hover { color: var(--c-ink); }
+.fy-clear { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+.fy-clear > i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); animation: fy-pop .5s var(--t3-ease, ease) both; }
+.fy-clear span { display: grid; gap: 2px; } .fy-clear b { font: 600 16px var(--f-bar), var(--f-sans); } .fy-clear small { font-size: 13px; color: var(--c-ink-2); }
+@keyframes fy-pop { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.fy-reads { font-size: 12.5px; color: var(--c-dim); }
+/* in the stack, a card's own frame goes: the deck is the frame */
+.fy-deck .noticed-line, .fy-deck .band-alarm { margin: 0; padding: 0; background: none; box-shadow: none; border: 0; }
+/* a band that stopped can't wait: in front, and the card goes red while it's on show (it was the red line at the top) */
+.fy-deck:has(> .fy-items > .fy-item[data-current][data-key="band"]) { background: #5c1f1c; box-shadow: inset 0 0 0 2px #ef7d6d; }
+@media (max-width: 359px) { .fy-deck { padding: 10px; } .t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 > .fy, .t3 > .notice-box { padding: 14px; } }
+.fy-deck .t2-body, .fy-deck .bodywatch { padding: 0; background: none; border-radius: 0; }
+.fy-deck .t2-bn { background: var(--c-card); }
+.fy-deck .t3-gap { padding: 0; background: none; box-shadow: none; }
+.fy-deck .brief-row { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 0; min-height: 44px; }
+.fy-deck .brief-row + .brief-row { border-top: 1px solid #ffffff0a; }
+.fy-deck .brief-row b { font-size: 15.5px; }
+.fy-deck .brief-row span:not(.brief-acts) { display: block; font-size: 13px; line-height: 1.3; }
+.caf-curve { display: block; margin-top: 8px; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { .fy-item[data-current], .fy-tag, .fy-clear > i, .t3-calbody { animation: none; } }
+
+
+/* PLAN 248: the AI tab's "What I've learned about you" — newest first, three open, the rest by month */
+.learned { display: grid; gap: 6px; padding: 16px; border-radius: 24px; }
+.app .card.learned .lr-h { margin: 0 0 4px; font: 600 16px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink); display: flex; gap: 8px; align-items: baseline; }
+.app .card.learned .lr-h span { font-size: 13px; font-weight: 500; color: var(--c-dim); flex: none !important; min-width: 0 !important; }
+.lr-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.lr-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 0; border-top: 1px solid #ffffff0d; }
+.lr-list > .lr-item:first-child { border-top: 0; padding-top: 4px; }
+.lr-ic { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.lr-tx { display: grid; gap: 3px; min-width: 0; }
+.lr-tx > b { font-size: 14.5px; font-weight: 600; line-height: 1.35; color: var(--c-ink); }
+.lr-tx > small { font-size: 12.5px; color: var(--c-dim); }
+.lr-new { display: inline-block; margin-right: 7px; padding: 1px 5px; border-radius: 6px; background: var(--now, #f6c35b); color: #111; font: 700 10px/1.4 var(--f-bar), var(--f-sans); letter-spacing: .06em; text-transform: uppercase; vertical-align: 2px; }
+.lr-x { all: unset; cursor: pointer; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--c-dim); font-size: 12px; }
+.lr-x:hover, .lr-x:focus-visible { background: #ffffff10; color: var(--c-ink); }
+.lr-bars { display: grid; gap: 4px; margin-top: 5px; padding: 8px 10px; border-radius: 12px; background: #ffffff07; }
+.lr-bar { display: grid; grid-template-columns: 74px minmax(0, 1fr) 34px; gap: 8px; align-items: center; font-size: 12px; color: var(--c-ink-2); }
+.lr-bar em { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr-bar i { display: block; height: 7px; border-radius: 4px; background: #ffffff26; }
+.lr-bar[data-hi] i { background: var(--c); }
+.lr-bar b { text-align: right; font-weight: 600; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.lr-bars > small { font-size: 11px; color: var(--c-dim); }
+.lr-more { border-top: 1px solid #ffffff0d; }
+.lr-more summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; padding: 12px 0 2px; font-size: 14px; color: var(--c-ink-2); }
+.lr-more summary::-webkit-details-marker { display: none; }
+.lr-more summary::after { content: "›"; transform: rotate(90deg); transition: transform .3s; }
+.lr-more[open] summary::after { transform: rotate(-90deg); }
+.lr-mo { margin: 12px 0 0; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }

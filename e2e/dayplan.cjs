@@ -3,7 +3,7 @@
 // 08:00 call is fixed (an event: never missed); Email Anna was left planned yesterday and an errand on Sunday (the
 // rollover); a habit's copy from yesterday isn't (tomorrow has its own). Reminders: rent is due, the dentist is at 15:00,
 // oats on Thursday. + Plan makes a reminder for tomorrow and a block on Saturday; Coming up shows the week.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -53,7 +53,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
   await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.yd-pm'); await pg.waitForTimeout(400);
+  await pg.goto(APP + '#today'); await pg.locator('.t3-calbar').click(); // PLAN 248: the day's bar opens the calendar, missed ones in it
+  await pg.waitForSelector('.yd-pm'); await pg.waitForTimeout(400);
   const it = (id) => items.find((x) => x.id === id), rm = (id) => reminders.find((x) => x.id === id);
   // PLAN 243: missed sit in red on "Behind you"; a tap opens the edit sheet with Do it now / I did it / Drop and Tomorrow
   const miss = pg.locator('.yd-past'), sheet = pg.locator('section.es');
@@ -82,6 +83,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('…and Missed is gone', await pg.locator('.yd-pm').count() === 0);
 
   // reminders: due rent and the dentist later today; ticked, moved
+  await forYou(pg, 'reminders'); // PLAN 248: today's reminders are a For you card
   const rem = pg.locator('.yd-rem');
   check(`Reminders: rent and the dentist at 15:00 (${(await rem.innerText()).replace(/\s+/g, ' ')})`, JSON.stringify(await rem.locator('b').allInnerTexts()) === '["Pay rent","Dentist"]' && /today · 15:00/.test(await rem.innerText()));
   const pushes = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.remind') || '[]'));

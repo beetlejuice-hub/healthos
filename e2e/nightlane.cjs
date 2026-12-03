@@ -2,7 +2,7 @@
 // weekly deep dive was due too, went first, and the night read waited behind it — minutes — with nothing on Today saying
 // so. Now: the night read is asked for while the deep dive is still going (the reads have their own line); while it's
 // written Today says so; when it fails, why and Try again; Try again brings it. The fake deep dive takes 8 s.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-10-22T23:47:00').getTime(), KEY = 'healthos.v1:u-test', H = 3_600_000;
 const NIGHT = { summary: 'A calm day — dinner at 19:45, one coffee.', happened: [], notes: '', change: [], remember: [], items: [] };
@@ -47,11 +47,13 @@ const DIVE = { topic: 'Does a late dinner cost you sleep?', why: 'w', yourData: 
   check(`while it's written, Today says so (${w})`, /^your day, read back writing it now…$/i.test(w));
   for (let i = 0; i < 40 && (await state()) !== 'failed'; i++) await pg.waitForTimeout(100);
   const f = (await note.count()) ? (await note.innerText()).replace(/\s+/g, ' ') : '';
-  check(`when it fails: why, when it tries again, Try again (${f})`, /didn't come through\. The AI service failed \(500\)\. Trying again at 23:49\. Try again$/i.test(f));
+  check(`when it fails: why, when it tries again, Try again (${f})`, /didn't come through\. The AI service failed \(500\)\. Trying again at 23:49\. ?Try again$/i.test(f));
+  await forYou(pg, 'readwait'); // PLAN 248: a card of the For you stack
   await note.evaluate((e) => e.scrollIntoView({ block: 'center' })).catch(() => {});
   await note.screenshot({ path: OUT + 'nightlane-failed.png' }).catch(() => {});
   await note.getByRole('button', { name: 'Try again' }).click({ timeout: 2000 }).catch(() => {});
-  await pg.waitForSelector('section.night:not(.mr-pending)', { timeout: 6000 }).catch(() => {});
+  await pg.waitForSelector('section.night:not(.mr-pending)', { state: 'attached', timeout: 6000 }).catch(() => {});
+  await forYou(pg, '.night:not(.mr-pending)'); // PLAN 248: the read is a card of the For you stack
   const card = (await pg.locator('section.night').count()) ? await pg.locator('section.night').innerText() : '';
   check(`Try again brings it (${card.split('\n').slice(0, 3).join(' · ')})`, /A calm day/.test(card) && await note.count() === 0);
   console.log('errors:', JSON.stringify(errs));

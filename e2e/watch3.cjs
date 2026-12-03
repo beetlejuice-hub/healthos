@@ -5,7 +5,7 @@
 // the walk timer and puts the offer away; the walk ends 15:40, and at 16:15 its question is there. Controls: energy 6 →
 // no offer; "Not now" puts it away. A creatine watch that ran its 14 days: "Watching · done" says what it showed;
 // "Two more weeks" makes it run again; a coffee watch's "End it" keeps it in the list with what it showed, off Today.
-const { chromium, APP, OUT, handle, forYou, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, forYou, fyKeys, tables } = require('./harness.cjs');
 
 const KEY = 'healthos.v1:u-test', T = (d, hm) => new Date(`${d}T${hm}:00`).getTime();
 const day = (k) => { const x = new Date('2026-10-29T12:00:00'); x.setDate(x.getDate() - k); return x.toISOString().slice(0, 10); };
@@ -50,7 +50,7 @@ function world() {
 
   // 15:10: energy 3 → your own fix
   let { ctx, pg, st } = await open(T('2026-10-29', '15:10'), [low]);
-  const first = await pg.locator('.fy-item[data-current]').getAttribute('data-key');
+  const first = (await fyKeys(pg)).filter((k) => k !== 'brief')[0]; await forYou(pg, 'watchoffer'); // PLAN 248: after the brief
   const offer = pg.locator('.watchoffer');
   const txt = (await offer.innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(`For you leads with it (${first})`, first === 'watchoffer');
@@ -73,7 +73,7 @@ function world() {
   check('control: energy 6 → no offer', await pg.locator('.watchoffer').count() === 0);
   await ctx.close();
   ({ ctx, pg, st } = await open(T('2026-10-29', '15:10'), [low]));
-  await pg.locator('.watchoffer').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(200);
+  await forYou(pg, 'watchoffer'); await pg.locator('.watchoffer').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(200);
   check('"Not now" puts it away', await pg.locator('.watchoffer').count() === 0 && (await st()).entries.some((e) => e.key === 'watchtry:wk' && e.answer === 'not now'));
 
   // what a finished watch showed

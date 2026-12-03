@@ -31,7 +31,7 @@ const READ = (at) => ({ day: '2026-10-29', at, greeting: 'Morning! 7 h last nigh
   let { ctx, pg } = await open('11:50', '08:00');
   check('11:50: the morning read is in For you', await forYou(pg, 'morning'));
   await later(pg, '12:05');
-  check(`12:05: out of the cycle, under "Done today" (${await doneToday(pg)})`, !(await forYou(pg, 'morning')) && /Done today: morning read ›/.test(await doneToday(pg)));
+  check(`12:05: out of the cycle, under "Done today" (${await doneToday(pg)})`, !(await forYou(pg, 'morning')) && /Read today: morning read ›/.test(await doneToday(pg)));
   await pg.locator('.fy-reads').getByRole('button', { name: 'morning read ›' }).click(); await pg.waitForTimeout(200);
   check('a tap brings it back, on show', await pg.locator('.fy-item[data-current]').getAttribute('data-key') === 'morning');
   await later(pg, '12:20');

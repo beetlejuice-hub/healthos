@@ -5,6 +5,7 @@
  */
 
 import { withBand, withHealth } from "../lib/daysband";
+import { Learned } from "./Learned";
 import { NewInData } from "./NewInData";
 import { healthNow } from "../lib/health-client";
 import { SourceLink } from "./SourceLink";
@@ -623,6 +624,7 @@ export function AiScreen() {
   return (
     <div className="calm ai-screen">
       <div className="head"><span>Your AI</span><a href="#settings">Settings</a></div>
+      <Learned />
       {earlier.length > 0 && <div className="chat chat-earlier">
         <details className="ai-earlier">
           <summary><b>Earlier</b> · {earlier.length} day{earlier.length > 1 ? "s" : ""} · {nEarlier} message{nEarlier > 1 ? "s" : ""}<span> · since {dayLabel(atMinute(earlier[0].day, 720)).replace(/^\w+ /, "")}</span></summary>
@@ -655,7 +657,6 @@ export function AiScreen() {
         <input value={text} placeholder="Ask…" aria-label="Message the AI" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(text); }} />
         <button type="button" className="pill-btn pri" disabled={!text.trim() || !on || busy > 0} onClick={() => void send(text)}>Send</button>
       </div>
-      {ai.memory.length > 0 && <p className="note">I remember {ai.memory.length} thing{ai.memory.length > 1 ? "s" : ""} about you — see or delete them in <a href="#settings">Settings → AI</a>.</p>}
     </div>
   );
 }

@@ -49,7 +49,8 @@ import { extrasOn } from "../lib/supplog";
 import { CatchUp } from "../components/CatchUp";
 import { UsualPicker, useStackCount } from "../components/TodayParts";
 import { BodyNow } from "../components/HomeParts";
-import { NeedRow, Sec, SoFar, type Tile } from "../components/TodayOne";
+import { NeedRow, SoFar, type Tile } from "../components/TodayOne";
+import type { Rec as RecLine } from "../components/TodayTop";
 import { STEPS_GOAL } from "../lib/startnext";
 import { FoodDay } from "../components/FoodDay";
 import { momentOf } from "../lib/moment";
@@ -237,34 +238,41 @@ export function Today() {
       : { id: "stack", label: "Stack", val: 0, text: "–", say: "not set up", color: "var(--supp)", plus: { aria: "Stack: set it up", on: () => go("log", "stack") } },
   ];
   const rest = moment === "evening" ? restDay(s.templates, s.workouts, now) : null;
-  const lastNight = <Sec label="Last night" className="t3-night"><BodyNow now={now} /><BodyWatch now={now} /></Sec>;
+  const lastNight: Ask = { key: "lastnight", name: "last night", read: true, node: <><BodyNow now={now} /><BodyWatch now={now} /></> };
+  // PLAN 248 (owner, 3 Dec: "put all questions or stuff to see in one place where i can check one after another"): what
+  // used to sit in "Needs you", the reads' status, last night and tonight all go in the one For you stack — a band that
+  // stopped and a workout left running jump the queue; logging (the tiles, How you are, notes) stays on the page
+  const stackOf = (recLines: RecLine[], dayAsks: Ask[]): Ask[] => [
+    { key: "band", name: "your band", node: <BandAlarm now={now} />, urgent: true },
+    { key: "workout", name: "the workout running", node: <WorkoutRunning now={now} />, urgent: true },
+    { key: "brief", name: "now", node: <Brief quiet noFeel now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} /> },
+    ...(moment === "morning" ? [lastNight] : []),
+    ...dayAsks,
+    ...recLines.map((r): Ask => ({ key: `rec:${r.id}`, name: r.id === "coffee" ? "coffee cut-off" : r.title.toLowerCase(), node: <>
+      <NeedRow k={r.id} color={r.color} title={r.title} sub={r.sub}>{r.act && <button type="button" className="pill-btn" onClick={r.act.on}>{r.act.label}</button>}</NeedRow>
+      {r.id === "coffee" && cafWindow != null && <CafCurve doses={doses} now={now} bed={bed} cut={quarterDown(cafWindow)} halfLife={s.settings.halfLifeMin} />}
+    </> })),
+    { key: "rest", name: "rest day", node: rest && <NeedRow k="rest" color="var(--ok)" title="Rest day" sub={rest.toLowerCase()} /> },
+    // a read not written yet says where it is (being written, didn't come and why)
+    { key: "readwait", name: "the read", read: true, node: <>{!mrShown && <MorningRead />}{!nrShown && <NightRead />}</> },
+    ...asks,
+    { key: "tonight", name: "tonight", read: true, node: moment === "evening" && <Tonight now={now} /> },
+    ...(moment !== "morning" ? [lastNight] : []),
+  ];
   return (
     <div className="calm today2 t3">
       <div className="t2-head">
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
         <span className="t2-links"><a href="#journal" className="t2-journal" aria-label="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6" /></svg>Journal</a><a href="#settings">Settings</a></span>
       </div>
-      <BandAlarm now={now} />
-      <YourDay now={now} recs={cafRecs} after={(recLines) => <>
-        {moment === "morning" && lastNight}
+      <YourDay now={now} recs={cafRecs} after={(recLines, dayAsks) => <>
         <SoFar tiles={tiles} nowMin={nowMin} wakeMin={woke ? Math.round((woke.end - dayStart) / MIN) : undefined} bedMin={s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute} opened={opened} onTile={tile} />
         {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
         {opened === "stack" && <Stack now={now} onClose={close} />}
         {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
         {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
-        {/* what needs you: the stack that's due, a workout running or up next, the habit to fit in, the coffee cut-off */}
-        <Sec label="Needs you" className="t3-needs">
-          <WorkoutRunning now={now} />
-          <Brief quiet noFeel now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} />
-          {recLines.map((r) => <NeedRow key={r.id} k={r.id} color={r.color} title={r.title} sub={r.sub}>{r.act && <button type="button" className="pill-btn" onClick={r.act.on}>{r.act.label}</button>}</NeedRow>)}
-          {rest && <NeedRow k="rest" color="var(--ok)" title="Rest day" sub={rest.toLowerCase()} />}
-        </Sec>
-        {/* a read not shown yet says where it is (being written, didn't come and why); shown, it's in "For you" */}
-        <div className="t3-reads">{!mrShown && <MorningRead />}{!nrShown && <NightRead />}</div>
-        <ForYou asks={asks} day={day} />
         <HowNow now={now} lean />
-        {moment === "evening" && <Tonight now={now} />}
-        {moment !== "morning" && lastNight}
+        <ForYou asks={stackOf(recLines, dayAsks)} day={day} />
       </>} />
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
       {storyOpen && story.length >= 2 && <WeekStory cards={story} onClose={() => { setStoryOpen(false); if (location.hash === "#today/story") history.replaceState(null, "", "#today"); }} />}
@@ -495,6 +503,35 @@ export function Stack({ now, onClose }: { now: number; onClose: () => void }) {
       <SuppQuick now={now} />
       {supps.length === 0 && !aside.length && <p className="note">No supplements set up. Add your stack in Log → Stack.</p>}
     </FoldCard>
+  );
+}
+
+/**
+ * The coffee cut-off, drawn (PLAN 248; owner, 3 Dec: "i really like graphs and data"): what's in you from now to bed,
+ * the 30 mg line it has to be under by then, and the last time one more coffee still gets there.
+ */
+function CafCurve({ doses, now, bed, cut, halfLife }: { doses: { at: number; mg: number }[]; now: number; bed: number; cut: number; halfLife: number }) {
+  const t0 = now - 2 * 60 * MIN, t1 = bed + 30 * MIN, W = 300, H = 74, pl = 4, pr = 4, pt = 12, pb = 14;
+  const blood = (t: number) => bloodMg(doses.filter((d) => d.at <= now), t, halfLife);
+  const ts = Array.from({ length: 61 }, (_, i) => t0 + ((t1 - t0) * i) / 60);
+  const max = Math.max(CAF_SLEEP.lowBelowMg * 2.2, ...ts.map(blood)) * 1.1;
+  const x = (t: number) => pl + ((t - t0) / (t1 - t0)) * (W - pl - pr), y = (mg: number) => pt + (1 - mg / max) * (H - pt - pb);
+  const line = (a: number, b: number) => ts.filter((t) => t >= a && t <= b).map((t) => `${x(t).toFixed(1)},${y(blood(t)).toFixed(1)}`).join(" ");
+  const bedMg = Math.round(blood(bed));
+  return (
+    <svg className="caf-curve" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Caffeine from now to bed: about ${bedMg} mg at ${clock(bed)}; one more by ${clock(cut)} keeps it under ${CAF_SLEEP.lowBelowMg} mg`}>
+      <rect x={x(cut)} y={pt - 6} width={Math.max(0, x(bed) - x(cut))} height={H - pt - pb + 6} rx="6" fill="var(--caf)" fillOpacity=".07" />
+      <line x1={pl} x2={W - pr} y1={y(CAF_SLEEP.lowBelowMg)} y2={y(CAF_SLEEP.lowBelowMg)} stroke="var(--caf)" strokeOpacity=".45" strokeDasharray="2 3" />
+      <text x={W - pr} y={y(CAF_SLEEP.lowBelowMg) - 3} textAnchor="end" fontSize="8.5" fill="var(--c-dim)">{CAF_SLEEP.lowBelowMg} mg</text>
+      <polygon points={`${x(t0)},${y(0)} ${line(t0, now)} ${x(now)},${y(0)}`} fill="var(--caf)" fillOpacity=".16" />
+      <polyline points={line(t0, now)} fill="none" stroke="var(--caf)" strokeWidth="2" strokeLinecap="round" />
+      <polyline points={line(now, t1)} fill="none" stroke="var(--caf)" strokeWidth="1.6" strokeDasharray="3 3" strokeOpacity=".7" />
+      <circle cx={x(now)} cy={y(blood(now))} r="3.2" fill="var(--caf)" />
+      <line x1={x(cut)} x2={x(cut)} y1={pt - 6} y2={y(0)} stroke="var(--caf)" strokeWidth="1.4" />
+      <text x={x(cut) + 4} y={pt + 1} fontSize="9" fontWeight="600" fill="var(--caf)">last one {clock(cut)}</text>
+      <circle cx={x(bed)} cy={y(blood(bed))} r="3" fill="var(--c-card)" stroke="var(--caf)" strokeWidth="1.5" />
+      {[[now, "now"], [bed, `bed ${clock(bed)}`]].map(([t, l]) => <text key={String(l)} x={Math.min(W - pr, Math.max(pl, x(t as number)))} y={H - 2} textAnchor={t === bed ? "end" : "middle"} fontSize="8.5" fill="var(--c-dim)">{l}</text>)}
+    </svg>
   );
 }
 

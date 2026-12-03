@@ -112,10 +112,10 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.clock.setFixedTime(new Date('2026-12-01T11:05:00')); await pg.waitForTimeout(100);
   await pg.locator('.dcard .dv-btns').first().getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
-  // the day under the card (PLAN 247): a ribbon and the next lines; a tap on the ribbon opens the calendar, with what's done
-  const folded = (await pg.locator('.t3-next .t3-nx span').allInnerTexts()).join(', ');
-  check(`the day, folded: the next ones as lines (${folded})`, /^Lunch, Evening walk/.test(folded) && await pg.locator('.dc').count() === 0 && await pg.locator('.t3-strip i.dn').count() >= 2);
-  await pg.locator('.t3-strip').click(); await pg.waitForTimeout(200);
+  // the day under the card (PLAN 248): a bar — what's done, what's next; a tap opens the calendar, with what's done
+  const folded = (await pg.locator('.t3-calw').innerText()).replace(/\s+/g, ' ');
+  check(`the day, folded: a bar, what's done and next (${folded})`, /3 done/.test(folded) && /next Deep work 11:05/.test(folded) && await pg.locator('.dc').count() === 0);
+  await pg.locator('.t3-calbar').click(); await pg.waitForTimeout(200);
   const line = await pg.locator('.yd-col').innerText();
   check(`the day, open: done behind you (deep work, walk, one more), lunch and the evening in the calendar (${line.replace(/\n/g, ' / ').slice(0, 160)})`, /✓ 1 more/.test(line) && /✓ Deep work/.test(line) && /✓ Walk/.test(line) && await pg.locator('.dc-b', { hasText: 'Lunch' }).count() === 1 && await pg.locator('.dc-b', { hasText: 'Evening walk' }).count() === 1);
   check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));

@@ -57,8 +57,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // behind: Thesis was due at 10:00
   const next = pg.getByRole('region', { name: 'Start next' }), due = (await next.innerText()).replace(/\s+/g, ' ');
   check(`behind: Thesis first in Start next, 10 min late (${due.slice(0, 80)})`, await next.locator('.tt-title').innerText() === 'Thesis' && /Late/.test(await next.locator('.tt-tag').innerText()) && /10 min late/.test(await next.locator('.tt-why').innerText()));
-  const lines = (await pg.locator('.t3-next .t3-nx span').allInnerTexts()).join(', ');
-  check(`the day under the card: a ribbon, then Walk, Lunch, Read as lines (${lines})`, lines === 'Walk, Lunch, Read' && await pg.locator('.t3-strip i.pl').count() >= 3);
+  const lines = (await pg.locator('.t3-calw').innerText()).replace(/\s+/g, ' ');
+  check(`the day under the card: a bar with what's next (${lines})`, /^Your day · \d+ blocks/.test(lines) && /next (Thesis|Walk) \d\d:\d\d/.test(lines));
   await pg.screenshot({ path: OUT + 'dayflow-due.png' });
 
   // start 10 min late: Walk (right after) moves; Lunch (room before it) stays
@@ -104,7 +104,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`Call the bank at 13:00 today; Lunch moves after it to 13:25 (${it('bank').day} ${it('bank').start_min}, lunch ${it('lunch').start_min})`, it('bank').day === D && it('bank').start_min === 780 && it('lunch').start_min === 805);
   check(`…and it says its time now (${(await said('Call the bank')).replace(/\s+/g, ' ').slice(0, 140)})`, /at 13:00/i.test(await said('Call the bank')));
 
-  // a plan with no time
+  // a plan with no time (PLAN 248: in the calendar, which the day's bar opens)
+  if (await pg.locator('.t3-calbar[aria-expanded="false"]').count()) await pg.locator('.t3-calbar').click();
   await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
   await pg.getByLabel('What to plan').fill('e2e errand');
   await pg.locator('.dv-planform .yd-loose').click();

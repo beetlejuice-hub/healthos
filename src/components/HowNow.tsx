@@ -35,6 +35,20 @@ const COLOR: Record<FeelKey, string> = { energy: "var(--gym)", mood: "var(--mood
 const SLEEP_WORDS = ["awful", "poor", "ok", "good", "great"];
 const sleepWord = (v: number) => SLEEP_WORDS[Math.min(4, Math.floor((v - 1) / 2))];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Each feeling's last 7 days, a day's mean each (null: not rated) — the cell's little line (PLAN 248; owner, 3 Dec: "i
+ * really like graphs and data"). */
+function week(entries: Entry[], k: FeelKey, now: number): (number | null)[] {
+  const days = Array.from({ length: 7 }, (_, i) => localDay(now - (6 - i) * 86_400_000));
+  const by = new Map<string, number[]>();
+  for (const e of entries) if (e.kind === "feel" && typeof e[k] === "number" && e.at > now - 8 * 86_400_000) { const d = localDay(e.at); by.set(d, [...(by.get(d) ?? []), e[k] as number]); }
+  return days.map((d) => { const v = by.get(d); return v ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+}
+function Spark({ vs }: { vs: (number | null)[] }) {
+  const pts = vs.map((v, i) => (v == null ? null : [2 + i * 9, 13 - ((v - 1) / 9) * 11] as const)).filter((p): p is readonly [number, number] => !!p);
+  if (pts.length < 2) return null;
+  return <svg className="t3-spark" viewBox="0 0 58 15" aria-hidden="true"><polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="1.9" fill="currentColor" /></svg>;
+}
 const signed = (d: number) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
 
 /**
@@ -185,10 +199,10 @@ export function HowNow({ now, always = false, lean = false }: { now: number; alw
             onClick={() => setCell(showSleep ? null : "sleep")} aria-label={`Last night's sleep${night?.rating != null ? `: ${night.rating} of 10${score ? ` · ${score.score}/100` : ""}` : ", not rated"}`}>
             <span>Sleep</span><b>{night?.rating ?? "–"}</b><small>{night?.rating != null ? (score ? `${score.score}/100` : sleepWord(night.rating)) : "rate it"}</small></button>}
           {FEEL_KEYS.map((k) => {
-            const v = open?.[k], ghost = v == null ? st[k].last?.v : undefined;
+            const v = open?.[k], ghost = v == null ? st[k].last?.v : undefined, wk = week(entries, k, Date.now());
             return <button key={k} type="button" data-feel={k} aria-pressed={cell === k} style={{ "--c": COLOR[k] } as CSSProperties} onClick={() => setCell(cell === k ? null : k)}
               aria-label={`${cap(k)}${v != null ? `: ${v}, ${wordOf(k, v)}` : ghost != null ? `, last ${ghost}` : ""}`}>
-              <span>{cap(k)}</span><b data-ghost={v == null && ghost != null || undefined}>{v ?? ghost ?? "–"}</b><small>{v != null ? wordOf(k, v) : ghost != null ? "last" : "tap"}</small></button>;
+              <span>{cap(k)}</span><b data-ghost={v == null && ghost != null || undefined}>{v ?? ghost ?? "–"}</b><small>{v != null ? wordOf(k, v) : ghost != null ? "last" : "tap"}</small><Spark vs={wk} /></button>;
           })}
         </div>
         {showSleep && sleepNode}

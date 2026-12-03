@@ -4,7 +4,7 @@
 // and one starting yesterday. Today: the card with 3 of 5 off, the 2nd morning, each against your usual, and the track
 // record: 3 times before, twice ill, once after a night out. Not a diagnosis; no "you should". Control: the same band
 // without today's episode — no body watch card. On a phone: fits.
-const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, tables, forYou } = require('./harness.cjs');
 
 const NOW = new Date('2026-11-11T09:00:00').getTime(), D = 864e5, KEY = 'healthos.v1:u-test', MIN = 60_000;
 const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -63,6 +63,7 @@ const day = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(
 
   let { ctx, pg } = await open(1280, true);
   const bw = pg.getByRole('region', { name: 'Body watch' });
+  await pg.waitForSelector('.fy-item[data-key="lastnight"] .bodywatch', { state: 'attached', timeout: 15000 }).catch(() => {}); await forYou(pg, 'lastnight'); // PLAN 248: last night is a For you card
   await bw.waitFor({ timeout: 15000 }).catch(() => {});
   const t = flat(await bw.innerText().catch(() => ''));
   check(`the card: 3 of 5 off, 2nd morning (${t.slice(0, 160)})`, await bw.getAttribute('data-off') === '3' && /3 of 5 off · 2nd morning/i.test(t) && /Your body looks like it's working on something — resting heart rate, HRV and skin temperature are off your usual, 2 mornings running\./.test(t));

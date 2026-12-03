@@ -116,6 +116,10 @@ async function forYou(pg, key) {
   }
   return false;
 }
+/** The asks For you has right now, in its order (PLAN 248: the brief — what to do now — leads the one stack). */
+async function fyKeys(pg) {
+  return pg.locator('.fy-item').evaluateAll((els) => els.filter((x) => x.childElementCount > 0 && (x.textContent || '').trim()).map((x) => x.dataset.key));
+}
 /** Insights → Findings shows each finding as a row that opens (PLAN 197): open them all, to read or use what's inside. */
 async function openFindings(pg) {
   for (let i = 0; i < 40; i++) {
@@ -124,4 +128,4 @@ async function openFindings(pg) {
     await shut.first().click(); await pg.waitForTimeout(30);
   }
 }
-module.exports = { feel, rate, chromium, APP, OUT, handle, users, tables, seed, openCard, forYou, openFindings };
+module.exports = { feel, rate, chromium, APP, OUT, handle, users, tables, seed, openCard, forYou, fyKeys, openFindings };

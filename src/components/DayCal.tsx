@@ -25,13 +25,14 @@ export const dropAt = (a: number, dy: number, px: number, nowMin: number) => Mat
 
 export type Loose = { id: string; title: string; dur: number; color: string };
 
-export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp }: {
+export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, bar, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp }: {
   blocks: Block[]; dayStart: number; now: number;
   /** When the running block is planned to end (ms), to draw its whole slot. */
   runEnd: number | null;
   /** Tempo ids of today's missed blocks. */
   missed: Set<string>;
   sleep: { start: number; end: number } | null; loose: Loose[]; open: boolean;
+  /** Opened from Today's calendar bar (PLAN 248): the bar closes it, so no "Just the next few hours" here. */ bar?: boolean;
   onToggle: () => void; onTap: (tempoId: string | undefined) => void; onFree?: (min: number) => void; color: (b: Block) => string;
   /** A block dragged to a new start (minutes of the day). */
   onMove?: (tempoId: string, startMin: number) => void;
@@ -140,7 +141,7 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
             aria-label={`${l.title}, no set time${picking ? (n ? `: number ${n}` : ": line up") : ": edit"}`}>{n ? <i className="dc-n">{n}</i> : null}{l.title}<small>{dur(l.dur)}</small></button>); })}
       </div>}
       {!picking && <div className="dc-foot">
-        <button type="button" className="dc-toggle" aria-expanded={open} onClick={onToggle}>{open ? "Just the next few hours ▴" : `The whole day${hidden ? ` · ${hidden} more` : ""} ▾`}</button>
+        {!bar && <button type="button" className="dc-toggle" aria-expanded={open} onClick={onToggle}>{open ? "Just the next few hours ▴" : `The whole day${hidden ? ` · ${hidden} more` : ""} ▾`}</button>}
         {onLineUp && <button type="button" className="dc-toggle dc-line" onClick={onLineUp}>Line up</button>}
       </div>}
     </div>
