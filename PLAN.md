@@ -4823,3 +4823,12 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    Claude's posts: short, 1–3 sentences; `important` ones ping the phone and sit on Today with OK; his notes on your notes
    and journal listed in Insights ("put these notes of his in a place i can see"). e2e: day, dayflow, dayplan, todaytop,
    settle green; readstudy already failing at HEAD (not touched).
+
+251. [x] **One button system, no glow** (owner, 3 Dec: "the new colored buttons look awful pls dude make a simpler moderne
+   better looking one", with Tobi's "How to Stop Making your Apps Look Like AI Slop"). The main action is a flat ink pill
+   (Done, Add, Took all); every other button is a quiet grey pill; red text is the only colour a button gets. No sheen,
+   glow or coloured wash. The running card is flat with one hairline: its colour is only in the label and the bar, and the
+   time left is ink. The step you're on is a line in the card, not a card in it. Quick add is a plain field with a grey +;
+   the day arrows are grey. Chosen chips (length, day, category) are ink. Last night's numbers keep their colour, without
+   tinted tiles. For you no longer puts a tinted card inside its card. `e2e/run.sh look` takes before/after pictures of
+   an ordinary day (not in the full run).

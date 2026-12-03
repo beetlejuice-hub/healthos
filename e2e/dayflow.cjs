@@ -2,7 +2,7 @@
 // plan the day and it reminding me if im behind"), on C's Now card ("i like c in particular"). A fake Tempo that keeps its
 // rows: Thesis due at 10:00, started at 10:10 — the Walk after it moves (Lunch, with room before it, stays); +10 min moves
 // it again; a task waiting from Monday gets 13:00 and Lunch moves after it; a plan with no time waits; running over and
-// Done moves what follows. The Now card takes the running block's colour, time left as its biggest thing; the log tiles
+// Done moves what follows. The Now card takes the running block's colour (its label and bar), time left as its biggest thing; the log tiles
 // show today's numbers.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
@@ -67,8 +67,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check('…written with Tempo\'s own apply_reflow', writes.some((w) => w.t === 'apply_reflow' && w.body.moves.some((x) => x.id === 'walk')));
   const shift = await pg.locator('.yd-shift').innerText().catch(() => '');
   check(`…and said once, quietly: "${shift.trim()}"`, /Walk → 11:45/.test(shift));
-  const hc = await pg.locator('.t3-hero').evaluate((e) => [e.style.getPropertyValue('--c'), getComputedStyle(e).backgroundImage, getComputedStyle(e.querySelector('.yd-nc .pill-btn.hi')).backgroundColor]);
-  check(`the card takes the running block's colour (${hc[0]} · Done ${hc[2]})`, !!hc[0] && /gradient/.test(hc[1]) && hc[2] !== 'rgb(243, 243, 241)' && hc[2] !== 'rgba(0, 0, 0, 0)');
+  // PLAN 251: the block's colour is in the label and the bar; Done is the one flat ink button, no sheen
+  const hc = await pg.locator('.t3-hero').evaluate((e) => { const b = e.querySelector('.yd-nc .pill-btn.hi'), cs = getComputedStyle(b);
+    return [e.style.getPropertyValue('--c'), getComputedStyle(e.querySelector('.yd-nc .dv-lab')).color, cs.backgroundColor, cs.backgroundImage, cs.boxShadow]; });
+  check(`the card takes the running block's colour in its label (${hc[0]} · ${hc[1]}); Done is flat ink (${hc[2]})`, !!hc[0] && hc[1] !== 'rgb(243, 243, 241)'
+    && hc[2] === 'rgb(243, 243, 241)' && hc[3] === 'none' && hc[4] === 'none');
   const left = (await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ');
   check(`time left is the biggest thing: ${left}`, /^1:30 left of 1:30$/.test(left) && await pg.locator('.yd-nc h1').innerText() === 'Thesis');
   await pg.screenshot({ path: OUT + 'dayflow-running.png' });
