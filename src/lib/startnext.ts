@@ -107,5 +107,19 @@ export function morningOf(items: TempoItem[], nowMin: number): TempoItem | null 
     .sort((a, b) => a.start! - b.start!)[0] ?? null;
 }
 
+/**
+ * Where the morning routine goes (PLAN 250; owner, 3 Dec: "automatically put morning routine after i wake up"): the
+ * morning habit (one called "morning…", else the morning card's) moves to when you woke — on the 5 minutes, not before
+ * now — while it's still planned, within 3 hours of waking and before noon, and only when it's 5+ minutes off.
+ */
+export function morningPlace(items: TempoItem[], wakeMin: number | null, nowMin: number): { item: TempoItem; at: number } | null {
+  if (wakeMin == null || wakeMin >= 12 * 60 || nowMin < wakeMin || nowMin - wakeMin > 3 * 60) return null;
+  const named = items.find((i) => i.recurrenceId && i.state === "planned" && !i.actualStart && /\bmorning\b/i.test(i.title));
+  const item = named ?? morningOf(items, nowMin);
+  if (!item || item.actualStart) return null;
+  const at = Math.ceil(Math.max(wakeMin, nowMin) / 5) * 5;
+  return item.start != null && Math.abs(item.start - at) < 5 ? null : { item, at };
+}
+
 /** Steps a day, until there's a setting for it. */
 export const STEPS_GOAL = 9000;

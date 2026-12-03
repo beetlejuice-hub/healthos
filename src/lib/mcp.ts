@@ -34,7 +34,7 @@ export function bandSince(at: number, sleep: SleepSession[], rhr: Record<string,
   return `## New from the band since the app was last open — read this first\n${lines.join("\n")}\nThe rest of this was written before that night came in: where it says "last night" or "this morning", it means the night before. Use the night above for last night.`;
 }
 /** What Claude posts back (PLAN 234: the reads on his plan): shown on Day. */
-export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer" | "checkup"; title: string; text: string; askId?: string };
+export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer" | "checkup"; title: string; text: string; askId?: string; /** worth his attention today: on Today, and it pings the phone (PLAN 250) */ important?: boolean };
 /** A question asked in the app for the next Claude run to answer. */
 export type Ask = { id: string; at: number; text: string; done?: number };
 export const POST_KINDS = ["morning", "evening", "week", "research", "answer", "checkup"] as const;
@@ -46,13 +46,15 @@ export function plainLine(md: string, max = 140): string {
   const cut = t.slice(0, max), sp = cut.lastIndexOf(" ");
   return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[,;:.\s]+$/, "")}…`;
 }
-export const PUSHED_KINDS: readonly Post["kind"][] = ["checkup", "answer"];
+export const PUSHED_KINDS: readonly Post["kind"][] = ["answer"];
+/** Which posts ping the phone (PLAN 250; owner, 3 Dec: "if it's important send it to me to first page"): an answer, or one marked important. */
+export const pushes = (p: Pick<Post, "kind" | "important">) => PUSHED_KINDS.includes(p.kind) || p.important === true;
 
 export const MCP_TOOLS = [
   { name: "healthos_today", description: "Everything HealthOS knows about the user right now: about them and their goals, the last 14 days day by day (food, drinks, caffeine, sleep, check-ins with notes, workouts, what they were doing), today so far, supplements, the band (heart rate, HRV, sleep), and what the app's own statistics found (links, trends, steps, experiments). Use it before answering anything about their health, habits, sleep, mood, training or day. Numbers are the app's — quote them, don't recompute.", inputSchema: { type: "object", properties: { section: { type: "string", description: "Optional: only the part whose heading contains this, e.g. 'Last 14 days', 'Today so far', 'found'." } }, additionalProperties: false } },
   { name: "healthos_notes", description: "The user's own notes (things they noticed about themselves, what helps them, ideas), newest first. Optional query: words to look for.", inputSchema: { type: "object", properties: { query: { type: "string" } }, additionalProperties: false } },
   { name: "healthos_asks", description: "Questions the user asked in HealthOS for Claude to answer later (not answered yet), oldest first. Answer each with healthos_post, kind 'answer' and its askId.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "healthos_post", description: "Put something in HealthOS for the user to read on their Day screen: the morning read (kind 'morning'), the evening read ('evening'), the week's review or deep dive ('week'), a research write-up ('research'), the answer to one of their questions ('answer', with its askId), or a checkup through the day ('checkup': 1–3 sentences on what they're doing and one thing worth doing next — it pings their phone, so only when it's worth it). Markdown, short and concrete, in HealthOS's voice: their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer", "checkup"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, under ~600 words." }, askId: { type: "string" } }, required: ["kind", "title", "text"], additionalProperties: false } },
+  { name: "healthos_post", description: "Put something in HealthOS for the user to read: the morning read (kind 'morning'), the evening read ('evening'), the week ('week'), research ('research'), the answer to one of their questions ('answer', with its askId), or a checkup through the day ('checkup'). Keep it SHORT: what you found, in 1–3 plain sentences (research and week: a few short bullets at most) — no headers, no preamble, no restating their data. Set important: true only when it's worth their attention today (it goes on their Today screen and pings their phone); everything else just waits in Claude's notes on Insights. Their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer", "checkup"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, 1–3 short sentences (a few bullets at most)." }, askId: { type: "string" }, important: { type: "boolean", description: "true: worth their attention today — shown on Today and pushed to the phone." } }, required: ["kind", "title", "text"], additionalProperties: false } },
 ] as const;
 
 /** healthos_post's write, if this message is one (checked; the Hub keeps it). */
@@ -61,7 +63,7 @@ export function mcpPost(m: Rpc, now: number, id: string): Post | null {
   const a = (m.params?.arguments ?? {}) as Record<string, unknown>;
   const kind = POST_KINDS.find((k) => k === a.kind), title = typeof a.title === "string" ? a.title.trim().slice(0, 120) : "", text = typeof a.text === "string" ? a.text.trim().slice(0, 12_000) : "";
   if (!kind || !title || !text) return null;
-  return { id, at: now, kind, title, text, ...(typeof a.askId === "string" && a.askId ? { askId: a.askId.slice(0, 40) } : {}) };
+  return { id, at: now, kind, title, text, ...(typeof a.askId === "string" && a.askId ? { askId: a.askId.slice(0, 40) } : {}), ...(a.important === true ? { important: true } : {}) };
 }
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };

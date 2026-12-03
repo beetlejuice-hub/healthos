@@ -81,32 +81,25 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   s = await st(); check('HealthOS knows it: a doing entry tied to the block', s.entries.some((e) => e.kind === 'doing' && e.tempoId === 'deep' && !e.end));
   check(`Tempo: the timer is the planned length (${deep.dur_min}, plan ${deep.plan_dur_min})`, deep.dur_min === 120 && deep.plan_dur_min === 120);
   const dc = (await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ');
-  check(`Doing now: Deep work, its time left, Done / Not finished (${dc})`, await pg.locator('.yd-nc h1').innerText() === 'Deep work' && /^2:00 left of 2:00$/.test(dc) && await pg.locator('.yd-nc').getByRole('button', { name: 'Not finished' }).count() === 1);
+  // PLAN 250 (owner, 3 Dec: "keep done, change not finished to break … remove +10 min … remove edit … remove switch"): Done and Break, nothing else
+  const ncb = await pg.locator('.yd-nc .dv-btns button').allInnerTexts();
+  check(`Doing now: Deep work, its time left, just Done / Break (${dc} · ${ncb.join(' | ')})`, await pg.locator('.yd-nc h1').innerText() === 'Deep work' && /^2:00 left of 2:00$/.test(dc) && ncb.join('|') === 'Done|Break' && await pg.locator('.yd-nc').getByRole('button', { name: /^(Switch|Focus|\+10 min|Not finished|Edit)$/ }).count() === 0);
   check(`the timer's ping is set for 11:10 (${JSON.stringify(await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.timer') || 'null')))})`, await pg.evaluate(() => { const t = JSON.parse(localStorage.getItem('healthos.timer') || 'null'); return t && t.title === 'Deep work' && t.at === new Date('2026-12-01T11:10:00').getTime(); }));
   await pg.locator('.yd-nc').screenshot({ path: OUT + 'day-now.png' });
 
-  // 10:40: switch to a walk (not planned)
+  // 10:40: Done (owner: "if i hit done its done"), then a walk, not planned, from Start something
   await pg.clock.setFixedTime(new Date('2026-12-01T10:40:00')); await pg.waitForTimeout(100);
-  await pg.locator('.yd-nc').getByRole('button', { name: 'Switch', exact: true }).click();
-  await pg.locator('.dv-grid').getByRole('button', { name: 'Walk', exact: true }).click(); await pg.waitForTimeout(500);
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
   check(`Tempo: deep work done at 10:40, 90 min (${deep.state}, ${deep.dur_min})`, deep.state === 'done' && deep.dur_min === 90 && deep.actual_end === new Date('2026-12-01T10:40:00').toISOString());
-  // switching away pauses it, as Tempo does: the 30 min left of its 2 h plan wait as a piece of the same task
-  const rest = items.find((x) => x.title === 'Deep work' && x.parent_id === 'deep');
-  check(`…the rest (30 min) waits later today, a piece of the same task (${rest && [rest.state, rest.dur_min, rest.start_min].join('/')})`, rest && rest.state === 'planned' && rest.dur_min === 30 && rest.start_min >= 645);
+  check('…and done is done: no piece of it left waiting', !items.some((x) => x.title === 'Deep work' && x.parent_id === 'deep'));
+  check('no "How\'s your head?" after the block (owner: "delete ts, just keep the original check in")', await pg.locator('.dv-ask').count() === 0);
+  await pg.locator('.yd-top').getByRole('button', { name: /Something else|Start something/ }).first().click();
+  await pg.locator('.dv-grid').getByRole('button', { name: 'Walk', exact: true }).click(); await pg.waitForTimeout(500);
   const walk = items.find((x) => x.title === 'Walk');
   check('Tempo: Walk is a new block, running from 10:40', walk && walk.state === 'running' && walk.start_min === 640 && walk.category === 'health');
   check('Tempo: deep work\'s interval closed, the walk\'s open', intervals.filter((x) => !x.ended_at).length === 1 && intervals.find((x) => !x.ended_at).item_id === walk.id);
   s = await st(); const dd = s.entries.filter((e) => e.kind === 'doing');
   check('HealthOS: deep work ended 10:40, the walk tied to its new block', dd.find((e) => e.tempoId === 'deep').end === new Date('2026-12-01T10:40:00').getTime() && dd.find((e) => e.what === 'Walk').tempoId === walk.id);
-
-  // the check-in when a block ends: one tap
-  const ask = pg.locator('.dv-ask');
-  check(`asks how your head is after deep work (${(await ask.innerText().catch(() => '')).split('\n')[0]})`, /Deep work.*ended 10:40.*How's your head\?/.test(await ask.innerText()));
-  await pg.locator('.dv-ask').screenshot({ path: OUT + 'day-ask.png' });
-  await ask.getByRole('button', { name: /^7/ }).click();
-  s = await st(); const f = s.entries.filter((e) => e.kind === 'feel').at(-1);
-  check(`saved: focus 7, with what it was after (${JSON.stringify(f && f.doing)})`, f && f.focus === 7 && f.doing.includes('Deep work'));
-  check('…and the ask leaves', await pg.locator('.dv-ask').count() === 0);
 
   // 11:05 Done
   await pg.clock.setFixedTime(new Date('2026-12-01T11:05:00')); await pg.waitForTimeout(100);
@@ -114,21 +107,29 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`Tempo: the walk done, 25 min (${walk.state}, ${walk.dur_min})`, walk.state === 'done' && walk.dur_min === 25);
   // the day under the card (PLAN 248): a bar — what's done, what's next; a tap opens the calendar, with what's done
   const folded = (await pg.locator('.t3-calw').innerText()).replace(/\s+/g, ' ');
-  check(`the day, folded: a bar, what's done and next (${folded})`, /3 done/.test(folded) && /next Deep work 11:05/.test(folded) && await pg.locator('.dc').count() === 0);
+  check(`the day, folded: a bar, what's done and next (${folded})`, /3 done/.test(folded) && /next /.test(folded) && await pg.locator('.dc').count() === 0);
   await pg.locator('.t3-calbar').click(); await pg.waitForTimeout(200);
   const line = await pg.locator('.yd-col').innerText();
   check(`the day, open: done behind you (deep work, walk, one more), lunch and the evening in the calendar (${line.replace(/\n/g, ' / ').slice(0, 160)})`, /✓ 1 more/.test(line) && /✓ Deep work/.test(line) && /✓ Walk/.test(line) && await pg.locator('.dc-b', { hasText: 'Lunch' }).count() === 1 && await pg.locator('.dc-b', { hasText: 'Evening walk' }).count() === 1);
-  check(`the walk just ended: how's your energy? (${(await pg.locator('.dv-ask').innerText().catch(() => '')).split('\n')[0]})`, /Walk.*How's your energy\?/.test(await pg.locator('.dv-ask').innerText().catch(() => '')));
-  await pg.locator('.dv-ask').getByRole('button', { name: 'Skip' }).click();
-  check(`nothing needs you: no card; the rest of deep work is on now (${(await next.innerText()).replace(/\n/g, ' / ').slice(0, 60)})`, await pg.locator('.dcard .dv-ask').count() === 0 && await next.locator('.tt-title').innerText() === 'Deep work' && await pg.locator('.yd-nc').count() === 0);
+  check(`the walk ended: no block ask, Start next offers what's next (${(await next.innerText()).replace(/\n/g, ' / ').slice(0, 60)})`, await pg.locator('.dv-ask').count() === 0 && await next.locator('.tt-title').count() === 1 && await pg.locator('.yd-nc').count() === 0);
   await pg.screenshot({ path: OUT + 'day-line.png', fullPage: true }); await pg.evaluate(() => window.scrollTo(0, 0)); await pg.screenshot({ path: OUT + 'day-top.png' });
-  // planning, here (Tempo inside): + Plan, move, delete
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
-  await pg.getByLabel('What to plan').fill('Gym'); await pg.getByLabel('Starts at').fill('18:00');
-  await pg.locator('.dv-lens').getByRole('radio', { name: '1h' }).click();
-  await pg.getByRole('button', { name: 'Add to the day' }).click(); await pg.waitForTimeout(400);
+  // planning, here (Tempo inside): quick add (PLAN 250, Tempo's smart line), move, delete
+  // quick add: a few letters bring up the tasks like it; picking one fills in its name and length (owner: "it brings up similar
+  // of theres any, if i select it prefills data i can change")
+  await pg.getByRole('textbox', { name: /^Add a task/ }).fill('lun tmr'); await pg.waitForTimeout(150);
+  const likes = await pg.locator('.qa-like [role=option] b').allInnerTexts();
+  check(`…a few letters: the tasks like it (${likes.join(', ')})`, likes.includes('Lunch'));
+  await pg.locator('.qa-like [role=option]', { hasText: 'Lunch' }).first().click(); await pg.waitForTimeout(150);
+  const said = await pg.locator('.qa-say').innerText();
+  check(`…picked: its name, the day typed kept (${said})`, /^Lunch · .* · tomorrow/.test(said));
+  await pg.locator('form.qa').screenshot({ path: OUT + 'day-quickadd.png' });
+  await pg.getByRole('textbox', { name: /^Add a task/ }).press('Escape');
+  await pg.getByRole('textbox', { name: /^Add a task/ }).fill('Gym 1h at 18:00');
+  const say = await pg.locator('.qa-say').innerText().catch(() => '');
+  check(`quick add reads the line: Gym, 18:00–19:00, today (${say})`, /^Gym · 18:00–19:00 · today/.test(say));
+  await pg.locator('.qa').getByRole('button', { name: 'Add', exact: true }).click(); await pg.waitForTimeout(400);
   const gym2 = items.find((x) => x.title === 'Gym' && x.state === 'planned');
-  check(`+ Plan: Gym at 18:00 for an hour, as health, in Tempo (${gym2 && [gym2.start_min, gym2.dur_min, gym2.category].join('/')})`, gym2 && gym2.start_min === 1080 && gym2.plan_start_min === 1080 && gym2.dur_min === 60 && gym2.category === 'health');
+  check(`quick add: Gym at 18:00 for an hour, as health, in Tempo (${gym2 && [gym2.start_min, gym2.dur_min, gym2.category].join('/')})`, gym2 && gym2.start_min === 1080 && gym2.plan_start_min === 1080 && gym2.dur_min === 60 && gym2.category === 'health');
   // PLAN 243: a tap on a block opens the edit sheet (Tempo's 1A): Starts → its time → Put it there
   const sheet = pg.locator('section.es');
   await pg.locator('.dc-b', { hasText: 'Lunch' }).click();
@@ -158,19 +159,19 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`…on one line, not cut (${kw})`, !!kw && kw[0] < 20 && kw[1] <= kw[2]);
   await pg.locator('.yd-nc').getByRole('button', { name: 'Back to it' }).click(); await pg.waitForTimeout(300);
   check('Back: the break closed, work open again', !intervals.some((x) => x.item_id === 'lunch' && x.kind === 'break' && !x.ended_at) && intervals.some((x) => x.item_id === 'lunch' && x.kind === 'work' && !x.ended_at));
-  const more = async () => { await sheet.locator('.es-more').getByRole('button', { name: /^Notes/ }).click(); };
-  await pg.locator('.yd-nc').getByRole('button', { name: /^Edit/ }).click(); await more();
+  const more = async () => { await sheet.locator('.es-more').getByRole('button', { name: /^(Notes|More)/ }).click(); };
+  // the task's name opens its edit sheet (owner: "if i click on name of task it should bring up edit")
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Lunch: edit' }).click(); await more();
   await pg.locator('.ts').getByRole('group', { name: 'More time' }).getByRole('button', { name: '+15m' }).click(); await pg.waitForTimeout(300);
   check(`+15 min: the timer is 60 (${L.dur_min})`, L.dur_min === 60);
   await pg.locator('.ts').getByRole('group', { name: 'Started earlier' }).getByRole('button', { name: '−10m' }).click(); await pg.waitForTimeout(300);
   check(`started 10 min earlier: 10:55 (${L.actual_start})`, L.actual_start === new Date('2026-12-01T10:55:00').toISOString());
   await pg.locator('.ts').screenshot({ path: OUT + 'day-sheet-running.png' }).catch(() => {});
   await sheet.locator('.es-x').click();
-  // Not finished at 11:35: what was worked is done, the rest waits as a piece of the same task
+  // Done at 11:35: done is done, nothing left waiting
   await pg.clock.setFixedTime(new Date('2026-12-01T11:35:00')); await pg.waitForTimeout(150);
-  await pg.locator('.yd-nc').getByRole('button', { name: 'Not finished' }).click(); await pg.waitForTimeout(400);
-  const lunchRest = items.find((x) => x.title === 'Lunch' && x.parent_id === 'lunch');
-  check(`Not finished: lunch done, the rest planned later (${L.state}, rest ${lunchRest && lunchRest.dur_min} min at ${lunchRest && lunchRest.start_min})`, L.state === 'done' && lunchRest && lunchRest.state === 'planned' && lunchRest.start_min >= 695);
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(400);
+  check(`Done: lunch done, no rest piece (${L.state})`, L.state === 'done' && !items.some((x) => x.title === 'Lunch' && x.parent_id === 'lunch' && x.state === 'planned'));
   // a 2nd run: open the done lunch, Continue
   await pg.locator('.yd-past .yd-pd', { hasText: 'Lunch' }).first().click(); await more();
   await pg.locator('.ts').getByRole('button', { name: /^Continue · 2nd run/ }).click(); await pg.waitForTimeout(400);
@@ -192,7 +193,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.dv-grid').getByRole('button', { name: 'Admin', exact: true }).click(); await pg.waitForTimeout(400);
   const adm = items.find((x) => x.title === 'Admin');
   check(`a new task gets the timer picked (25 min default) (${adm && adm.dur_min})`, adm && adm.state === 'running' && adm.dur_min === 25);
-  await pg.locator('.yd-nc').getByRole('button', { name: /^Edit/ }).click(); await more();
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Admin: edit' }).click(); await more();
   await pg.locator('.ts').getByRole('button', { name: 'Undo start' }).click(); await pg.waitForTimeout(400);
   if (await sheet.count()) await sheet.locator('.es-x').click();
   s = await st();

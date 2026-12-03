@@ -2,7 +2,7 @@
 // Tempo that keeps its rows, at 11:00: Thesis (09:00) and Stretch (10:00) were never started — red, answered in a tap; the
 // 08:00 call is fixed (an event: never missed); Email Anna was left planned yesterday and an errand on Sunday (the
 // rollover); a habit's copy from yesterday isn't (tomorrow has its own). Reminders: rent is due, the dentist is at 15:00,
-// oats on Thursday. + Plan makes a reminder for tomorrow and a block on Saturday; Coming up shows the week.
+// oats on Thursday. + Reminder makes one for tomorrow, quick add a block on Saturday; the day arrows show the days ahead (PLAN 250).
 const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
 
 (async () => {
@@ -13,6 +13,8 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
   const D = '2026-12-02';
   const row = (id, title, start, dur, extra = {}) => ({ id, user_id: 't-1', day: D, title, category: 'work', kind: 'task', start_min: start, dur_min: dur, plan_start_min: start, plan_dur_min: dur, state: 'planned', alongside: false, open_ended: false, locked: false, actual_start: null, actual_end: null, recurrence_id: null, parent_id: null, ...extra });
+  // a Thursday-only habit (Gym 07:00): not today (Wed), there tomorrow when the arrow shows it (PLAN 250)
+  const RECS = [{ id: 'h1', title: 'Gym', category: 'health', at_min: 420, dur_min: 60, pattern: 'weekly', weekdays: [4], active: true, locked: false, priority: 2 }];
   const items = [
     row('thesis', 'Thesis', 540, 60), row('stretch', 'Stretch', 600, 15, { category: 'health' }), row('call', 'Team call', 480, 30, { locked: true }), row('lunch', 'Lunch', 780, 40, { category: 'food' }),
     row('anna', 'Email Anna', 840, 20, { day: '2026-12-01' }), row('errand', 'Post office', 600, 30, { day: '2026-11-29' }), row('hab', 'Gym', 420, 60, { day: '2026-12-01', recurrence_id: 'h1' }),
@@ -36,7 +38,7 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
       (body.moves || []).forEach((x) => at(x.id) && (at(x.id).start_min = x.start)); (body.unplace || []).forEach((id) => at(id) && (at(id).start_min = null));
       writes.push({ t: 'apply_reflow', body }); return json(200, null);
     }
-    const t = u.pathname.split('/').pop(), table = { items, intervals, reminders, recurrences: [], recurrence_exceptions: [] }[t];
+    const t = u.pathname.split('/').pop(), table = { items, intervals, reminders, recurrences: RECS, recurrence_exceptions: [] }[t];
     if (!table) return json(404, {});
     if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
     if (m === 'PATCH') { const body = req.postDataJSON(); const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, body)); writes.push({ t, op: 'update', body }); return json(200, hit); }
@@ -93,8 +95,8 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   await rem.getByRole('button', { name: 'Tomorrow' }).click(); await pg.waitForTimeout(400);
   check(`Tomorrow moves it (${rm('dent').day})`, rm('dent').day === '2026-12-03' && await pg.locator('.yd-rem').count() === 0);
 
-  // + Plan: a reminder for tomorrow, a block on Saturday
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
+  // + Reminder: one for tomorrow; quick add: a block on Saturday (PLAN 250)
+  await pg.locator('.yd-col').getByRole('button', { name: '+ Reminder' }).click();
   const form = pg.locator('.dv-planform');
   await form.getByRole('radio', { name: 'Reminder' }).click();
   await form.getByLabel('Remind me to').fill('e2e call mum');
@@ -102,25 +104,30 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   await form.getByRole('button', { name: 'Remind me tomorrow' }).click(); await pg.waitForTimeout(400);
   const mum = reminders.find((x) => x.text === 'e2e call mum');
   check(`a reminder for tomorrow, no time (${mum && `${mum.day} ${mum.time_min}`})`, !!mum && mum.day === '2026-12-03' && mum.time_min === null);
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
-  await form.getByLabel('What to plan').fill('e2e swim'); await form.getByLabel('Day', { exact: true }).fill('2026-12-05'); await form.getByLabel('Starts at').fill('07:30');
-  await form.getByRole('radio', { name: '1h' }).click();
-  await form.getByRole('button', { name: /^Add to Sat 5$/ }).click(); await pg.waitForTimeout(400);
+  const qa = pg.locator('.qa');
+  await pg.getByRole('textbox', { name: /^Add a task/ }).fill('e2e swim 1h at 07:30');
+  await qa.getByLabel('Day', { exact: true }).fill('2026-12-05');
+  await qa.getByRole('button', { name: 'Add', exact: true }).click(); await pg.waitForTimeout(400);
   const swim = items.find((x) => x.title === 'e2e swim');
   check(`a block on Saturday 07:30, an hour (${swim && `${swim.day} ${swim.start_min} ${swim.dur_min}`})`, !!swim && swim.day === '2026-12-05' && swim.start_min === 450 && swim.dur_min === 60);
 
-  // Coming up: the week, folded
-  const up = pg.locator('.yd-ahead');
-  const fold = await up.locator('.yd-fold').innerText();
-  check(`Coming up: ${fold.replace(/\s+/g, ' ')}`, /3 planned · 3 reminders/.test(fold));
-  await up.locator('.yd-fold').click();
-  const tmr = await up.locator('li').first().innerText(), sat = await up.locator('li', { hasText: 'Sat 5' }).innerText();
-  check(`…tomorrow: the errand, oats, the dentist, mum (${tmr.replace(/\s+/g, ' ')})`, /Tomorrow/.test(tmr) && /Post office/.test(tmr) && /Buy oats/.test(tmr) && /Dentist/.test(tmr) && /e2e call mum/.test(tmr));
-  check(`…Friday's run and Saturday's swim (${sat.replace(/\s+/g, ' ')})`, /07:30\s*e2e swim/.test(sat) && /Long run/.test(await up.locator('li', { hasText: 'Fri 4' }).innerText()));
-  await up.scrollIntoViewIfNeeded(); await pg.screenshot({ path: OUT + 'dayplan-ahead.png' });
-  await up.getByRole('button', { name: 'Plan on Mon 7' }).click(); await pg.waitForTimeout(300);
-  check(`"+" on a day opens + Plan on that day (${await form.getByLabel('Day', { exact: true }).inputValue()})`, await form.getByLabel('Day', { exact: true }).inputValue() === '2026-12-07');
-  await pg.screenshot({ path: OUT + 'dayplan-form.png' });
+  // the next days, one arrow at a time (PLAN 250; owner: "for next days i should be able to click a small arrow and it
+  // should show the next day. tempo app had it nailed"): tomorrow's reminders and plan, then Friday's run, Saturday's swim
+  const nav = pg.getByRole('group', { name: 'Which day' }).first();
+  const body = async () => (await pg.locator('.t3-calbody').innerText()).replace(/\s+/g, ' ');
+  await nav.getByRole('button', { name: 'The next day' }).click(); await pg.waitForTimeout(400);
+  const tmr = await body();
+  check(`› tomorrow: the errand, oats, the dentist, mum, and Thursday's habit (${tmr.slice(0, 200)})`, /Tomorrow/.test(tmr) && /Post office/.test(tmr) && /Buy oats/.test(tmr) && /Dentist/.test(tmr) && /e2e call mum/.test(tmr) && /Gym/.test(tmr));
+  await pg.screenshot({ path: OUT + 'dayplan-tomorrow.png' });
+  await nav.getByRole('button', { name: 'The next day' }).click(); await pg.waitForTimeout(400);
+  const fri = await body();
+  check(`› Friday: the long run (${fri.slice(0, 120)})`, /Fri/.test(fri) && /Long run/.test(fri));
+  await nav.getByRole('button', { name: 'The next day' }).click(); await pg.waitForTimeout(400);
+  const sat = await body();
+  check(`› Saturday: the swim at 07:30 (${sat.slice(0, 120)})`, /Sat/.test(sat) && /e2e swim/.test(sat));
+  await pg.screenshot({ path: OUT + 'dayplan-ahead.png' });
+  await nav.getByRole('button', { name: 'Back to today' }).click(); await pg.waitForTimeout(300);
+  check('the name takes you back to today', /^Today/.test(await nav.getByRole('button', { name: 'Back to today' }).innerText()));
 
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);

@@ -41,4 +41,6 @@ export function settleNext(ev: Evidence, rest: Record<string, string>, today: st
 }
 
 /** "Not now": rests it SETTLE.rest days. */
+/** "OK" (owner, 3 Dec: "why dont i have an ok button so i can just skip and it disappears?"): that one doesn't ask again. */
+export const dropSettle = (rest: Record<string, string>, key: string) => ({ ...rest, [key]: "9999-12-31" });
 export const restSettle = (rest: Record<string, string>, key: string, today: string) => ({ ...rest, [key]: addDays(today, SETTLE.rest) });

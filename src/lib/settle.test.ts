@@ -2,7 +2,7 @@
 // settle it: "likely" first, then "early" a week or less away; its short side in words; a try only to leave something
 // out — never to do more of drinks or caffeine; "Not now" rests it 2 weeks; one already being tried isn't offered again.
 import { describe, expect, it } from "vitest";
-import { restSettle, settleNext } from "./settle";
+import { dropSettle, restSettle, settleNext } from "./settle";
 import type { Evidence } from "./evidence";
 import type { Result } from "./detectors/effects";
 
@@ -36,6 +36,10 @@ describe("asking harder (PLAN 188 phase 4)", () => {
     expect(rest).toEqual({ "supp-saffron:mood": "2026-11-17" });
     expect(settleNext(ev([["supp-saffron:mood", "likely", saffron]]), rest, "2026-11-10")).toBeNull();
     expect(settleNext(ev([["supp-saffron:mood", "likely", saffron]]), rest, "2026-11-17")).not.toBeNull();
+  });
+  it("OK puts it away for good", () => {
+    const gone = dropSettle({}, "supp-saffron:mood");
+    expect(settleNext(ev([["supp-saffron:mood", "likely", saffron]]), gone, "2027-06-01")).toBeNull();
   });
   it("one already being tried isn't offered again", () => {
     expect(settleNext(ev([["supp-saffron:mood", "likely", saffron]]), {}, "2026-11-03", ["No saffron for 7 days"])).toBeNull();

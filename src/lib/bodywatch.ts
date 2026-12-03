@@ -139,3 +139,21 @@ export function recordWords(r: WatchRecord): string | null {
   ];
   return parts.filter(Boolean).join(" ");
 }
+
+/**
+ * **Which way last night leans (PLAN 250; owner, 3 Dec: "can introduce colors to ts, above or below average").** For the
+ * colour of each number on Today: "good" (resting HR a beat or more under usual, HRV 5 %+ over, breathing slower), "bad"
+ * (off, or resting HR up, HRV down, breathing faster), "watch" (skin warmer than usual) or "even" (near usual). A colour,
+ * not a verdict: it says which side of your usual the night sits.
+ */
+export type Lean = "good" | "bad" | "watch" | "even";
+export const LEAN = { rhr: 1, hrv: 5, breath: 0.3, skin: 0.3 } as const;
+export function leanOf(s: Pick<WatchSignal, "id" | "diff" | "off">): Lean {
+  if (s.off) return "bad";
+  const d = s.diff;
+  if (s.id === "rhr") return d <= -LEAN.rhr ? "good" : d >= LEAN.rhr ? "bad" : "even";
+  if (s.id === "hrv") return d >= LEAN.hrv ? "good" : d <= -LEAN.hrv ? "bad" : "even";
+  if (s.id === "breath") return d <= -LEAN.breath ? "good" : d >= LEAN.breath ? "bad" : "even";
+  if (s.id === "skin") return Math.abs(d) >= LEAN.skin ? "watch" : "even";
+  return "even";
+}

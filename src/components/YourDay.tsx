@@ -12,15 +12,16 @@
 
 import React, { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBand } from "../lib/band-client";
-import { ASK_WORDS, catOf, contextOf, dayBlocks, doingChoices, nextFree, pendingCheck, type Block } from "../lib/dayline";
-import { addPast, addSpotted, backNow, breakNow, finishNow, lineUpAll, logDoing, partialNow, startBlock, type LineEntry } from "../lib/dayactions";
+import { catOf, dayBlocks, doingChoices, nextFree, type Block } from "../lib/dayline";
+import { addPast, addSpotted, backNow, breakNow, finishNow, lineUpAll, logDoing, startBlock, type LineEntry } from "../lib/dayactions";
 import { StepsNow, TaskSearch, type Sugg } from "./Plan";
 import { lineUpSlots } from "../lib/daycal";
 import { onBreak, ordinal, runsOf, timerOf } from "../lib/tasklog";
 import { LengthPick, MinInput } from "./TaskSheet";
 import { DayCal, type Loose } from "./DayCal";
+import { QuickAdd } from "./QuickAdd";
 import { MorningCard, StartNextCard, type Rec as RecLine } from "./TodayTop";
-import { missCounts, morningOf, startNext, type Miss } from "../lib/startnext";
+import { missCounts, morningOf, morningPlace, startNext, type Miss } from "../lib/startnext";
 import { GapAsk } from "./TodayOne";
 import type { Ask } from "./ForYou";
 import { gapsOf } from "../lib/gaps";
@@ -29,10 +30,10 @@ import { setTimer } from "../lib/push/timer";
 import { setAhead } from "../lib/push/behind";
 import { syncPlan } from "../lib/push/client";
 import { SPOT_NAME, spotBlocks, type Spot } from "../lib/spotted";
-import { act, useStore } from "../lib/store";
-import { dismissShift, loadHabits, loadLookBack, tempoExtend, tempoNoTime, tempoPlace, tempoPlan, tempoRemind, tempoSkip, tempoSteps, useTempoDay, type TempoCat } from "../lib/tempo-client";
+import { useStore } from "../lib/store";
+import { dismissShift, loadDayPlan, loadHabits, loadLookBack, tempoMove, tempoNoTime, tempoPlace, tempoPlan, tempoRemind, tempoSkip, tempoSteps, useTempoDay, type TempoCat } from "../lib/tempo-client";
 import type { Rec } from "../lib/tempohabits";
-import { ComingUp, Reminders } from "./DayPlan";
+import { Reminders } from "./DayPlan";
 import { missedOf } from "../lib/missed";
 import { nearReminders, reminderPushes } from "../lib/reminders";
 import { setRemind } from "../lib/push/remind";
@@ -66,7 +67,6 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
   const running = blocks.find((b) => b.state === "running");
   const runningTempo = running?.tempoId ? t.items.find((i) => i.id === running.tempoId) : undefined;
   const due = !running && tn.now?.how === "due" ? tn.now : null;
-  const pending = pendingCheck(blocks, entries, now, skipped);
   const hr = band?.hr ?? [];
   const liveBpm = (() => { const last = hr[hr.length - 1]; return last && now - last[0] < 15 * MIN ? Math.round(last[1]) : null; })();
   const dayStart = new Date(`${day}T00:00:00`).getTime();
@@ -85,6 +85,16 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
   const planned = t.items.filter((i) => i.state === "planned" && i.kind !== "buffer").sort((a, b) => (a.start ?? 9999) - (b.start ?? 9999)).map((i) => ({ title: i.title, cat: i.category, at: i.start != null ? hm(i.start) : "no time" }));
   const sleep = (band?.sleep ?? []).filter((x) => !x.nap && x.end > dayStart - 6 * 3600_000 && x.end <= now).sort((a, b) => b.end - a.end)[0];
   const tempoOn = t.status === "ok" || t.status === "error";
+  // PLAN 250 ("automatically put morning routine after i wake up"): once a day, when the band says you're up
+  const wakeMin = sleep && sleep.end > dayStart ? Math.round((sleep.end - dayStart) / MIN) : null;
+  useEffect(() => {
+    if (t.status !== "ok" || wakeMin == null) return;
+    try { if (localStorage.getItem(MORNING_KEY) === day) return; } catch { /* private */ }
+    // once you're up it's decided, moved or not: a routine you then move yourself stays where you put it
+    try { localStorage.setItem(MORNING_KEY, day); } catch { /* private */ }
+    const p = morningPlace(t.items, wakeMin, nowMin);
+    if (p) void tempoPlace(p.item, p.at).catch(() => undefined);
+  }, [t.status, wakeMin, day, Math.floor(nowMin / 5)]); // eslint-disable-line react-hooks/exhaustive-deps
   // PLAN 237 (canvas A, "next on the arch"): what's next, the free time before it and what fits it; habits with their week
   const up = useMemo(() => upNext(t.items, nowMin, !!running || !!due), [t.items, nowMin, running, due]);
   const habitsKey = t.items.filter((i) => i.recurrenceId).map((i) => `${i.id}:${i.state}`).join();
@@ -132,18 +142,28 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
     if (setRemind(list)) void syncPlan(true).catch(() => undefined);
   }, [remKey, t.status, day]); // eslint-disable-line react-hooks/exhaustive-deps
   const [planDay, setPlanDay] = useState<string | null>(null), [planStart, setPlanStart] = useState<number | null>(null);
-  const planOn = (d: string) => { setPlanDay(d); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); };
+  const [planKind, setPlanKind] = useState<"block" | "remind">("block");
 
   // PLAN 243: the edit sheet — any block, from anywhere; Tempo's categories and habits for its chips
   const [editId, setEditId] = useState<string | null>(null);
-  const findItem = (id: string) => t.items.find((i) => i.id === id) ?? (t.waiting ?? []).find((i) => i.id === id) ?? (t.left ?? []).find((i) => i.id === id) ?? null;
-  const editItem = editId ? findItem(editId) : null;
+  const findItem = (id: string) => t.items.find((i) => i.id === id) ?? (viewItems ?? []).find((i) => i.id === id) ?? (t.waiting ?? []).find((i) => i.id === id) ?? (t.left ?? []).find((i) => i.id === id) ?? null;
   const openEdit = (id: string | null | undefined) => { if (id) setEditId(id); };
   const [missOpen, setMissOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(() => { try { return localStorage.getItem(CAL_KEY) === "1"; } catch { return false; } });
   const [lining, setLining] = useState<LineEntry[] | null>(null); // Line up: the picked, in order
   const [lq, setLq] = useState("");
   const [chosen, setChosen] = useState<string | null>(null); // Start next: a chip tapped up into the card
+  // the calendar's ‹ › (PLAN 250): another day, its habits made as Tempo does; read again after every change
+  const [view, setView] = useState<string | null>(null), [viewGot, setViewGot] = useState<{ day: string; items: TempoItem[] } | null>(null);
+  const viewDay = view && view !== day ? view : null;
+  const viewItems = viewDay && viewGot?.day === viewDay ? viewGot.items : null;
+  const editItem = editId ? findItem(editId) : null; // after viewItems: findItem reads it
+  useEffect(() => {
+    if (!viewDay || !tempoOn) return;
+    let on = true;
+    loadDayPlan(viewDay, now).then((x) => { if (on) setViewGot({ day: viewDay, items: x ?? [] }); }, (e) => { if (on) { setViewGot({ day: viewDay, items: [] }); setErr(String(e)); } });
+    return () => { on = false; };
+  }, [viewDay, tempoOn, t.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (focus && running) return <FocusView title={running.title} leftMin={timer ? Math.max(0, timer.left) : leftMin} inMin={inMin} total={runningTempo?.dur ?? null} bpm={liveBpm} onLeave={() => setFocusOn(null)} onDone={() => { setFocusOn(null); void run(() => finishNow(runningTempo)); }} />;
 
@@ -201,7 +221,7 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
     ...(sleep ? [{ from: sleep.start, to: sleep.end }] : []),
   ];
   const gaps = gapsOf(covered, sleep && sleep.end > dayStart ? sleep.end : null, now, !!running, skipped);
-  const gap = !pending && !spots.length && !past ? gaps[0] : undefined;
+  const gap = !spots.length && !past ? gaps[0] : undefined;
   const nextRows = later.slice(0, 3);
   const heroC = running ? nc : morning ? ncOf(morning) : picks.length ? ncOf((picks.find((p) => p.item.id === chosen) ?? picks[0]).item) : "var(--c-ink-2)";
   const free = !running && !due && up.gap != null && up.gap >= 15 && up.next ? `${dur(up.gap)} free` : undefined;
@@ -235,25 +255,20 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
           <span className="yd-nc-range">{clockOf(running.from)}{planEnd != null && timer ? `–${hm(planEnd % 1440)}` : ""}</span>
         </div>
         <button type="button" className="yd-nc-title" onClick={() => (runningTempo ? openEdit(runningTempo.id) : setFocusOn(running.id))} aria-label={`${running.title}: edit`}><h1>{running.title}</h1></button>
-        <div className="yd-big"><b>{timer ? hmm(Math.abs(timer.left)) : hmm(inMin)}</b><span>{timer ? (timer.left < 0 ? `over · planned ${hmm(timer.total)}` : `left of ${hmm(timer.total)}`) : "so far · no end set"}</span></div>
+        {/* owner, 3 Dec: "if i click on timer it should bring up focus" */}
+        <button type="button" className="yd-big" onClick={() => setFocusOn(running.id)} aria-label="Focus mode"><b>{timer ? hmm(Math.abs(timer.left)) : hmm(inMin)}</b><span>{timer ? (timer.left < 0 ? `over · planned ${hmm(timer.total)}` : `left of ${hmm(timer.total)}`) : "so far · no end set"}</span></button>
         {timer && <div className="yd-bar" data-over={timer.left < 0 || undefined}><i style={{ width: `${Math.round(timer.pct * 100)}%` }} /></div>}
         {runningTempo && <StepsNow item={runningTempo} onPut={(st) => void run(async () => { try { await tempoSteps(runningTempo, st); return null; } catch (e) { return String(e); } })} />}
         {(liveBpm != null || (runRuns && runRuns.nth > 1)) && <div className="yd-nc-chips">
           {liveBpm != null && <span><Heart /> {liveBpm}</span>}
           {runRuns && runRuns.nth > 1 && <span>{dur(runRuns.total)} all runs</span>}
         </div>}
-        {timer && timer.left < 0 && !paused && runningTempo && <div className="yd-over">Time's up — <button type="button" className="linkish" onClick={() => void run(async () => { try { await tempoExtend(runningTempo, 10); return null; } catch (e) { return String(e); } })}>+10 min</button><button type="button" className="linkish" onClick={() => void run(async () => { try { await tempoExtend(runningTempo, 30); return null; } catch (e) { return String(e); } })}>+30</button></div>}
+        {/* owner, 3 Dec: "keep done, change not finished to break" — Done ends it; a second run is just starting it again */}
         <div className="dv-btns">
           {paused && runningTempo ? <button type="button" className="pill-btn hi" disabled={busy} onClick={() => void run(() => backNow(runningTempo))}>Back to it</button>
             : <button type="button" className="pill-btn hi" disabled={busy} onClick={() => void run(() => finishNow(runningTempo))}>Done</button>}
-          {runningTempo && !paused && <button type="button" className="pill-btn" disabled={busy} onClick={() => void run(() => partialNow(runningTempo))}>Not finished</button>}
-        </div>
-        <div className="yd-small" role="group" aria-label="More for this task">
-          {runningTempo && !paused && <button type="button" disabled={busy} onClick={() => void run(() => breakNow(runningTempo, 10))} aria-label="Break, 10 min">Break</button>}
-          {runningTempo && !paused && <button type="button" disabled={busy} onClick={() => void run(async () => { try { await tempoExtend(runningTempo, 10); return null; } catch (e) { return String(e); } })} aria-label="10 more minutes">+10 min</button>}
-          <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? "Close" : "Switch"}</button>
-          <button type="button" aria-label="Focus mode" onClick={() => setFocusOn(running.id)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /></svg>Focus</button>
-          {runningTempo && <button type="button" aria-label="Edit: length, category, note, steps" onClick={() => openEdit(runningTempo.id)}>Edit</button>}
+          {runningTempo && !paused && <button type="button" className="pill-btn tint" disabled={busy} onClick={() => void run(() => breakNow(runningTempo, 10))} aria-label="Break, 10 min">Break</button>}
+          {paused && runningTempo && <button type="button" className="pill-btn tint" disabled={busy} onClick={() => void run(() => finishNow(runningTempo))}>Done</button>}
         </div>
       </section>}
       {!running && morning && <MorningCard item={morning} miss={morning.recurrenceId ? miss[morning.recurrenceId] : undefined} busy={busy} onStart={() => startItem(morning)}
@@ -264,14 +279,16 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l == null ? undefined : l === "open" ? 60 : l, l === "open"))} />}
       {err && <p className="err">{err}</p>}
       {/* the one thing that needs you */}
-      {pending ? <BlockAsk key={pending.block.id} block={pending.block} ask={pending.ask} ctx={contextOf(pending.block, hr, entries, now)} onSkip={() => skip(pending.block.id)} />
-        : spots.length ? <SpotCard s={spots[0]} onAdd={() => void run(() => addSpotted(SPOT_NAME[spots[0].kind], spots[0].from, spots[0].to))} onOther={() => { setPast({ from: spots[0].from, to: spots[0].to }); skip(spots[0].id); }} onNo={() => skip(spots[0].id)} />
+      {spots.length ? <SpotCard s={spots[0]} onAdd={() => void run(() => addSpotted(SPOT_NAME[spots[0].kind], spots[0].from, spots[0].to))} onOther={() => { setPast({ from: spots[0].from, to: spots[0].to }); skip(spots[0].id); }} onNo={() => skip(spots[0].id)} />
         : null}
     </section>
 
     {/* the day, right under the card (PLAN 248; owner, 3 Dec: "remove the day line, i need the collapseble calendar view,
         similar stylle as tempo had it … it was hiding behind a small text. Keep it but make it more visible"): one bar —
         the date with how much of the day is done round it, how many blocks, what's next — that opens Tempo's calendar */}
+    {tempoOn && <QuickAdd pool={pool} now={now} today={day} nextFree={Math.round(nextFree(blocks, dayStart, now) / 5) * 5} busy={busy}
+      onPlace={(it, m) => void run(async () => { try { if (m == null) await tempoNoTime(it); else await tempoPlace(it, m); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })}
+      onAdd={(title, m, l, d, c) => void run(async () => { try { await tempoPlan(title, c, m, l, d); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })} />}
     <section className={`t3-sec yd-col t3-day t3-cal${calShown ? " open" : ""}`} aria-label="The day">
       <button type="button" className="t3-calbar" aria-expanded={calShown} onClick={toggleCal}
         aria-label={`Your day: ${calSay.replace(/ · /g, ", ")}. ${calShown ? "Close" : "Open"} the calendar`}>
@@ -284,14 +301,22 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
         <span className="t3-chev" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg></span>
       </button>
       {past && <PastForm key={`${past.from}${past.what ?? ""}`} entries={entries} init={past} onClose={() => setPast(null)} onSave={(w, a, z) => { setPast(null); void run(() => addPast(w, catOf(w), a, z)); }} />}
-      {planning && <PlanForm key={`${planDay ?? day}${planStart ?? ""}`} start={planStart ?? nextFree(blocks, dayStart, now)} today={day} day={planDay ?? day} onClose={() => setPlanning(false)} pool={pool}
+      {planning && <PlanForm key={`${planDay ?? day}${planStart ?? ""}${planKind}`} kind0={planKind} at={planStart} start={planStart ?? nextFree(blocks, dayStart, now)} today={day} day={planDay ?? day} onClose={() => setPlanning(false)} pool={pool}
         onPlace={(it, m) => void run(async () => { try { if (m == null) await tempoNoTime(it); else await tempoPlace(it, m); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })}
         onAdd={(title, m, l, d, c) => void run(async () => { try { await tempoPlan(title, c ?? catOf(title), m, l, d); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })}
         onRemind={(text, d, m) => void run(async () => { try { await tempoRemind(text, d, m); setPlanning(false); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } })} />}
       {calShown && <div className="t3-calbody">
+        {tempoOn && <div className="yd-daynav" role="group" aria-label="Which day">
+          <button type="button" aria-label="The day before" disabled={!viewDay} onClick={() => setView(viewDay ? (addDays(viewDay, -1) === day ? null : addDays(viewDay, -1)) : null)}>‹</button>
+          <button type="button" className="yd-dayname" onClick={() => setView(null)} aria-label="Back to today">{viewDay ? dayName(viewDay, day) : "Today"}<small>{new Date(`${viewDay ?? day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</small></button>
+          <button type="button" aria-label="The next day" disabled={viewDay != null && viewDay >= addDays(day, 14)} onClick={() => setView(addDays(viewDay ?? day, 1))}>›</button>
+        </div>}
+        {viewDay ? <OtherDay day={viewDay} items={viewItems} entries={entries} now={now} reminders={(t.reminders ?? []).filter((r) => r.day === viewDay && !r.doneAt)} color={(b) => ncOf(b)}
+          onTap={(id) => openEdit(id)} onMove={(id, m) => void run(async () => { try { await tempoMove(id, m); return null; } catch (e) { return String(e); } })}
+          onFree={(m) => { setPlanKind("block"); setPlanStart(m); setPlanDay(viewDay); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); }} /> : <>
         <div className="yd-line-add" role="group" aria-label="Add to the day">
           <button type="button" className="t3-pill" aria-expanded={!!past} onClick={() => setPast(past ? null : { from: Math.floor((now - 60 * MIN) / (15 * MIN)) * 15 * MIN, to: Math.floor(now / (5 * MIN)) * 5 * MIN })}>+ What I did</button>
-          {tempoOn && <button type="button" className="t3-pill" aria-expanded={planning} onClick={() => { setPlanDay(null); setPlanStart(null); setPlanning(!planning); }}>+ Plan</button>}
+          {tempoOn && <button type="button" className="t3-pill" aria-expanded={planning} onClick={() => { setPlanDay(null); setPlanStart(null); setPlanKind("remind"); setPlanning(!planning); }}>+ Reminder</button>}
           {tempoOn && <button type="button" className="t3-pill" aria-expanded={lining != null} onClick={() => (lining ? setLining(null) : startLining())}>Line up</button>}
         </div>
         {/* behind you, on one line: what got done, and what was missed in red — tap one to fix it */}
@@ -335,10 +360,9 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
           onMove={tempoOn ? (id, m) => { const it = findItem(id); if (it) void run(async () => { try { await tempoPlace(it, m); return null; } catch (e) { return String(e); } }); } : undefined}
           pick={lining ? lining.map((e) => e.item?.id ?? e.key) : null}
           onPick={(id) => setLining((l) => { if (l == null) return l; if (l.some((e) => e.item?.id === id)) return l.filter((e) => e.item?.id !== id); const it = findItem(id); return it ? [...l, { key: it.id, title: it.title, dur: it.dur, cat: it.category, item: it }] : l; })}
-          onLineUp={tempoOn ? startLining : undefined}
-          onFree={!tempoOn ? undefined : (m) => { setPlanStart(m); setPlanDay(null); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); }} />}
+          onFree={!tempoOn ? undefined : (m) => { setPlanKind("block"); setPlanStart(m); setPlanDay(null); setPlanning(true); requestAnimationFrame(() => document.querySelector(".dv-planform")?.scrollIntoView({ block: "center", behavior: "smooth" })); }} />}
         {!nextRows.length && !running && !picks.length && tempoOn && <p className="t3-quiet">Nothing else planned today.</p>}
-        {tempoOn && <ComingUp items={t.ahead ?? []} reminders={t.reminders ?? []} today={day} onPlan={planOn} />}
+        </>}
       </div>}
       {!tempoOn && <p className="yd-empty">{t.moving ? "Bringing your Tempo plan over…" : t.bring ? <>Your plan lives here now — <a href="#settings">bring Tempo over in Settings</a>, once.</> : "Sign in to Tempo in Settings for your plan, or start something above."}</p>}
     </section>
@@ -348,7 +372,24 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
   </>);
 }
 
-const FOCUS_KEY = "healthos.focus", CAL_KEY = "healthos.day.cal";
+const FOCUS_KEY = "healthos.focus", CAL_KEY = "healthos.day.cal", MORNING_KEY = "healthos.morning.placed";
+const dayName = (d: string, today: string) => d === addDays(today, 1) ? "Tomorrow" : new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
+
+/** Another day on the calendar (PLAN 250): its blocks, habits included; drag to move, tap free time to plan there. */
+function OtherDay({ day, items, entries, now, reminders, color, onTap, onMove, onFree }: { day: string; items: TempoItem[] | null; entries: Parameters<typeof dayBlocks>[1]; now: number;
+  reminders: { id: string; text: string; timeMin: number | null }[]; color: (b: Block) => string; onTap: (id: string | undefined) => void; onMove: (id: string, m: number) => void; onFree: (m: number) => void }) {
+  const dayStart = new Date(`${day}T00:00:00`).getTime();
+  const blocks = useMemo(() => dayBlocks(items ?? [], entries, day, now), [items, entries, day, now]);
+  const loose = (items ?? []).filter((i) => i.start == null && i.state === "planned" && i.kind !== "buffer");
+  if (items == null) return <p className="t3-quiet">Loading…</p>;
+  return (<>
+    {reminders.length > 0 && <p className="yd-rems">Reminders: {reminders.map((r) => `${r.text}${r.timeMin != null ? ` ${hm(r.timeMin)}` : ""}`).join(" · ")}</p>}
+    {loose.length > 0 && <p className="yd-rems">No set time: {loose.map((i) => i.title).join(" · ")}</p>}
+    <DayCal other blocks={blocks} dayStart={dayStart} now={now} runEnd={null} missed={new Set()} sleep={null} loose={[]} open bar onToggle={() => undefined}
+      onTap={onTap} color={color} onMove={onMove} pick={null} onPick={() => undefined} onFree={onFree} />
+    {!blocks.length && <p className="t3-quiet">Nothing planned yet — tap the calendar or add a task above.</p>}
+  </>);
+}
 const short = (t: string) => (t.length < 18 ? t : `${t.slice(0, 16)}…`);
 
 /** Focus (idea 9): just the block and its time; everything else waits. */
@@ -409,25 +450,12 @@ function PastForm({ entries, init, onSave, onClose }: { entries: Parameters<type
   );
 }
 
-/** A block just ended: one tap, the rest is already known (idea 3). */
-function BlockAsk({ block, ask, ctx, onSkip }: { block: Block; ask: keyof typeof ASK_WORDS; ctx: ReturnType<typeof contextOf>; onSkip: () => void }) {
-  const w = ASK_WORDS[ask];
-  const save = (v: number) => act.addEntry({ kind: "feel", at: Date.now(), [ask]: v, doing: [block.title] });
-  return (
-    <section className="dv-ask" aria-label="How was it">
-      <div className="dv-ask-top"><span><b>{block.title}</b> ended {clockOf(block.to!)} · {w.q}</span><button type="button" className="linkish" onClick={onSkip}>Skip</button></div>
-      <div className="dv-faces">{w.scale.map(([v, word]) => <button key={v} type="button" onClick={() => save(v)}><b>{v}</b>{word}</button>)}</div>
-      <small>{[ctx.bpm != null ? `♥ ${ctx.bpm} avg` : null, `${dur(Math.round((block.to! - block.from) / MIN))}`, ctx.caffeineMg ? `${ctx.caffeineMg} mg caffeine in it` : null].filter(Boolean).join(" · ")} — saved with your answer</small>
-    </section>
-  );
-}
-
 /** "+ Plan": a block — its name, which day, when, how long — or a reminder (PLAN 240 item 5: "planning tomorrow / the
  *  week"). Into Tempo. */
-function PlanForm({ start, today, day: day0, pool, onAdd, onPlace, onRemind, onClose }: { start: number; today: string; day: string; pool: Sugg[]; onAdd: (title: string, startMin: number | null, durMin: number, day: string, cat?: string) => void; onPlace: (it: TempoItem, startMin: number | null) => void; onRemind: (text: string, day: string, timeMin: number | null) => void; onClose: () => void }) {
+function PlanForm({ start, at, today, day: day0, kind0 = "block", pool, onAdd, onPlace, onRemind, onClose }: { start: number; /** a time tapped on the calendar */ at?: number | null; kind0?: "block" | "remind"; today: string; day: string; pool: Sugg[]; onAdd: (title: string, startMin: number | null, durMin: number, day: string, cat?: string) => void; onPlace: (it: TempoItem, startMin: number | null) => void; onRemind: (text: string, day: string, timeMin: number | null) => void; onClose: () => void }) {
   const [picked, setPicked] = useState<Sugg | null>(null);
-  const [title, setTitle] = useState(""), [t, setT] = useState(day0 === today ? hm(start) : "09:00"), [len, setLen] = useState(30), [loose, setLoose] = useState(false);
-  const [kind, setKind] = useState<"block" | "remind">("block"), [day, setDay] = useState(day0);
+  const [title, setTitle] = useState(""), [t, setT] = useState(day0 === today || at != null ? hm(start) : "09:00"), [len, setLen] = useState(30), [loose, setLoose] = useState(false);
+  const [kind, setKind] = useState<"block" | "remind">(kind0), [day, setDay] = useState(day0);
   const min = (() => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; })();
   const tmr = addDays(today, 1), dayWord = day === today ? "today" : day === tmr ? "tomorrow" : new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
   const ok = !!title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today && (loose || min != null);

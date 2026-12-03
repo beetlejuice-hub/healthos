@@ -4811,3 +4811,15 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    time sits on top of the calendar, hold a chip and drag it into the day; "+6" opens downwards; steps on the edit sheet (and
    a note) and the step you're on, big, on the running card. Mac bridge: describe with a photo/lookup waits 190 s, text-only
    runs on Haiku. Not e2e-tested yet (owner: "can skip testing").
+250. [x] **Simpler, working Today** (owner, 3 Dec: "the goal is for me to see my day planned on calendar, follow through, start
+   and finish tasks w steps, notes, and basically thats it, simple stuff yet rn it looks cheap, overcomplicated"). Doing now:
+   Done + Break only (paused: Back to it + Done); tap the name → edit, tap the timer → focus; +10, Switch, Focus, Edit and
+   partial gone ("if i hit done its done, if i want a second run, i can just click on task or search for it and start
+   again"). "How's your head?" ask gone, the old check-in stays. Line up once on the calendar. Morning routine placed at
+   wake. Quick add always on Today ("pls pls add back the quick task add from tempo"): a line like "gym 1h at 17:00", the
+   tasks like it under it, picking one fills it in, all of it changeable; "07:30" with its 0 is as said. ‹ › on the
+   calendar: another day, its habits made as Tempo does ("habits should be on every day or set days"). Last night's numbers
+   green/red/amber vs usual. "Nearly sure?" gets OK (never ask again) and a visible Not now. Buttons tinted, not monotone.
+   Claude's posts: short, 1–3 sentences; `important` ones ping the phone and sit on Today with OK; his notes on your notes
+   and journal listed in Insights ("put these notes of his in a place i can see"). e2e: day, dayflow, dayplan, todaytop,
+   settle green; readstudy already failing at HEAD (not touched).

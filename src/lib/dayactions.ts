@@ -6,7 +6,7 @@
 
 import { act, getState } from "./store";
 import { openDoing } from "./dayline";
-import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPartial, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
+import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
 import { lineUpSlots } from "./daycal";
 
@@ -68,8 +68,6 @@ export async function startFor(item: TempoItem, dur: number | null, openEnded = 
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
   return tryIt(() => tempoStartFor(item, dur, openEnded, new Date(at)));
 }
-/** Not finished: what was worked is done, the rest waits later today. */
-export async function partialNow(item: TempoItem): Promise<string | null> { const at = Date.now(); closeOpen(at); return tryIt(() => tempoPartial(item, new Date(at))); }
 /** A 2nd run of a task, now, for `dur` minutes. */
 export async function continueRun(item: TempoItem, dur: number): Promise<string | null> {
   const at = Date.now();

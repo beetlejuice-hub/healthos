@@ -1,0 +1,51 @@
+/**
+ * **Quick add for tasks (PLAN 250; owner, 3 Dec: "pls pls add back the quick task add from tempo, where i can just type in
+ * task name (it brings up similar of theres any), if i select it prefills data i can change, if not i can just type
+ * length, when, etc - itll figure it out").** One typed line — "gym 1h at 17:00", "call mum tmr 10am", "thesis 90m" —
+ * read by Tempo's smart line into a draft (name, day, start, length), and the tasks you already have that are like it.
+ * Pure.
+ */
+
+import { addDays, localDay } from "./time";
+import { distance, normal } from "./similar";
+import { parseLine } from "./smartline";
+
+export type Draft = {
+  title: string;
+  /** YYYY-MM-DD */
+  day: string;
+  /** Minutes on that day, or null when no time was said. */
+  at: number | null;
+  /** Minutes, or null when no length was said. */
+  dur: number | null;
+};
+
+/** What a typed line says. "now" is the next 5 minutes; a time past midnight stays on the day, at 23:55. */
+export function draftOf(text: string, now: number, dayEnd = 23 * 60): Draft {
+  const d = new Date(now), nowMin = d.getHours() * 60 + d.getMinutes(), today = localDay(now);
+  const p = parseLine(text, { nowMin, dayEnd, weekday: d.getDay(), today: true });
+  const at = p.at === "now" ? Math.ceil(nowMin / 5) * 5 : p.at;
+  return { title: p.title, day: addDays(today, p.dayOffset ?? 0), at: at == null ? null : Math.min(1435, Math.max(0, at)), dur: p.dur };
+}
+
+/**
+ * The tasks like the typed name, best first: the same name, then one it starts, then a word it starts, then one it sits
+ * inside, then a typo or two away (5+ letters). Fewer than 2 letters: none.
+ */
+export function likeOf<T extends { title: string }>(pool: T[], title: string, n = 4): T[] {
+  const q = normal(title);
+  if (q.length < 2) return [];
+  const score = (x: T) => {
+    const t = normal(x.title);
+    if (t === q) return 0;
+    if (t.startsWith(q)) return 1;
+    if (t.split(" ").some((w) => w.startsWith(q))) return 2;
+    if (q.length >= 3 && t.includes(q)) return 3;
+    if (Math.min(q.length, t.length) >= 5 && distance(q, t) <= 2) return 4;
+    return 9;
+  };
+  return pool.map((x, k) => ({ x, s: score(x), k })).filter((o) => o.s < 9).sort((a, b) => a.s - b.s || a.k - b.k).slice(0, n).map((o) => o.x);
+}
+
+/** Whether the typed name is that task's own name (so it's the same task, not a new one). */
+export const sameName = (a: string, b: string) => normal(a).length > 0 && normal(a) === normal(b);

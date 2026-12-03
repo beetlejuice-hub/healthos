@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missCounts, morningOf, pace, startNext } from "./startnext";
+import { missCounts, morningOf, morningPlace, pace, startNext } from "./startnext";
 import type { TempoItem } from "./tempoday";
 
 const b = (id: string, start: number | null, dur: number, x: Partial<TempoItem> = {}): TempoItem =>
@@ -86,5 +86,21 @@ describe("missCounts and morningOf", () => {
     expect(morningOf(items, H(9, 40))?.title).toBe("Morning routine");
     expect(morningOf(items, H(12, 5))).toBeNull();
     expect(morningOf([{ ...items[1], state: "done" }], H(8))).toBeNull();
+  });
+});
+
+describe("morningPlace", () => {
+  const items = [b("Supplements", H(6, 45), 5, { recurrenceId: "s" }), b("Morning routine", H(7, 30), 30, { recurrenceId: "m" }), b("Reading", H(22), 30, { recurrenceId: "r" })];
+  it("moves the morning routine to when you woke, on the 5 minutes", () => {
+    expect(morningPlace(items, H(8, 12), H(8, 13))).toEqual({ item: items[1], at: H(8, 15) });
+  });
+  it("not before now: woke at 6:50, opened at 7:02", () => {
+    expect(morningPlace(items, H(6, 50), H(7, 2))?.at).toBe(H(7, 5));
+  });
+  it("leaves it when it's already about there, started, or long after waking", () => {
+    expect(morningPlace(items, H(7, 28), H(7, 29))).toBeNull();
+    expect(morningPlace([{ ...items[1], actualStart: "2026-12-03T07:00:00Z", state: "running" }], H(6, 50), H(7))).toBeNull();
+    expect(morningPlace(items, H(6), H(9, 30))).toBeNull();
+    expect(morningPlace(items, null, H(8))).toBeNull();
   });
 });

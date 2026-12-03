@@ -5,7 +5,7 @@
  *
  * - planned: start with a timer (its planned length, or 15/25/45/60/90, or open), move it, its length, skip today, to
  *   tomorrow, rename, a note, steps, delete;
- * - running: Done, Not finished (the rest waits later today), a break (5/10/15 or open) and back, more time, "I started
+ * - running: Done, a break (5/10/15 or open) and back, more time, "I started
  *   earlier", undo the start, a note, steps, rename;
  * - done: Continue (a 2nd run, with its length), fix when it happened, "didn't do it" (back to planned), a note, rename,
  *   delete;
@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { backNow, breakNow, continueRun, fixTimes, partialNow, startedEarlier, startFor, undoStart } from "../lib/dayactions";
+import { backNow, breakNow, continueRun, fixTimes, startedEarlier, startFor, undoStart } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, LENGTHS } from "../lib/tasklog";
 import { tempoDelete, tempoExtend, tempoLength, tempoMove, tempoNote, tempoRename, tempoSkip, tempoSteps, tempoTomorrow, tempoUnskip } from "../lib/tempo-client";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
@@ -60,7 +60,7 @@ export function LengthPick({ value, planned, onChange, label = "Timer" }: { valu
 type Run = (f: () => Promise<string | null>) => void;
 const wrap = (f: () => Promise<unknown>) => async () => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
 
-export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fromNow = false }: { item: TempoItem; items: TempoItem[]; intervals: TempoInterval[]; now: number; busy: boolean; run: Run; onClose: () => void; /** opened from the Now card, which has Done / Not finished already */ fromNow?: boolean }) {
+export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fromNow = false }: { item: TempoItem; items: TempoItem[]; intervals: TempoInterval[]; now: number; busy: boolean; run: Run; onClose: () => void; /** opened from the Now card, which has Done / Break already */ fromNow?: boolean }) {
   const [len, setLen] = useState<number | "open">(item.dur || 30);
   const [edit, setEdit] = useState<null | "move" | "fix" | "rename" | "note" | "steps" | "length">(null);
   const paused = item.state === "running" ? onBreak(item, intervals) : null;
@@ -87,7 +87,6 @@ export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fro
       </> : <>
         {!fromNow && <div className="ts-row">
           <button type="button" className="pill-btn hi" disabled={busy} onClick={() => go(() => finishNow(item))}>Done</button>
-          <button type="button" className="pill-btn" disabled={busy} onClick={() => go(() => partialNow(item))}>Not finished</button>
         </div>}
         <div className="ts-row ts-chips" role="group" aria-label="Break"><span className="ts-k">Break</span>{[5, 10, 15].map((m) => <button key={m} type="button" disabled={busy} onClick={() => go(() => breakNow(item, m))}>{m}m</button>)}<button type="button" disabled={busy} onClick={() => go(() => breakNow(item, null))}>open</button></div>
         <div className="ts-row ts-chips" role="group" aria-label="More time"><span className="ts-k">More time</span>{[5, 15, 30].map((m) => <button key={m} type="button" disabled={busy} onClick={() => go(wrap(() => tempoExtend(item, m)))}>+{m}m</button>)}</div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSince, mcpAnswer, mcpPost, plainLine, type McpSnap } from "./mcp";
+import { bandSince, mcpAnswer, mcpPost, plainLine, pushes, type McpSnap } from "./mcp";
 
 const snap: McpSnap = { at: 1000, context: "Today is Tue 1 Dec.\n## About me\nlikes gym\n## Last 14 days\n- Mon: slept 7 h\n## Today so far\ncoffee 08:00", notes: [{ at: Date.UTC(2026, 10, 3), text: "showering makes me refresh mentally" }, { at: Date.UTC(2026, 10, 2), text: "knee hurts after squats" }] };
 const res = (a: unknown) => (a as { result: { content: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }).result;
@@ -70,5 +70,18 @@ describe("checkups (PLAN 245)", () => {
     expect(plainLine("## Hi\n- **40 g** of [protein](x)")).toBe("Hi 40 g of protein");
     const long = plainLine("word ".repeat(60), 40);
     expect(long.length).toBeLessThanOrEqual(41); expect(long.endsWith("…")).toBe(true); expect(long).not.toMatch(/\s…$/);
+  });
+});
+
+describe("important posts (PLAN 250)", () => {
+  const post = (args: Record<string, unknown>) => mcpPost({ method: "tools/call", params: { name: "healthos_post", arguments: { kind: "checkup", title: "T", text: "x", ...args } } }, 5, "i1");
+  it("important: true is kept; anything else isn't", () => {
+    expect(post({ important: true })).toMatchObject({ important: true });
+    expect(post({ important: "yes" })).not.toHaveProperty("important");
+  });
+  it("only an answer or an important one pings the phone", () => {
+    expect(pushes({ kind: "answer" })).toBe(true);
+    expect(pushes({ kind: "checkup" })).toBe(false);
+    expect(pushes({ kind: "research", important: true })).toBe(true);
   });
 });

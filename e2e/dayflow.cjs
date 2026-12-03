@@ -73,17 +73,20 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`time left is the biggest thing: ${left}`, /^1:30 left of 1:30$/.test(left) && await pg.locator('.yd-nc h1').innerText() === 'Thesis');
   await pg.screenshot({ path: OUT + 'dayflow-running.png' });
 
-  // +10 min moves it again
-  await pg.locator('.yd-nc').getByRole('button', { name: '10 more minutes' }).click(); await pg.waitForTimeout(500);
-  check(`+10 min: Walk to 11:55 (${it('walk').start_min})`, it('thesis').dur_min === 100 && it('walk').start_min === 715 && it('lunch').start_min === 780);
+  // more time moves it again — from its sheet, which its name opens (PLAN 250: no +10 on the card)
+  await pg.locator('.yd-nc').getByRole('button', { name: 'Thesis: edit' }).click();
+  await pg.locator('section.es .es-more').getByRole('button', { name: /^(Notes|More)/ }).click();
+  await pg.locator('.ts').getByRole('group', { name: 'More time' }).getByRole('button', { name: '+15m' }).click(); await pg.waitForTimeout(500);
+  if (await pg.locator('section.es').count()) await pg.locator('section.es .es-x').click();
+  check(`+15 min: Walk to 12:00 (${it('walk').start_min})`, it('thesis').dur_min === 105 && it('walk').start_min === 720 && it('lunch').start_min === 780);
   await pg.locator('.yd-shift button').click(); await pg.waitForTimeout(150);
   check('the note closes', await pg.locator('.yd-shift').count() === 0);
 
   // running over, then Done: what follows moves after it (Thesis 10:10 + 100 min = 11:50; done at 12:10)
   await pg.clock.fastForward('02:00:00'); await pg.waitForTimeout(300);
-  check(`over: Doing now says so (${(await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')})`, /^0:20 over · planned 1:40$/.test((await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')) && await pg.locator('.yd-nc[data-state="over"]').count() === 1);
+  check(`over: Doing now says so (${(await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')})`, /^0:15 over · planned 1:45$/.test((await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ')) && await pg.locator('.yd-nc[data-state="over"]').count() === 1);
   await pg.locator('.yd-nc').getByRole('button', { name: 'Done', exact: true }).click(); await pg.waitForTimeout(500);
-  check(`Done at 12:10, 20 min over: Walk to 12:15 (${it('walk').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735);
+  check(`Done at 12:10, 15 min over: Walk to 12:15 (${it('walk').start_min})`, it('thesis').state === 'done' && it('walk').start_min === 735);
 
   // No set time: Monday's task and today's in Start next, the done one left out; a tap opens the edit sheet, Starts → At…
   // puts it in the day
@@ -106,13 +109,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // a plan with no time (PLAN 248: in the calendar, which the day's bar opens)
   if (await pg.locator('.t3-calbar[aria-expanded="false"]').count()) await pg.locator('.t3-calbar').click();
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click();
-  await pg.getByLabel('What to plan').fill('e2e errand');
-  await pg.locator('.dv-planform .yd-loose').click();
-  await pg.locator('.dv-planform').getByRole('button', { name: 'Add to No set time' }).click(); await pg.waitForTimeout(500);
+  await pg.getByRole('textbox', { name: /^Add a task/ }).fill('e2e errand');
+  await pg.locator('.qa').getByRole('button', { name: 'No set time' }).click();
+  await pg.locator('.qa').getByRole('button', { name: 'Add', exact: true }).click(); await pg.waitForTimeout(500);
   const errand = items.find((x) => x.title === 'e2e errand');
   await next.locator('.tt-more').click().catch(() => {});
-  check(`+ Plan, no set time: in Tempo with no time, waiting in Start next (${errand && errand.start_min})`, !!errand && errand.start_min === null && (await rowNames()).includes('e2e errand'));
+  check(`quick add, no set time: in Tempo with no time, waiting in Start next (${errand && errand.start_min})`, !!errand && errand.start_min === null && (await rowNames()).includes('e2e errand'));
 
   // the log tiles: today's numbers, names in order
   const tiles = await pg.locator('.t3-tiles .t3-cell [aria-label]:not(.t3-plus)').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));

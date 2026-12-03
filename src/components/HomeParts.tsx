@@ -11,7 +11,7 @@ import { go, openCard } from "../lib/nav";
 import { localDay } from "../lib/time";
 import { useBodyWatch } from "./useBodyWatch";
 import { NIGHT } from "../lib/nightcheck";
-import type { WatchSignal } from "../lib/bodywatch";
+import { leanOf, type WatchSignal } from "../lib/bodywatch";
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 const svg = (d: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
@@ -77,10 +77,10 @@ export function BodyNow({ now }: { now: number }) {
       {four.map((s) => {
         const [u, dp] = unitOf(s);
         return (
-          <div key={s.id} className="t2-bn" data-id={s.id} data-off={s.off || undefined}>
+          <div key={s.id} className="t2-bn" data-id={s.id} data-off={s.off || undefined} data-lean={leanOf(s)}>
             <b>{n(s.value, dp)}<small>{u}</small></b>
             <span>{SHORT[s.id] ?? s.name}</span>
-            <em>{s.off ? `${s.say} vs usual ${n(s.usual, dp)}` : `usual ${n(s.usual, dp)}`}</em>
+            <em>{leanOf(s) !== "even" ? `${s.say} vs usual ${n(s.usual, dp)}` : `usual ${n(s.usual, dp)}`}</em>
           </div>
         );
       })}

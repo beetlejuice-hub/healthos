@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { dayScore, weakest, type DayScore } from "../lib/dayscore";
 import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
 import { SettleAsk } from "../components/SettleAsk";
+import { ClaudeToday } from "../components/FromClaude";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
@@ -174,6 +175,8 @@ export function Today() {
     // a low check-in: the watch about that feeling first, your data and the studies with it (Watching phase 3)
     { key: "watchoffer", name: "your own fix", node: <WatchOfferAsk now={now} /> },
     { key: "tip", name: "your own tip", node: <TipAsk now={now} /> },
+    // PLAN 250: what Claude found that's worth today ("if it's important send it to me to first page")
+    { key: "claude", name: "from Claude", node: <ClaudeToday now={now} /> },
     ...due.filter((it) => !later(it) && it !== lead).map(dueAsk),
     { key: "week", name: "your week", node: <WeekAsk now={now} />, read: true },
     ...(mrShown ? [{ key: "morning", name: "morning read", node: <MorningRead />, read: true, away: morningAway(ai.digest, now) }] : []),

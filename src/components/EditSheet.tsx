@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
-import { breakNow, finishNow, partialNow, startBlock, undoStart } from "../lib/dayactions";
+import { breakNow, finishNow, startBlock, undoStart } from "../lib/dayactions";
 import { colorOf } from "../lib/dial";
 import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
 import type { Pattern, Rec } from "../lib/tempohabits";
@@ -70,7 +70,6 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
           </>}
           {running && <>
             <button type="button" className="on" disabled={busy} onClick={() => act(() => finishNow(item))}>Done</button>
-            <button type="button" disabled={busy} onClick={() => act(() => partialNow(item))}>Partial</button>
             <button type="button" disabled={busy} onClick={() => act(() => breakNow(item, 10))}>Break</button>
           </>}
           {item.state === "done" && <button type="button" disabled={busy} onClick={() => act(() => undoStart(item, true))}>Not done</button>}

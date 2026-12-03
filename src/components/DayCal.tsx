@@ -25,8 +25,8 @@ export const dropAt = (a: number, dy: number, px: number, nowMin: number) => Mat
 
 export type Loose = { id: string; title: string; dur: number; color: string };
 
-export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, bar, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp }: {
-  blocks: Block[]; dayStart: number; now: number;
+export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, bar, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp, other = false }: {
+  blocks: Block[]; dayStart: number; now: number; /** another day than today (PLAN 250): no now line, the whole day, free time all of it */ other?: boolean;
   /** When the running block is planned to end (ms), to draw its whole slot. */
   runEnd: number | null;
   /** Tempo ids of today's missed blocks. */
@@ -52,15 +52,15 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
     el.addEventListener("touchmove", stop, { passive: false });
     return () => el.removeEventListener("touchmove", stop);
   }, []);
-  const m = (t: number) => (t - dayStart) / MIN, nowMin = m(now);
+  const m = (t: number) => (t - dayStart) / MIN, nowMin = other ? -1 : m(now);
   const PX = open ? 0.8 : 1.15; // px a minute: an hour is 69 px folded, 48 px for the whole day
   const shown = blocks.filter((b) => b.state !== "skipped" || open);
   const span = (b: Block) => { const a = m(b.from); return { a, z: b.state === "running" ? Math.max(nowMin + 1, runEnd != null ? m(runEnd) : nowMin + 1) : Math.max(a + 5, m(b.to ?? now)) }; };
   const spans = shown.map((b) => ({ b, ...span(b) }));
   const wake = sleep ? m(sleep.end) : null;
-  const from = open ? Math.max(0, Math.floor(Math.min(nowMin, wake ?? 7 * 60, ...spans.map((s) => s.a)) / 60) * 60)
+  const from = open || other ? Math.max(0, Math.floor(Math.min(...(other ? [] : [nowMin]), wake ?? 7 * 60, ...spans.map((s) => s.a)) / 60) * 60)
     : Math.max(0, Math.floor((nowMin - CAL.before) / 30) * 30);
-  const to = open ? Math.min(30 * 60, Math.ceil(Math.max(nowMin + 60, 22 * 60, ...spans.map((s) => s.z)) / 60) * 60) : (() => { const z = Math.ceil((nowMin + CAL.after) / 60) * 60, edge = spans.filter((x) => x.a >= z && x.a < z + 60).sort((p, q) => p.a - q.a)[0]; return edge ? Math.ceil(edge.z / 30) * 30 : z; })(); // a block just past the fold comes in whole
+  const to = open || other ? Math.min(30 * 60, Math.ceil(Math.max(nowMin + 60, 22 * 60, ...spans.map((s) => s.z)) / 60) * 60) : (() => { const z = Math.ceil((nowMin + CAL.after) / 60) * 60, edge = spans.filter((x) => x.a >= z && x.a < z + 60).sort((p, q) => p.a - q.a)[0]; return edge ? Math.ceil(edge.z / 30) * 30 : z; })(); // a block just past the fold comes in whole
   const y = (min: number) => (min - from) * PX;
   const inView = spans.filter((s) => s.z > from && s.a < to).map((s) => ({ ...s, a: Math.max(s.a, from), z: Math.min(s.z, to) }));
   const placed = lanesOf(inView);

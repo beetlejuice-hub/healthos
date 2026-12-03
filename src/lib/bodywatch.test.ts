@@ -4,7 +4,7 @@
 // track record counts the three past episodes, twice ill, once after a night out. Controls: noise only — no alert and no
 // past; one signal off alone — no alert; two off on one morning only — no alert.
 import { describe, expect, it } from "vitest";
-import { bodyWatch, illDays, recordWords, watchRecord, whyOn, type WatchBand } from "./bodywatch";
+import { bodyWatch, illDays, leanOf, recordWords, watchRecord, whyOn, type WatchBand } from "./bodywatch";
 import type { Entry } from "./types";
 import { addDays } from "./time";
 
@@ -77,4 +77,22 @@ describe("the strain check, explained and scored (PLAN 227)", () => {
     expect(recordWords(r)).toBe("It showed up 4 times before: 2 before you logged feeling ill, 1 after drinks, a big day or a short night, 1 with nothing to explain it. Of the 3 times you logged feeling ill, it came first twice.");
   });
   it("control: noise only — nothing to say", () => expect(recordWords(watchRecord(world(), TODAY, new Set(), () => [], new Set()))).toBeNull());
+});
+
+describe("leanOf", () => {
+  it("resting HR under usual and HRV over usual are good", () => {
+    expect(leanOf({ id: "rhr", diff: -2, off: false })).toBe("good");
+    expect(leanOf({ id: "hrv", diff: 8, off: false })).toBe("good");
+  });
+  it("the other way is bad, and off is always bad", () => {
+    expect(leanOf({ id: "rhr", diff: 1.5, off: false })).toBe("bad");
+    expect(leanOf({ id: "hrv", diff: -6, off: false })).toBe("bad");
+    expect(leanOf({ id: "breath", diff: 0.5, off: false })).toBe("bad");
+    expect(leanOf({ id: "hrv", diff: 2, off: true })).toBe("bad");
+  });
+  it("near usual is even; warmer skin is a watch, not bad", () => {
+    expect(leanOf({ id: "rhr", diff: 0.4, off: false })).toBe("even");
+    expect(leanOf({ id: "skin", diff: 0.5, off: false })).toBe("watch");
+    expect(leanOf({ id: "skin", diff: 0.1, off: false })).toBe("even");
+  });
 });

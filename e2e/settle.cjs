@@ -55,7 +55,7 @@ const saffronWorld = ([k, now, D]) => {
   const found = await forYou(pg, 'settle');
   const card = pg.locator('.fy-item[data-current] .settle'), t = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ');
   check(`For you: "Nearly sure?" — Saffron → mood, the numbers so far, what would settle it (${t.slice(0, 220)})`, found && /^NEARLY SURE\? early · could be chance Saffron → mood So far your mood is lower with it: \d\.\d on \d+ days with, \d\.\d on 4 without\. About \d+ more days skipping Saffron would settle it\./i.test(t));
-  check(`…and offers the try: leave it out 7 days (${(await card.locator('button').allInnerTexts()).join(' | ')})`, (await card.locator('button').allInnerTexts()).join('|') === 'Try 7 days without|Not now');
+  check(`…and offers the try: leave it out 7 days (${(await card.locator('button').allInnerTexts()).join(' | ')})`, (await card.locator('button').allInnerTexts()).join('|') === 'Try 7 days without|OK|Not now');
   check(`390: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await card.screenshot({ path: OUT + 'settle.png' });
   await card.getByRole('button', { name: 'Try 7 days without' }).click(); await pg.waitForTimeout(300);
@@ -69,6 +69,15 @@ const saffronWorld = ([k, now, D]) => {
   await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(300);
   const rest = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.settleRest, KEY);
   check(`control: "Not now" rests it two weeks, no experiment (${JSON.stringify(rest)})`, rest['supp-saf:mood'] === '2026-11-17' && await pg.locator('.settle').count() === 0 && (await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments.length, KEY)) === 0);
+  await ctx.close();
+  // PLAN 250 (owner, 3 Dec: "why dont i have an ok button so i can just skip and it disappears?"): OK puts it away for good
+  ({ ctx, pg, errs } = await open(b, saffronWorld));
+  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await forYou(pg, 'settle');
+  const nn = await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'Not now' }).evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, getComputedStyle(e.closest('.settle')).backgroundColor]; });
+  check(`"Not now" stands out from the card (${nn.join(' / ')})`, nn[0] !== nn[2] && nn[0] !== 'rgba(0, 0, 0, 0)');
+  await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'OK', exact: true }).click(); await pg.waitForTimeout(300);
+  const gone = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.settleRest, KEY);
+  check(`OK: put away for good, no experiment (${JSON.stringify(gone)})`, gone['supp-saf:mood'] === '9999-12-31' && await pg.locator('.settle').count() === 0 && (await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments.length, KEY)) === 0);
   await ctx.close();
 
   // 2. the weather

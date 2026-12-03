@@ -154,10 +154,13 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   check('…the typed one is the one chosen', await pg.locator('.ts-lens .min-in[data-on]').count() === 1 && await pg.locator('.ts-lens [aria-checked="true"]').count() === 0);
   await pg.locator('.yd-top').screenshot({ path: OUT + 'todaytop-sheet.png' });
   await next.getByRole('button', { name: 'Close' }).click(); await pg.waitForTimeout(100);
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(150);
-  await pg.getByLabel('How long, minutes').fill('35');
-  await pg.locator('.dv-planform').screenshot({ path: OUT + 'todaytop-plan.png' });
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Plan' }).click(); await pg.waitForTimeout(100);
+  // quick add (PLAN 250), always there: a name, then any length typed
+  const qa = pg.getByRole('textbox', { name: /^Add a task/ });
+  await qa.fill('Read'); await pg.waitForTimeout(150);
+  await pg.locator('form.qa').getByLabel('How long, minutes').fill('35'); await pg.waitForTimeout(100);
+  check(`quick add: a typed length is the one it says (${await pg.locator('.qa-say').innerText()})`, /–/.test(await pg.locator('.qa-say').innerText()) && await pg.locator('form.qa .min-in[data-on]').count() === 1);
+  await pg.locator('form.qa').screenshot({ path: OUT + 'todaytop-plan.png' });
+  await qa.press('Escape'); await pg.waitForTimeout(100);
   // drag a block to move it (owner: "do 1"): Walk 16:00 → 16:30, on the 5 minutes
   const th = pg.locator('.dc-b', { hasText: 'Walk' });
   await th.evaluate((el) => el.scrollIntoView({ block: 'center' })); // clear of the tab bar
@@ -176,13 +179,13 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   // others below it"): Inbox zero (no set time), then Lunch (missed) → Inbox runs now, Lunch right after it
   items.push(row('box', D, 'Inbox zero', null, 20, { category: 'admin' }));
   await pg.reload(); await pg.waitForSelector('.dc'); await pg.waitForTimeout(500);
-  await pg.locator('.dc').getByRole('button', { name: 'Line up' }).click(); await pg.waitForTimeout(200);
+  await pg.locator('.yd-line-add').getByRole('button', { name: 'Line up' }).click(); await pg.waitForTimeout(200);
   const bar = pg.getByRole('group', { name: 'Line up' });
   check('Line up: a bar asks for the order, the whole day shows', /in the order/.test(await bar.innerText().catch(() => '')) && await pg.locator('.dc[data-open][data-pick]').count() === 1);
   await pg.getByRole('button', { name: 'Inbox zero, no set time: line up' }).click();
   await pg.getByRole('button', { name: /^Lunch, 13:00–13:45, missed: line up/ }).click(); await pg.waitForTimeout(150);
   const bt = (await bar.innerText()).replace(/\s+/g, ' ');
-  check(`…each tap gets its number (${bt})`, /1 Inbox zero → 2 Lunch/.test(bt) && await pg.locator('.dc .dc-n').count() === 2 && /Start Inbox zero/.test(bt));
+  check(`…each tap gets its number (${bt})`, /1 Inbox zero .*2 Lunch/.test(bt) && await pg.locator('.dc .dc-n').count() === 2 && /Start Inbox zero/.test(bt));
   await pg.locator('.yd-col').screenshot({ path: OUT + 'todaytop-lineup.png' });
   await bar.getByRole('button', { name: /^Start Inbox zero/ }).click(); await pg.waitForTimeout(900);
   const bx = items.find((x) => x.id === 'box'), lu = items.find((x) => x.id === 'lunch');
