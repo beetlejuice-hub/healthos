@@ -45,7 +45,10 @@ const CHAT_SHAPE = `{"reply":"your answer in Markdown","proposals":[{"change":"l
 export function bridgeJob(b: AiRequest, today: string): BridgeJob | null {
   if (b.task === "describe") {
     const what = b.text ? (b.lookup ? `Look up: ${b.text}\nThe food lists didn't have it: if it's a shop product, search for its label values; if it's a dish, a typical home recipe.` : `What I had: ${b.text}`) : "What's in this photo? Log it.";
-    return { task: "describe", system: SYSTEM.describe, image: b.image, web: !!b.lookup, ...(b.text && !b.image && !b.lookup ? { model: "haiku" } : {}),
+    // a photo or a look-up runs on Sonnet and writes every nutrient: ~50 s without the web, past 90 s with it (owner, 3 Dec:
+    // "claude mac ai doesnt work" — those timed out and fell through to the API key), so they get three minutes
+    const quick = !!b.text && !b.image && !b.lookup;
+    return { task: "describe", system: SYSTEM.describe, image: b.image, web: !!b.lookup, waitS: quick ? 100 : 190, ...(quick ? { model: "haiku" } : {}),
       prompt: `${what}${b.image ? "\nThe photo is the file named below — read it first." : ""}\n\nAnswer with ONLY a JSON object, no prose, in this shape (food items carry per100, unit, count, nutri and micro; drink items ml, caffeineMg, alcoholG, kcal):\n${FOOD_SHAPE}` };
   }
   if (b.task === "chat") {

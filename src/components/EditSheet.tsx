@@ -10,11 +10,12 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { breakNow, finishNow, partialNow, startBlock, undoStart } from "../lib/dayactions";
 import { colorOf } from "../lib/dial";
-import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoPlace, tempoRename, tempoSkip, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
+import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
 import type { Pattern, Rec } from "../lib/tempohabits";
 import { weekdayOf } from "../lib/tempohabits";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
 import { MinInput, TaskSheet } from "./TaskSheet";
+import { StepList } from "./Plan";
 
 type Run = (f: () => Promise<string | null>) => void;
 const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
@@ -27,7 +28,9 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
   cats: TempoCat[]; habit?: Rec; /** missed: its time went by without a start */ missed?: boolean;
 }) {
   const [title, setTitle] = useState(item.title), [at, setAt] = useState<string | null>(null), [more, setMore] = useState(false);
+  const [note, setNote] = useState(item.notes ?? "");
   useEffect(() => setTitle(item.title), [item.title]);
+  useEffect(() => setNote(item.notes ?? ""), [item.notes]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const act = (f: () => Promise<string | null>) => { run(f); onClose(); }; // a verb: does it and closes
   const edit = (f: () => Promise<unknown>) => run(wrap(f)); // a field: writes, the sheet stays
@@ -98,6 +101,17 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
           </div>
         </div>}
 
+        {/* steps and a note, right here (owner, 3 Dec: "YES ADD STEPS PLS AND MAKE IT COOL AND CONVINIENT") */}
+        {item.state !== "skipped" && <div className="es-f" role="group" aria-label="Steps">
+          <span>Steps{item.steps?.length ? ` · ${item.steps.filter((s) => s.done).length}/${item.steps.length}` : ""}</span>
+          <StepList steps={item.steps ?? []} onPut={(s) => edit(() => tempoSteps(item, s))} />
+        </div>}
+        <div className="es-f" role="group" aria-label="Note">
+          <span>Note</span>
+          <textarea className="es-note" rows={note ? 3 : 1} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() !== (item.notes ?? "").trim()) edit(() => tempoNote(item, note)); }}
+            placeholder="Where you left off, links, what done looks like…" aria-label={`Note on ${item.title}`} maxLength={2000} />
+        </div>
+
         <div className="es-f" role="group" aria-label="Category">
           <span>Category</span>
           <div className="es-opts">{list.map((c) => (
@@ -119,7 +133,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         </div>}
 
         <div className="es-more">
-          <button type="button" className="linkish" aria-expanded={more} onClick={() => setMore(!more)}>Notes · Steps · {item.state === "done" ? "Fix times · Continue" : running ? "Break · Started earlier" : "Timer"} {more ? "▴" : "▾"}</button>
+          <button type="button" className="linkish" aria-expanded={more} onClick={() => setMore(!more)}>More · {item.state === "done" ? "Fix times · Continue" : running ? "Break · Started earlier" : "Timer"} {more ? "▴" : "▾"}</button>
           {item.state !== "running" && <button type="button" className="linkish es-del" disabled={busy} onClick={() => { if (window.confirm(`Delete "${item.title}"?`)) act(wrap(() => tempoDelete(item.id))); }}>Delete</button>}
         </div>
         {more && <TaskSheet item={item} items={items} intervals={intervals} now={now} busy={busy} run={run} onClose={() => setMore(false)} />}

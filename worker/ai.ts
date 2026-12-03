@@ -389,7 +389,7 @@ export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: str
   const job = bridgeJob(b, today);
   if (!job) return null;
   try {
-    const waitMs = job.deep ? BRIDGE.deepWaitMs : BRIDGE.waitMs;
+    const waitMs = job.waitS ? job.waitS * 1000 + 10_000 : job.deep ? BRIDGE.deepWaitMs : BRIDGE.waitMs;
     const r = (await (await hubOf(env, id).fetch(new Request("https://band/bridge-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job, waitMs }) }))).json()) as { text?: string };
     if (typeof r.text !== "string") return null;
     if (job.task === "describe" || job.task === "chat") return bridgeAnswer(job, r.text, now);

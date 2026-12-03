@@ -41,11 +41,14 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
 }) {
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
   const press = useRef<{ id: string; y0: number; on: boolean; mouse: boolean; t?: ReturnType<typeof setTimeout>; moved?: boolean } | null>(null);
-  const grid = useRef<HTMLDivElement>(null), swallow = useRef(false);
+  const grid = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), swallow = useRef(false);
+  // No set time → the day (owner, 3 Dec: "add no set times next to it so i can easily drag and drop them into timeline")
+  const [ldrag, setLdrag] = useState<{ id: string; title: string; dur: number; color: string; x: number; y: number; at: number | null } | null>(null);
+  const lpress = useRef<{ l: Loose; x0: number; y0: number; on: boolean; mouse: boolean; t?: ReturnType<typeof setTimeout> } | null>(null);
   // a held block keeps the page still while it's dragged (iOS scrolls unless the touchmove is stopped)
   useEffect(() => {
-    const el = grid.current; if (!el) return;
-    const stop = (e: TouchEvent) => { if (press.current?.on) e.preventDefault(); };
+    const el = root.current; if (!el) return;
+    const stop = (e: TouchEvent) => { if (press.current?.on || lpress.current?.on) e.preventDefault(); };
     el.addEventListener("touchmove", stop, { passive: false });
     return () => el.removeEventListener("touchmove", stop);
   }, []);
@@ -101,8 +104,44 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
     if (p.moved && at !== Math.round(a)) onMove?.(p.id, at % 1440);
   };
   const cancel = () => { if (press.current) clearTimeout(press.current.t); press.current = null; setDrag(null); };
+  // a No set time chip: held (or dragged, with a mouse) it follows the finger; let go over the day and it lands there
+  const atOf = (cy: number) => { const r = grid.current?.getBoundingClientRect(); if (!r || cy < r.top - 10 || cy > r.bottom + 10) return null; return Math.max(Math.ceil(nowMin / 5) * 5, Math.round((from + (cy - r.top) / PX) / 5) * 5); };
+  const lDown = (e: RPE<HTMLButtonElement>, l: Loose) => {
+    const mouse = e.pointerType === "mouse"; if (mouse && e.button !== 0) return;
+    const p = { l, x0: e.clientX, y0: e.clientY, on: false, mouse } as NonNullable<typeof lpress.current>;
+    const el = e.currentTarget, pid = e.pointerId;
+    if (!mouse) p.t = setTimeout(() => { p.on = true; try { el.setPointerCapture(pid); } catch { /* gone */ } navigator.vibrate?.(8); setLdrag({ id: l.id, title: l.title, dur: l.dur, color: l.color, x: p.x0, y: p.y0, at: null }); }, HOLD.ms);
+    lpress.current = p;
+  };
+  const lMove = (e: RPE<HTMLButtonElement>) => {
+    const p = lpress.current; if (!p) return;
+    const d = Math.hypot(e.clientX - p.x0, e.clientY - p.y0);
+    if (!p.on) {
+      if (p.mouse && d > HOLD.mouse) { p.on = true; e.currentTarget.setPointerCapture(e.pointerId); }
+      else if (!p.mouse && d > HOLD.slop) { clearTimeout(p.t); lpress.current = null; return; }
+      else return;
+    }
+    if (e.clientY > innerHeight - 70) scrollBy(0, 14); else if (e.clientY < 90) scrollBy(0, -14);
+    setLdrag({ id: p.l.id, title: p.l.title, dur: p.l.dur, color: p.l.color, x: e.clientX, y: e.clientY, at: atOf(e.clientY) });
+  };
+  const lUp = (e: RPE<HTMLButtonElement>) => {
+    const p = lpress.current; lpress.current = null; if (!p) return;
+    clearTimeout(p.t); if (!p.on) return;
+    swallow.current = true; setLdrag(null);
+    const at = atOf(e.clientY); if (at != null) onMove?.(p.l.id, at % 1440);
+  };
+  const lCancel = () => { if (lpress.current) clearTimeout(lpress.current.t); lpress.current = null; setLdrag(null); };
   return (
-    <div className="dc" data-open={open || undefined} data-pick={picking || undefined}>
+    <div ref={root} className="dc" data-open={open || undefined} data-pick={picking || undefined} data-ldrag={ldrag ? true : undefined}>
+      {loose.length > 0 && <div className="dc-loose" role="group" aria-label="No set time">
+        <span>No set time{onMove && !picking ? <small> · hold one, drag it into the day</small> : null}</span>
+        {loose.map((l) => { const n = picking ? pick!.indexOf(l.id) + 1 : 0; return (
+          <button key={l.id} type="button" style={{ "--c": l.color } as CSSProperties} data-n={n || undefined} data-drag={ldrag?.id === l.id || undefined}
+            onPointerDown={!picking && onMove ? (e) => lDown(e, l) : undefined} onPointerMove={!picking && onMove ? lMove : undefined} onPointerUp={!picking && onMove ? lUp : undefined} onPointerCancel={!picking && onMove ? lCancel : undefined}
+            onContextMenu={!picking && onMove ? (e) => e.preventDefault() : undefined}
+            onClick={() => { if (swallow.current) { swallow.current = false; return; } if (picking) onPick?.(l.id); else onTap(l.id); }}
+            aria-label={`${l.title}, no set time${picking ? (n ? `: number ${n}` : ": line up") : ": edit"}`}>{n ? <i className="dc-n">{n}</i> : null}{l.title}<small>{dur(l.dur)}</small></button>); })}
+      </div>}
       <div ref={grid} className="dc-grid" style={{ height: y(to) }} role="group" aria-label={open ? "The whole day" : "The next few hours"}>
         {hours.map((h) => <div key={h} className="dc-h" style={{ top: y(h) }}>{Math.abs(h - nowMin) > 14 && <span>{hm(h % 1440)}</span>}</div>)}{/* an hour under the now pill: the pill stands for it (as Tempo) */}
         {sleepSpan && sleepSpan.z - sleepSpan.a >= 10 && <div className="dc-sleep" style={{ top: y(sleepSpan.a), height: (sleepSpan.z - sleepSpan.a) * PX }}><span>Sleep</span></div>}
@@ -132,14 +171,10 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
             </button>
           );
         })}
+        {ldrag?.at != null && <div className="dc-drop" style={{ top: y(ldrag.at), height: Math.max(18, ldrag.dur * PX), "--c": ldrag.color } as CSSProperties} aria-hidden="true"><span>{hm(ldrag.at % 1440)}–{hm((ldrag.at + ldrag.dur) % 1440)}</span></div>}
         {nowMin >= from && nowMin <= to && <div className="dc-now" style={{ top: y(nowMin) }} aria-hidden="true"><span>{hm(Math.floor(nowMin) % 1440)}</span><i /></div>}
       </div>
-      {loose.length > 0 && <div className="dc-loose" role="group" aria-label="No set time">
-        <span>No set time</span>
-        {loose.map((l) => { const n = picking ? pick!.indexOf(l.id) + 1 : 0; return (
-          <button key={l.id} type="button" style={{ "--c": l.color } as CSSProperties} data-n={n || undefined} onClick={() => (picking ? onPick?.(l.id) : onTap(l.id))}
-            aria-label={`${l.title}, no set time${picking ? (n ? `: number ${n}` : ": line up") : ": edit"}`}>{n ? <i className="dc-n">{n}</i> : null}{l.title}<small>{dur(l.dur)}</small></button>); })}
-      </div>}
+      {ldrag && <div className="dc-ghost" style={{ left: ldrag.x, top: ldrag.y, "--c": ldrag.color } as CSSProperties} aria-hidden="true">{ldrag.title}<small>{ldrag.at != null ? hm(ldrag.at % 1440) : "drop on the day"}</small></div>}
       {!picking && <div className="dc-foot">
         {!bar && <button type="button" className="dc-toggle" aria-expanded={open} onClick={onToggle}>{open ? "Just the next few hours ▴" : `The whole day${hidden ? ` · ${hidden} more` : ""} ▾`}</button>}
         {onLineUp && <button type="button" className="dc-toggle dc-line" onClick={onLineUp}>Line up</button>}

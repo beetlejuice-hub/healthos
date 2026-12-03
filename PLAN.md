@@ -4803,3 +4803,11 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    alarm or a running workout goes to the front. Coffee cut-off draws the caffeine in you to bedtime. Soft 24 px cards,
    sentence-case heads. AI tab: "What I've learned about you" — memory, record, experiments, journal; newest 3 open with
    "new", older folded by month, ✕ forgets. Test: e2e/calm.cjs.
+
+249. [x] **Plan the day for real** (owner, 3 Dec: "rn i cant phisycally plan my day, like i have 3-4 tasks planned, some of them
+   already in the system, i cant line it up tho … pls fix. make it good and work" + "YES ADD STEPS PLS"). Search with options
+   as you type in + Plan and Line up (no set time, missed, today, habits, what you usually do — picking one already in Tempo
+   moves it, no copy); Line up: search + tap, reorder, ± length, "Start X" or "Plan from 14:05" / "Line up after this"; No set
+   time sits on top of the calendar, hold a chip and drag it into the day; "+6" opens downwards; steps on the edit sheet (and
+   a note) and the step you're on, big, on the running card. Mac bridge: describe with a photo/lookup waits 190 s, text-only
+   runs on Haiku. Not e2e-tested yet (owner: "can skip testing").

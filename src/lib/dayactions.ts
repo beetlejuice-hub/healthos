@@ -6,7 +6,7 @@
 
 import { act, getState } from "./store";
 import { openDoing } from "./dayline";
-import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPartial, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
+import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPartial, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
 import { lineUpSlots } from "./daycal";
 
@@ -85,6 +85,21 @@ export async function lineUp(order: TempoItem[], nowMin: number): Promise<string
   if (e) return e;
   const at = lineUpSlots(order.map((i) => i.dur), nowMin);
   return tryIt(async () => { for (const [k, it] of rest.entries()) await tempoPlace(it, at[k + 1]); });
+}
+
+/** Line up (owner, 3 Dec: "i have 3-4 tasks planned, some of them already in the system, i cant line it up"): one after
+ *  another from `fromMin` — what's already in Tempo is placed, new words become blocks. `start`: the first starts now. */
+export type LineEntry = { key: string; title: string; dur: number; cat: string; item?: TempoItem };
+export async function lineUpAll(order: LineEntry[], fromMin: number, start: boolean, planned: TempoItem[]): Promise<string | null> {
+  if (!order.length) return null;
+  const at = lineUpSlots(order.map((e) => e.dur), fromMin);
+  if (start) { const f = order[0]; const e = f.item ? await startBlock(f.item) : await logDoing(f.title, f.cat, planned, f.dur); if (e) return e; }
+  return tryIt(async () => {
+    for (const [k, e] of order.entries()) {
+      if (start && k === 0) continue;
+      if (e.item) await tempoPlace(e.item, at[k] % 1440); else await tempoPlan(e.title, e.cat, at[k] % 1440, e.dur);
+    }
+  });
 }
 
 export const breakNow = (item: TempoItem, min: number | null) => tryIt(() => tempoBreak(item, min));

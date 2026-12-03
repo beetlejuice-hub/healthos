@@ -41,9 +41,9 @@ export function MorningCard({ item, miss, busy, onStart, onNotToday, onSteps, on
  * Nothing running: the one to start, small (owner, 2 Dec: "make this a little smaller somehow") — its name, one line of
  * why, Start. The ones after it are chips: a tap lifts one into the card (it doesn't start it), "+N" shows the rest.
  */
-export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empty = "Nothing left on the plan for today.", onStart, onEdit, onSheet }: {
+export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empty = "Nothing left on the plan for today.", onStart, onEdit, onSheet, onLineUp }: {
   picks: Pick[]; chosen?: string | null; onChoose?: (id: string | null) => void; free?: string; miss?: Record<string, Miss>;
-  busy: boolean; empty?: string; sheet: boolean; onStart: (i: TempoItem) => void; onEdit: (id: string) => void; onSheet: () => void;
+  busy: boolean; empty?: string; sheet: boolean; onStart: (i: TempoItem) => void; onEdit: (id: string) => void; onSheet: () => void; /** Line up a few, in order */ onLineUp?: () => void;
 }) {
   const [all, setAll] = useState(false);
   const top = picks.find((p) => p.item.id === chosen) ?? picks[0], rest = picks.filter((p) => p !== top), shown = all ? rest : rest.slice(0, 2);
@@ -59,17 +59,18 @@ export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empt
     <section className="tt-next" style={{ "--c": col(top.item) } as React.CSSProperties} aria-label="Start next">
       <div className="tt-k"><span>Start next · <span className="tt-tag" data-late={top.tier === 1 && !top.why.startsWith("due") || undefined}>{tag}</span></span>{free && <span className="tt-free">{free}</span>}</div>
       <button type="button" className="tt-title" onClick={() => onEdit(top.item.id)} aria-label={`${top.item.title}: edit`}>{top.item.title}</button>
-      <p className="tt-why">{dur(top.item.dur)} · {top.why}</p>
+      <p className="tt-why">{dur(top.item.dur)} · {top.why}{top.item.steps?.length ? ` · ${top.item.steps.filter((x) => x.done).length}/${top.item.steps.length} steps` : ""}</p>
       <div className="dv-btns">
         <button type="button" className="pill-btn hi" disabled={busy} onClick={() => onStart(top.item)}>Start · {dur(top.item.dur)}</button>
         <button type="button" className="pill-btn" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Close" : "Something else"}</button>
+        {onLineUp && <button type="button" className="pill-btn" onClick={onLineUp}>Line up</button>}
       </div>
-      {shown.length > 0 && <div className="tt-rows" role="list" aria-label="Or">
+      {shown.length > 0 && <div className="tt-rows" role="list" aria-label="Or" data-all={all || undefined}>
         {shown.map((p) => (
           <button key={p.item.id} type="button" role="listitem" className="tt-row" style={{ "--c": col(p.item) } as React.CSSProperties}
-            onClick={() => onChoose?.(p.item.id)} aria-label={`${p.item.title}, ${dur(p.item.dur)} · ${p.why}: show it`}><i /><b>{p.item.title}</b><small>{dur(p.item.dur)}</small></button>
+            onClick={() => onChoose?.(p.item.id)} aria-label={`${p.item.title}, ${dur(p.item.dur)} · ${p.why}: show it`}><i /><b>{p.item.title}</b>{all && <em>{p.item.start != null ? hm(p.item.start) : p.why}</em>}<small>{dur(p.item.dur)}</small></button>
         ))}
-        {rest.length > 2 && <button type="button" className="tt-row tt-more" onClick={() => setAll(!all)}>{all ? "Fewer" : `+${rest.length - 2}`}</button>}
+        {rest.length > 2 && <button type="button" className="tt-row tt-more" onClick={() => setAll(!all)}>{all ? "Fewer ▴" : `+${rest.length - 2} more ▾`}</button>}
       </div>}
     </section>
   );
