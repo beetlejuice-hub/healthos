@@ -4166,3 +4166,54 @@ button.yd-big span::after { content: " · focus ›"; color: var(--c-dim); font-
 .qa-f .min-in input, .qa-f input[inputmode] { width: 3.4ch; min-width: 0; text-align: center; }
 .qa-f .min-in[data-on] { background: var(--c-ink); color: var(--c-bg); }
 .qa-f .min-in[data-on] input { color: var(--c-bg); }
+
+/* PLAN 252 (owner, 4 Dec: "like c layout, like a style"): the top of Today is a rail, as on prototype C — what's done
+   above, a now line, the card, what's next with its time — drawn in A's flat dark ink. The card itself loses the
+   squeezed three-button row: one Start, Line up as a word, the others as a list ("or swap for"), Something else last. */
+.t4-rail { position: relative; padding-left: 56px; display: flex; flex-direction: column; }
+.t4-rail::before { content: ""; position: absolute; left: 44.25px; top: 10px; bottom: 10px; width: 1.5px; border-radius: 2px; background: color-mix(in srgb, var(--c-ink) 12%, transparent); }
+.t4-t { position: absolute; left: -56px; width: 34px; text-align: right; font: 600 12px/1 var(--f-bar), var(--f-sans); color: color-mix(in srgb, var(--c-ink) 48%, transparent); font-variant-numeric: tabular-nums; }
+.t4-past, .t4-next { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.t4-past li, .t4-next li { position: relative; display: flex; align-items: center; min-width: 0; }
+.t4-past li { min-height: 36px; }
+.t4-next li { min-height: 48px; }
+.t4-past .t4-t, .t4-next .t4-t { top: 50%; margin-top: -6px; }
+.t4-past li::before, .t4-next li::before { content: ""; position: absolute; left: -15.5px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--c-bg); }
+.t4-next li::before { background: var(--c); }
+.t4-past button, .t4-next button { all: unset; cursor: pointer; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font: 500 15px/1.2 var(--f-bar), var(--f-sans); }
+.t4-past button { color: color-mix(in srgb, var(--c-ink) 45%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--c-ink) 28%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.t4-past button:disabled { cursor: default; }
+.t4-next button { min-height: 48px; color: var(--c-ink); }
+.t4-next li + li button { border-top: 1px solid color-mix(in srgb, var(--c-ink) 7%, transparent); }
+.t4-next b { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t4-next small { flex: none; font-size: 13px; color: color-mix(in srgb, var(--c-ink) 50%, transparent); font-variant-numeric: tabular-nums; }
+.t4-past button:focus-visible, .t4-next button:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; border-radius: 8px; }
+.t4-now { position: relative; height: 24px; display: flex; align-items: center; }
+.t4-now .t4-t { top: 50%; margin-top: -6px; color: var(--c-ink); font-weight: 700; }
+.t4-now i { position: absolute; left: -16px; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--c-ink); }
+.t4-now i::before { content: ""; position: absolute; left: 0; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-ink); }
+.t3 .t4-rail .t3-hero { margin: 8px 0 6px; }
+.t4-rail .yd-shift:not(#_) { margin: 8px 0 2px; padding: 4px 4px 4px 14px; min-height: 44px; box-sizing: border-box; border-radius: 14px; background: var(--c-card); font-size: 14px; color: color-mix(in srgb, var(--c-ink) 75%, transparent); }
+/* the card: one Start, Line up a word */
+.t3 .tt-next .t4-go:not(#_) { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.t3 .tt-next .t4-go .pill-btn.hi:not(#_) { flex: 1; min-height: 54px; font-size: 17px; }
+.tt-word { all: unset; cursor: pointer; padding: 12px 6px; font: 600 15px var(--f-bar), var(--f-sans); color: var(--c-ink); text-decoration: underline; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, var(--c-ink) 35%, transparent); white-space: nowrap; }
+.tt-word:focus-visible { outline: 2px solid var(--c-ink); border-radius: 8px; }
+/* the others: a list, not chips that run off the edge */
+.t3 .tt-next .tt-rows:not(#_) { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; overflow: visible; gap: 0; margin: 12px 0 0; padding: 4px 0 0; border-top: 1px solid color-mix(in srgb, var(--c-ink) 8%, transparent); }
+.tt-or { padding: 8px 0 2px; font: 600 11px/1 var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--c-ink) 45%, transparent); }
+.t3 .tt-next .tt-row:not(#_) { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; max-width: none; min-height: 46px; padding: 0; background: none; font: 500 15px/1.2 var(--f-bar), var(--f-sans); color: var(--c-ink); }
+.t3 .tt-next .tt-row + .tt-row:not(#_) { border-top: 1px solid color-mix(in srgb, var(--c-ink) 6%, transparent); }
+.t3 .tt-next .tt-row i:not(#_) { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--c); }
+.t3 .tt-next .tt-row b:not(#_) { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.t3 .tt-next .tt-row em:not(#_) { flex: none; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 12.5px; color: color-mix(in srgb, var(--c-ink) 45%, transparent); }
+.t3 .tt-next .tt-row small:not(#_) { flex: none; font-size: 13px; color: color-mix(in srgb, var(--c-ink) 50%, transparent); }
+.t3 .tt-next .tt-row:is(.tt-more, .tt-else):not(#_) { font-weight: 600; color: color-mix(in srgb, var(--c-ink) 70%, transparent); }
+.t3 .tt-next .tt-row.tt-else:not(#_)::after { content: "›"; margin-left: auto; font-size: 18px; color: color-mix(in srgb, var(--c-ink) 40%, transparent); }
+.t3 .tt-next .tt-row:hover:not(#_), .t3 .tt-next .tt-row:focus-visible:not(#_) { background: none; color: var(--c-ink); }
+.t3 .tt-next .tt-row:focus-visible:not(#_) { outline: 2px solid var(--c-ink); outline-offset: 2px; border-radius: 8px; }
+/* the add row moved out from the calendar, under quick add: words, not pills */
+.t3 > .yd-line-add:not(#_) { display: flex; gap: 22px; justify-content: center; margin: -4px 0 0; }
+.t3 > .yd-line-add .t3-pill:not(#_) { height: 40px; padding: 0 4px; background: none; font-weight: 600; font-size: 14px; color: color-mix(in srgb, var(--c-ink) 75%, transparent); }
+.t3 > .yd-line-add .t3-pill:is(:hover, [aria-expanded="true"]):not(#_) { color: var(--c-ink); }
+.t3 .t3-hero .tt-title:not(#_) { font: 700 34px/1 var(--f-cond), var(--f-bar), sans-serif; letter-spacing: -0.005em; }

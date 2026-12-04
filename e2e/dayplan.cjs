@@ -96,7 +96,7 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   check(`Tomorrow moves it (${rm('dent').day})`, rm('dent').day === '2026-12-03' && await pg.locator('.yd-rem').count() === 0);
 
   // + Reminder: one for tomorrow; quick add: a block on Saturday (PLAN 250)
-  await pg.locator('.yd-col').getByRole('button', { name: '+ Reminder' }).click();
+  await pg.locator('.yd-line-add').getByRole('button', { name: '+ Reminder' }).click();
   const form = pg.locator('.dv-planform');
   await form.getByRole('radio', { name: 'Reminder' }).click();
   await form.getByLabel('Remind me to').fill('e2e call mum');

@@ -4832,3 +4832,11 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    the day arrows are grey. Chosen chips (length, day, category) are ink. Last night's numbers keep their colour, without
    tinted tiles. For you no longer puts a tinted card inside its card. `e2e/run.sh look` takes before/after pictures of
    an ordinary day (not in the full run).
+252. [x] **Today's top is a time rail** (owner, 4 Dec: "like c layout, like a style … only for main page, make sure we still
+   have calendar, and everything"; prototypes A Cockpit / B Deck / C Paper on the design canvas). The top of Today is a
+   vertical rail: the last two things done (struck through, with their times), a white now line at the clock, the card on
+   the rail, then the next three blocks with their times, colour dots and lengths, each one tap to edit. The Start next
+   card was cramped: now one big Start, Line up as an underlined word, and the other picks as an "or swap for" list with
+   "Something else" as its last row. + What I did, + Reminder and Line up sit as plain words under the add box, so they
+   show without opening the calendar. The calendar is unchanged; with no Tempo and nothing logged it says how to fill it.
+   Claude's notes are not part of this (the owner said main page only).

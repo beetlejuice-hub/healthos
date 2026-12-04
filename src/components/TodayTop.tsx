@@ -60,18 +60,20 @@ export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empt
       <div className="tt-k"><span>Start next · <span className="tt-tag" data-late={top.tier === 1 && !top.why.startsWith("due") || undefined}>{tag}</span></span>{free && <span className="tt-free">{free}</span>}</div>
       <button type="button" className="tt-title" onClick={() => onEdit(top.item.id)} aria-label={`${top.item.title}: edit`}>{top.item.title}</button>
       <p className="tt-why">{dur(top.item.dur)} · {top.why}{top.item.steps?.length ? ` · ${top.item.steps.filter((x) => x.done).length}/${top.item.steps.length} steps` : ""}</p>
-      <div className="dv-btns">
+      {/* PLAN 252: one Start, Line up as a word; the others are a list under it, "Something else" last (owner, 4 Dec: "cramped as hell") */}
+      <div className="dv-btns t4-go">
         <button type="button" className="pill-btn hi" disabled={busy} onClick={() => onStart(top.item)}>Start · {dur(top.item.dur)}</button>
-        <button type="button" className="pill-btn" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Close" : "Something else"}</button>
-        {onLineUp && <button type="button" className="pill-btn" onClick={onLineUp}>Line up</button>}
+        {onLineUp && <button type="button" className="tt-word" onClick={onLineUp}>Line up</button>}
       </div>
-      {shown.length > 0 && <div className="tt-rows" role="list" aria-label="Or" data-all={all || undefined}>
+      <div className="tt-rows" role="list" aria-label="Or" data-all={all || undefined}>
+        {shown.length > 0 && <span className="tt-or" aria-hidden="true">or swap for</span>}
         {shown.map((p) => (
           <button key={p.item.id} type="button" role="listitem" className="tt-row" style={{ "--c": col(p.item) } as React.CSSProperties}
             onClick={() => onChoose?.(p.item.id)} aria-label={`${p.item.title}, ${dur(p.item.dur)} · ${p.why}: show it`}><i /><b>{p.item.title}</b>{all && <em>{p.item.start != null ? hm(p.item.start) : p.why}</em>}<small>{dur(p.item.dur)}</small></button>
         ))}
-        {rest.length > 2 && <button type="button" className="tt-row tt-more" onClick={() => setAll(!all)}>{all ? "Fewer ▴" : `+${rest.length - 2} more ▾`}</button>}
-      </div>}
+        {rest.length > 2 && <button type="button" className="tt-row tt-more" onClick={() => setAll(!all)}>{all ? "Fewer" : `${rest.length - 2} more`}</button>}
+        <button type="button" className="tt-row tt-else" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Close" : "Something else"}</button>
+      </div>
     </section>
   );
 }
