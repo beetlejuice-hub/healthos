@@ -93,12 +93,13 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // No set time: Monday's task and today's in Start next, the done one left out; a tap opens the edit sheet, Starts → At…
   // puts it in the day
-  const rowNames = async () => next.locator('.tt-row b').allInnerTexts();
+  const swapOpen = async () => { const b = next.getByRole('button', { name: /^Swap/ }); if (await b.count() && await b.getAttribute('aria-expanded') !== 'true') await b.click(); };
+  const rowNames = async () => { await swapOpen(); return next.locator('.tt-row b').allInnerTexts(); };
   const rowOf = (title) => next.getByRole('listitem').filter({ hasText: title });
-  const said = async (title) => `${await rowOf(title).getAttribute('aria-label').catch(() => '')} ${await next.innerText()}`;
+  const said = async (title) => `${await rowOf(title).getAttribute('aria-label', { timeout: 1000 }).catch(() => '')} ${await next.innerText()}`;
   const names = await rowNames();
   check(`Start next: Walk now, then Tidy desk and Call the bank fit before Lunch (${await next.locator('.tt-title').innerText()} · ${names.join(' | ')})`, await next.locator('.tt-title').innerText() === 'Walk' && names.includes('Tidy desk') && names.includes('Call the bank') && !names.includes('Old done one') && /fits before Lunch/.test(await rowOf('Call the bank').getAttribute('aria-label')));
-  await rowOf('Call the bank').click(); await pg.waitForTimeout(150);
+  await swapOpen(); await rowOf('Call the bank').click(); await pg.waitForTimeout(150);
   check('a chip lifts it into the card', await next.locator('.tt-title').innerText() === 'Call the bank');
   await next.getByRole('button', { name: 'Call the bank: edit' }).click();
   const sheet = pg.locator('section.es');
@@ -116,7 +117,6 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('.qa').getByRole('button', { name: 'No set time' }).click();
   await pg.locator('.qa').getByRole('button', { name: 'Add', exact: true }).click(); await pg.waitForTimeout(500);
   const errand = items.find((x) => x.title === 'e2e errand');
-  await next.locator('.tt-more').click().catch(() => {});
   check(`quick add, no set time: in Tempo with no time, waiting in Start next (${errand && errand.start_min})`, !!errand && errand.start_min === null && (await rowNames()).includes('e2e errand'));
 
   // the log tiles: today's numbers, names in order

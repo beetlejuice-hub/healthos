@@ -4847,3 +4847,13 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    app (not from what Claude wrote), and the words cut to three lines with Read all. Older reads this week are a line each
    (colour square, title, when, verdict); a tap opens one. healthos_post takes verdict, tone and stats (checked; anything
    malformed is dropped and the post still goes) and asks for under 35 words, numbers in stats, not repeating sleep/HRV.
+
+254. [x] **Lab chart fixed, lead numbers drawn, Today top = one card** (owner, 4 Dec: "this is bugged pls fix. Also in
+   lot of places pls make the data understandable, visualized … rn we have the calendar below this so here just show the
+   doing now card pls w options"). The navy blob on a lead's chart was the trend line: the calendar's "Line up" button
+   shared its class (dc-line) and a pill-button rule restyled the line; the button is dc-lineup now. A lead's "Held on 11
+   of 16" has a square per day, the held ones lit, and its stats line became three gauges in words (Link: strong,
+   opposite · Fluke odds: 1 in 1,000+ · Days: 48), the raw numbers small under them; the date ends no longer run
+   together on Noticed cards. Today's top is only the card: the rail (done above, now line, next 3) is gone since the
+   calendar under it shows the day. Not running: Start, then Swap (the other picks, folded away until asked) and
+   Something else. Running: Done / Break, Something else under them. Line up stays in the row under quick add.

@@ -83,6 +83,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const dc = (await pg.locator('.yd-nc .yd-big').innerText()).replace(/\s+/g, ' ');
   // PLAN 250 (owner, 3 Dec: "keep done, change not finished to break … remove +10 min … remove edit … remove switch"): Done and Break, nothing else
   const ncb = await pg.locator('.yd-nc .dv-btns button').allInnerTexts();
+  check('…and Something else under them (PLAN 254)', await pg.locator('.yd-nc .yd-else').innerText() === 'Something else');
   check(`Doing now: Deep work, its time left, just Done / Break (${dc} · ${ncb.join(' | ')})`, await pg.locator('.yd-nc h1').innerText() === 'Deep work' && /^2:00 left of 2:00$/.test(dc) && ncb.join('|') === 'Done|Break' && await pg.locator('.yd-nc').getByRole('button', { name: /^(Switch|Focus|\+10 min|Not finished|Edit)$/ }).count() === 0);
   check(`the timer's ping is set for 11:10 (${JSON.stringify(await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.timer') || 'null')))})`, await pg.evaluate(() => { const t = JSON.parse(localStorage.getItem('healthos.timer') || 'null'); return t && t.title === 'Deep work' && t.at === new Date('2026-12-01T11:10:00').getTime(); }));
   await pg.locator('.yd-nc').screenshot({ path: OUT + 'day-now.png' });

@@ -38,15 +38,15 @@ export function MorningCard({ item, miss, busy, onStart, onNotToday, onSteps, on
 }
 
 /**
- * Nothing running: the one to start, small (owner, 2 Dec: "make this a little smaller somehow") — its name, one line of
- * why, Start. The ones after it are chips: a tap lifts one into the card (it doesn't start it), "+N" shows the rest.
+ * Nothing running: the one to start — its name, one line of why, Start. "Swap" opens the other picks (a tap lifts one into
+ * the card; it doesn't start it); "Something else" opens the sheet of anything else.
  */
-export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empty = "Nothing left on the plan for today.", onStart, onEdit, onSheet, onLineUp }: {
+export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empty = "Nothing left on the plan for today.", onStart, onEdit, onSheet }: {
   picks: Pick[]; chosen?: string | null; onChoose?: (id: string | null) => void; free?: string; miss?: Record<string, Miss>;
-  busy: boolean; empty?: string; sheet: boolean; onStart: (i: TempoItem) => void; onEdit: (id: string) => void; onSheet: () => void; /** Line up a few, in order */ onLineUp?: () => void;
+  busy: boolean; empty?: string; sheet: boolean; onStart: (i: TempoItem) => void; onEdit: (id: string) => void; onSheet: () => void;
 }) {
   const [all, setAll] = useState(false);
-  const top = picks.find((p) => p.item.id === chosen) ?? picks[0], rest = picks.filter((p) => p !== top), shown = all ? rest : rest.slice(0, 2);
+  const top = picks.find((p) => p.item.id === chosen) ?? picks[0], rest = picks.filter((p) => p !== top);
   if (!top) return (
     <section className="tt-next" aria-label="Start next">
       <div className="tt-k">Start next</div>
@@ -60,20 +60,21 @@ export function StartNextCard({ picks, chosen, onChoose, free, busy, sheet, empt
       <div className="tt-k"><span>Start next · <span className="tt-tag" data-late={top.tier === 1 && !top.why.startsWith("due") || undefined}>{tag}</span></span>{free && <span className="tt-free">{free}</span>}</div>
       <button type="button" className="tt-title" onClick={() => onEdit(top.item.id)} aria-label={`${top.item.title}: edit`}>{top.item.title}</button>
       <p className="tt-why">{dur(top.item.dur)} · {top.why}{top.item.steps?.length ? ` · ${top.item.steps.filter((x) => x.done).length}/${top.item.steps.length} steps` : ""}</p>
-      {/* PLAN 252: one Start, Line up as a word; the others are a list under it, "Something else" last (owner, 4 Dec: "cramped as hell") */}
+      {/* PLAN 254 (owner, 4 Dec: "just show the doing now card w options"): one Start; Swap and Something else under it,
+          quiet. The calendar below has the rest of the day, so the other picks wait behind Swap. */}
       <div className="dv-btns t4-go">
         <button type="button" className="pill-btn hi" disabled={busy} onClick={() => onStart(top.item)}>Start · {dur(top.item.dur)}</button>
-        {onLineUp && <button type="button" className="tt-word" onClick={onLineUp}>Line up</button>}
       </div>
-      <div className="tt-rows" role="list" aria-label="Or" data-all={all || undefined}>
-        {shown.length > 0 && <span className="tt-or" aria-hidden="true">or swap for</span>}
-        {shown.map((p) => (
+      <div className="t5-alt" role="group" aria-label="Or">
+        {rest.length > 0 && <button type="button" className="t5-b" aria-expanded={all} onClick={() => setAll(!all)}>Swap <small>{rest.length}</small></button>}
+        <button type="button" className="t5-b" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Close" : "Something else"}</button>
+      </div>
+      {all && <div className="tt-rows" role="list" aria-label="Swap for">
+        {rest.map((p) => (
           <button key={p.item.id} type="button" role="listitem" className="tt-row" style={{ "--c": col(p.item) } as React.CSSProperties}
-            onClick={() => onChoose?.(p.item.id)} aria-label={`${p.item.title}, ${dur(p.item.dur)} · ${p.why}: show it`}><i /><b>{p.item.title}</b>{all && <em>{p.item.start != null ? hm(p.item.start) : p.why}</em>}<small>{dur(p.item.dur)}</small></button>
+            onClick={() => { onChoose?.(p.item.id); setAll(false); }} aria-label={`${p.item.title}, ${dur(p.item.dur)} · ${p.why}: show it`}><i /><b>{p.item.title}</b><em>{p.item.start != null ? hm(p.item.start) : p.why}</em><small>{dur(p.item.dur)}</small></button>
         ))}
-        {rest.length > 2 && <button type="button" className="tt-row tt-more" onClick={() => setAll(!all)}>{all ? "Fewer" : `${rest.length - 2} more`}</button>}
-        <button type="button" className="tt-row tt-else" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Close" : "Something else"}</button>
-      </div>
+      </div>}
     </section>
   );
 }

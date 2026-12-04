@@ -223,10 +223,7 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
   const gaps = gapsOf(covered, sleep && sleep.end > dayStart ? sleep.end : null, now, !!running, skipped);
   const gap = !spots.length && !past ? gaps[0] : undefined;
   const nextRows = later.slice(0, 3);
-  // PLAN 252 (owner, 4 Dec: "like c layout, like a style"): the top is a rail — done above, a now line, the card, what's next
-  const heroId = running ? runningTempo?.id : morning ? morning.id : picks.length ? (picks.find((p) => p.item.id === chosen) ?? picks[0]).item.id : undefined;
-  const railNext = later.filter((i) => i.id !== heroId).slice(0, 3);
-  const railDone = doneToday.slice(-2);
+  // PLAN 254 (owner, 4 Dec: "we have the calendar below, so here just show the doing now card"): the top is the one card
   const heroC = running ? nc : morning ? ncOf(morning) : picks.length ? ncOf((picks.find((p) => p.item.id === chosen) ?? picks[0]).item) : "var(--c-ink-2)";
   const free = !running && !due && up.gap != null && up.gap >= 15 && up.next ? `${dur(up.gap)} free` : undefined;
   // the calendar bar: the date with the day's done share round it, how many blocks, then done · next · missed · gaps
@@ -251,11 +248,6 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
   ];
 
   return (<>
-    <div className="t4-rail" style={{ "--c": heroC } as React.CSSProperties}>
-    {railDone.length > 0 && <ol className="t4-past" aria-label="Done today">{railDone.map((b) => (
-      <li key={b.id}><span className="t4-t">{clockOf(b.from)}</span><button type="button" disabled={!b.tempoId} onClick={() => openEdit(b.tempoId)}>{b.title}</button></li>))}
-    </ol>}
-    <div className="t4-now" aria-hidden="true"><span className="t4-t">{hm(nowMin % 1440)}</span><i /></div>
     <section className="card dcard dv-now yd-top t3-hero" style={{ "--c": heroC } as React.CSSProperties} aria-label="Your day" data-mode={running ? "running" : morning ? "morning" : "next"}>
       {/* Doing now (owner, 2 Dec: "a part that says doing now: TASK") — what, how long is left, Done */}
       {running && <section className="yd-nc" style={{ "--nc": nc } as React.CSSProperties} data-state={paused ? "break" : timer && timer.left < 0 ? "over" : "running"} aria-label="Doing now">
@@ -279,23 +271,20 @@ export function YourDay({ now, after, recs: extraRecs = [] }: { now: number; aft
           {runningTempo && !paused && <button type="button" className="pill-btn tint" disabled={busy} onClick={() => void run(() => breakNow(runningTempo, 10))} aria-label="Break, 10 min">Break</button>}
           {paused && runningTempo && <button type="button" className="pill-btn tint" disabled={busy} onClick={() => void run(() => finishNow(runningTempo))}>Done</button>}
         </div>
+        {/* PLAN 254 (owner, 4 Dec: "options to do something else, break, done"): a quiet row under Done / Break */}
+        <button type="button" className="t5-b yd-else" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? "Close" : "Something else"}</button>
       </section>}
       {!running && morning && <MorningCard item={morning} miss={morning.recurrenceId ? miss[morning.recurrenceId] : undefined} busy={busy} onStart={() => startItem(morning)}
         onNotToday={() => void run(async () => { try { await tempoSkip(morning.id); return null; } catch (e) { return String(e); } })}
         onSteps={(st) => void run(async () => { try { await tempoSteps(morning, st); return null; } catch (e) { return String(e); } })} onEdit={() => openEdit(morning.id)} />}
-      {!running && !morning && <StartNextCard picks={picks} chosen={chosen} onChoose={setChosen} free={free} miss={miss} busy={busy} sheet={sheet} empty={tempoOn ? undefined : t.bring ? "Bring your Tempo plan over in Settings (once), or start something now." : "Sign in to Tempo in Settings for your plan, or start something now."} onStart={startItem} onEdit={(id) => openEdit(id)} onSheet={() => setSheet(!sheet)} onLineUp={tempoOn ? startLining : undefined} />}
+      {!running && !morning && <StartNextCard picks={picks} chosen={chosen} onChoose={setChosen} free={free} miss={miss} busy={busy} sheet={sheet} empty={tempoOn ? undefined : t.bring ? "Bring your Tempo plan over in Settings (once), or start something now." : "Sign in to Tempo in Settings for your plan, or start something now."} onStart={startItem} onEdit={(id) => openEdit(id)} onSheet={() => setSheet(!sheet)} />}
       {sheet && <DoingSheet entries={entries} planned={planned} onPick={(w, c, l) => void run(() => logDoing(w, c, t.items, l == null ? undefined : l === "open" ? 60 : l, l === "open"))} />}
       {err && <p className="err">{err}</p>}
       {/* the one thing that needs you */}
       {spots.length ? <SpotCard s={spots[0]} onAdd={() => void run(() => addSpotted(SPOT_NAME[spots[0].kind], spots[0].from, spots[0].to))} onOther={() => { setPast({ from: spots[0].from, to: spots[0].to }); skip(spots[0].id); }} onNo={() => skip(spots[0].id)} />
         : null}
     </section>
-    {railNext.length > 0 && <ol className="t4-next" aria-label="Later today">{railNext.map((i) => (
-      <li key={i.id} style={{ "--c": ncOf(i) } as React.CSSProperties}><span className="t4-t">{hm(i.start!)}</span>
-        <button type="button" onClick={() => openEdit(i.id)}><b>{i.title}</b><small>{dur(i.dur)}</small></button></li>))}
-    </ol>}
     {t.shift && <p className="yd-shift" role="status"><span>Moved {[...t.shift.moved.slice(0, 3).map((m) => `${short(m.title)} → ${hm(m.to)}`), ...t.shift.off.slice(0, 2).map((o) => `${short(o)} → no set time`)].join(" · ")}{t.shift.moved.length + t.shift.off.length > 5 ? " …" : ""}</span><button type="button" aria-label="Close" onClick={dismissShift}>✕</button></p>}
-    </div>
 
     {/* the day, right under the card (PLAN 248; owner, 3 Dec: "remove the day line, i need the collapseble calendar view,
         similar stylle as tempo had it … it was hiding behind a small text. Keep it but make it more visible"): one bar —

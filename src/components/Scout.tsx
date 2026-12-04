@@ -79,7 +79,7 @@ export function WorthALook({ items: all, hide, rec, onShow, isOpen = () => true,
           return (
           <FindingRow className="scard" key={p.id} id={`s-${p.id}`} k={strong ? "strong · tested" : st === "held" ? "held up on new days" : st && st !== "checking" ? "being checked · could be chance" : "early · could be chance"}
             title={p.text} state={st ?? null} flag={<AiCheckTag id={`s:${p.id}`} />} open={isOpen(`s:${p.id}`)} onToggle={() => toggle(`s:${p.id}`)}>
-            <p className="held">Held on <b>{p.held} of {p.of}</b> {p.a.yes ? `${p.a.yes.replace(/^a /, "")}${p.a.yes.startsWith("a ") ? "s" : " days"}` : `of your highest-${p.a.name} days`}{p.lag ? ", looking at the next day" : ""}</p>
+            <p className="held"><HeldMeter held={p.held} of={p.of} />Held on <b>{p.held} of {p.of}</b> {p.a.yes ? `${p.a.yes.replace(/^a /, "")}${p.a.yes.startsWith("a ") ? "s" : " days"}` : `of your highest-${p.a.name} days`}{p.lag ? ", looking at the next day" : ""}</p>
             <RecordLine id={`lead:${p.id}`} rec={rec} />
             <LeadExtras x={{ p, memo: m }} onShow={onShow} />
             {/* PLAN 137: hiding it after the check is "Not interesting" too */}
@@ -105,7 +105,7 @@ export function LeadExtras({ x: { p, memo: m }, onShow }: { x: Pick<Scouted, "p"
   return (
     <>
       <LeadChart lead={leadRef(p)} days={28} />
-      <p className="ev">{p.n} days · correlation {p.r >= 0 ? "+" : "−"}{Math.abs(p.r).toFixed(2)} · weekends compared separately · p {(p.q ?? p.p) < 0.0001 ? "< 0.0001" : (p.q ?? p.p).toFixed(4)}{strong ? " · chance gets this ~1 in 30" : ""}</p>
+      <LeadNumbers p={p} strong={strong} />
       <div className="sacts">
         <button type="button" className="ibtn" aria-expanded={asking} onClick={() => setAsking(!asking)}>Ask why</button>
         {test && (running
@@ -116,6 +116,34 @@ export function LeadExtras({ x: { p, memo: m }, onShow }: { x: Pick<Scouted, "p"
       </div>
       {asking && <AskAbout about={aboutLead(p)} label={`Re “${p.text}”`} placeholder="Ask or tell the AI about this…" starters={["Why might this be?", "Makes no sense to me", "I knew that", "Is this real or chance?"]} />}
     </>
+  );
+}
+
+/** "Held on 11 of 16", drawn: one square a day, the ones it held on lit (owner, 4 Dec: "visualized rather than just putting it there"). */
+function HeldMeter({ held, of }: { held: number; of: number }) {
+  if (!of || of > 60) return null;
+  return <span className="held-m" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} className={i < held ? "on" : undefined} />)}</span>;
+}
+
+const linkWord = (r: number) => (r < 0.2 ? "faint" : r < 0.35 ? "weak" : r < 0.5 ? "clear" : "strong");
+const oneIn = (p: number) => { const n = 1 / Math.max(p, 1e-9); return n >= 1000 ? "1 in 1,000+" : `1 in ${Math.max(1, Math.round(n))}`; };
+
+/**
+ * A lead's numbers as three gauges in words: how tight the link is, how often chance would make it, how many days it
+ * rests on. The raw numbers stay underneath, small, for the curious (owner, 4 Dec: "make the data understandable").
+ */
+function LeadNumbers({ p, strong }: { p: Pattern; strong: boolean }) {
+  const r = Math.abs(p.r), pv = p.q ?? p.p;
+  const gauges = [
+    { k: "Link", v: `${linkWord(r)}, ${p.r >= 0 ? "same way" : "opposite"}`, f: Math.min(1, r / 0.7) },
+    { k: "Fluke odds", v: oneIn(pv), f: Math.min(1, Math.log10(1 / Math.max(pv, 1e-9)) / 3) },
+    { k: "Days", v: `${p.n}`, f: Math.min(1, p.n / 90) },
+  ];
+  return (
+    <div className="ev lead-num">
+      <div className="ln-g">{gauges.map((g) => <div key={g.k} className="ln-i"><span>{g.k}</span><b>{g.v}</b><i style={{ "--f": g.f } as React.CSSProperties} /></div>)}</div>
+      <small>correlation {p.r >= 0 ? "+" : "−"}{r.toFixed(2)} · p {pv < 0.0001 ? "< 0.0001" : pv.toFixed(4)} · weekends compared separately{strong ? " · cleared the 1-in-30 bar" : ""}</small>
+    </div>
   );
 }
 

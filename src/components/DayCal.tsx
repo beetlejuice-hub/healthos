@@ -177,7 +177,7 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
       {ldrag && <div className="dc-ghost" style={{ left: ldrag.x, top: ldrag.y, "--c": ldrag.color } as CSSProperties} aria-hidden="true">{ldrag.title}<small>{ldrag.at != null ? hm(ldrag.at % 1440) : "drop on the day"}</small></div>}
       {!picking && <div className="dc-foot">
         {!bar && <button type="button" className="dc-toggle" aria-expanded={open} onClick={onToggle}>{open ? "Just the next few hours ▴" : `The whole day${hidden ? ` · ${hidden} more` : ""} ▾`}</button>}
-        {onLineUp && <button type="button" className="dc-toggle dc-line" onClick={onLineUp}>Line up</button>}
+        {onLineUp && <button type="button" className="dc-toggle dc-lineup" onClick={onLineUp}>Line up</button>}
       </div>}
     </div>
   );
