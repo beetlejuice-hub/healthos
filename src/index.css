@@ -4217,3 +4217,58 @@ button.yd-big span::after { content: " · focus ›"; color: var(--c-dim); font-
 .t3 > .yd-line-add .t3-pill:not(#_) { height: 40px; padding: 0 4px; background: none; font-weight: 600; font-size: 14px; color: color-mix(in srgb, var(--c-ink) 75%, transparent); }
 .t3 > .yd-line-add .t3-pill:is(:hover, [aria-expanded="true"]):not(#_) { color: var(--c-ink); }
 .t3 .t3-hero .tt-title:not(#_) { font: 700 34px/1 var(--f-cond), var(--f-bar), sans-serif; letter-spacing: -0.005em; }
+
+/* PLAN 253: Claude's notes — a card for the newest read (verdict, title, numbers, charts, three lines), a line for each older one */
+.cn.dv-claude:not(#_) { gap: 12px; padding: 16px; }
+.cn-card { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: var(--c-card-2); }
+.cn-card[data-important] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gym) 60%, transparent); }
+.cn-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cn-kind { font: 700 11.5px/1 var(--f-bar), var(--f-sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--k); }
+.cn-verdict, .cn-row em { flex: none; font: 700 13px/1 var(--f-bar), var(--f-sans); font-style: normal; padding: 6px 10px; border-radius: 999px; color: var(--c-bg); background: var(--c-ink); }
+.cn-verdict[data-tone="good"], .cn-row em[data-tone="good"] { background: var(--ok); }
+.cn-verdict[data-tone="watch"], .cn-row em[data-tone="watch"] { background: var(--gym); }
+.cn-verdict[data-tone="bad"], .cn-row em[data-tone="bad"] { background: var(--hr); }
+.cn-title { margin: 0; font: 700 26px/1.05 var(--f-cond), var(--f-bar), sans-serif; letter-spacing: -0.005em; color: var(--c-ink); text-wrap: balance; }
+.cn-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cn-stats[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.cn-stats[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cn-stats > div { display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--c-ink) 5%, transparent); min-width: 0; }
+.cn-stats span { font-size: 12px; color: color-mix(in srgb, var(--c-ink) 55%, transparent); }
+.cn-stats b { font: 700 24px/1 var(--f-cond), var(--f-bar), sans-serif; color: var(--c-ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn-stats [data-good="true"] b { color: var(--ok); }
+.cn-stats [data-good="false"] b { color: var(--gym); }
+.cn-stats small { font-size: 11.5px; color: color-mix(in srgb, var(--c-ink) 45%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.cn-charts figure { margin: 0; display: grid; gap: 6px; padding: 10px 12px 8px; border-radius: 12px; background: color-mix(in srgb, var(--c-ink) 5%, transparent); min-width: 0; }
+.cn-charts figcaption { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; }
+.cn-charts figcaption span { font-size: 12px; color: color-mix(in srgb, var(--c-ink) 55%, transparent); }
+.cn-charts figcaption b { font: 700 22px/1 var(--f-cond), var(--f-bar), sans-serif; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.cn-charts figcaption b small { font-size: 13px; font-weight: 600; }
+.cn-charts figure[data-c="sleep"] b { color: var(--mood); }
+.cn-charts figure[data-c="hrv"] b[data-good="true"] { color: var(--ok); }
+.cn-charts figure[data-c="hrv"] b[data-good="false"] { color: var(--gym); }
+.cn-charts figcaption > small { grid-column: 1 / -1; font-size: 11px; color: color-mix(in srgb, var(--c-ink) 42%, transparent); }
+.cn-charts svg { width: 100%; height: auto; display: block; overflow: visible; }
+.cn-charts rect { fill: color-mix(in srgb, var(--c-ink) 20%, transparent); }
+.cn-charts rect[data-last] { fill: var(--mood); }
+.cn-charts .cn-u { stroke: color-mix(in srgb, var(--c-ink) 40%, transparent); stroke-width: 1; stroke-dasharray: 3 3; }
+.cn-charts polyline { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cn-charts circle { fill: var(--ok); stroke: var(--c-card-2); stroke-width: 2; }
+.cn-charts text { font: 600 8px var(--f-bar), var(--f-sans); fill: color-mix(in srgb, var(--c-ink) 40%, transparent); }
+.cn-text:not(#_) { padding: 0; font-size: 15px; line-height: 1.45; color: color-mix(in srgb, var(--c-ink) 85%, transparent); }
+.cn-text p { margin: 0 0 4px; }
+.cn-text ul { margin: 0; padding-left: 18px; }
+.cn-text[data-clamp] { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cn-read, .cn-morebtn { all: unset; cursor: pointer; justify-self: start; min-height: 32px; display: inline-flex; align-items: center; font: 700 13.5px/1 var(--f-bar), var(--f-sans); color: var(--c-ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--c-ink) 35%, transparent); }
+.cn-read:focus-visible, .cn-morebtn:focus-visible, .cn-row:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; border-radius: 8px; }
+.cn .cn-list:not(#_) { gap: 0; }
+.cn .cn-list li:not(#_) { padding: 0; border-radius: 0; background: none; box-shadow: none; display: block; }
+.cn .cn-list li + li:not(#_) { border-top: 1px solid color-mix(in srgb, var(--c-ink) 7%, transparent); }
+.cn .cn-list li > .cn-row:not(#_) { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 2px; background: none; border-radius: 0; }
+.cn-row i { flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--k); }
+.cn-row span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.cn .cn-row b:not(#_) { font-size: 15px; font-weight: 600; color: var(--c-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cn .cn-row small:not(#_) { font-size: 12px; color: color-mix(in srgb, var(--c-ink) 48%, transparent); }
+.cn .cn-row em:not(#_) { font-size: 11.5px; padding: 5px 8px; }
+.cn-open { display: grid; gap: 10px; padding: 2px 0 14px 21px; }
+.claude-today:not(#_) .cn-card { background: color-mix(in srgb, var(--c-ink) 5%, transparent); }

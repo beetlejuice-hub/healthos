@@ -4840,3 +4840,10 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    "Something else" as its last row. + What I did, + Reminder and Line up sit as plain words under the add box, so they
    show without opening the calendar. The calendar is unchanged; with no Tempo and nothing logged it says how to fill it.
    Claude's notes are not part of this (the owner said main page only).
+253. [x] **Claude's notes: short, with charts** (owner, 4 Dec: "the ai readings should be more readable, add charts,
+   graphics, colors, etc. make it shorter"). The newest read is a card: kind and time in its colour, a verdict pill (Go
+   hard / Ease off, green, amber or coral), the title big, up to 3 numbers from Claude as tiles (green when good news,
+   amber when not, with the usual under them), then last week's sleep as bars and HRV as a line, drawn from the band in the
+   app (not from what Claude wrote), and the words cut to three lines with Read all. Older reads this week are a line each
+   (colour square, title, when, verdict); a tap opens one. healthos_post takes verdict, tone and stats (checked; anything
+   malformed is dropped and the post still goes) and asks for under 35 words, numbers in stats, not repeating sleep/HRV.

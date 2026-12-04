@@ -34,7 +34,11 @@ export function bandSince(at: number, sleep: SleepSession[], rhr: Record<string,
   return `## New from the band since the app was last open — read this first\n${lines.join("\n")}\nThe rest of this was written before that night came in: where it says "last night" or "this morning", it means the night before. Use the night above for last night.`;
 }
 /** What Claude posts back (PLAN 234: the reads on his plan): shown on Day. */
-export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer" | "checkup"; title: string; text: string; askId?: string; /** worth his attention today: on Today, and it pings the phone (PLAN 250) */ important?: boolean };
+/** PLAN 253: a number Claude puts beside the read (owner, 4 Dec: "shorter … charts, graphics, colors"): the value, what's usual, and whether it's good news. */
+export type PostStat = { label: string; value: string; usual?: string; good?: boolean };
+export type Post = { id: string; at: number; kind: "morning" | "evening" | "week" | "research" | "answer" | "checkup"; title: string; text: string; askId?: string; /** worth his attention today: on Today, and it pings the phone (PLAN 250) */ important?: boolean;
+  /** PLAN 253: the read in 1–3 words ("Go hard", "Ease off"), how it leans, and up to 3 numbers */
+  verdict?: string; tone?: "good" | "watch" | "bad"; stats?: PostStat[] };
 /** A question asked in the app for the next Claude run to answer. */
 export type Ask = { id: string; at: number; text: string; done?: number };
 export const POST_KINDS = ["morning", "evening", "week", "research", "answer", "checkup"] as const;
@@ -54,7 +58,7 @@ export const MCP_TOOLS = [
   { name: "healthos_today", description: "Everything HealthOS knows about the user right now: about them and their goals, the last 14 days day by day (food, drinks, caffeine, sleep, check-ins with notes, workouts, what they were doing), today so far, supplements, the band (heart rate, HRV, sleep), and what the app's own statistics found (links, trends, steps, experiments). Use it before answering anything about their health, habits, sleep, mood, training or day. Numbers are the app's — quote them, don't recompute.", inputSchema: { type: "object", properties: { section: { type: "string", description: "Optional: only the part whose heading contains this, e.g. 'Last 14 days', 'Today so far', 'found'." } }, additionalProperties: false } },
   { name: "healthos_notes", description: "The user's own notes (things they noticed about themselves, what helps them, ideas), newest first. Optional query: words to look for.", inputSchema: { type: "object", properties: { query: { type: "string" } }, additionalProperties: false } },
   { name: "healthos_asks", description: "Questions the user asked in HealthOS for Claude to answer later (not answered yet), oldest first. Answer each with healthos_post, kind 'answer' and its askId.", inputSchema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "healthos_post", description: "Put something in HealthOS for the user to read: the morning read (kind 'morning'), the evening read ('evening'), the week ('week'), research ('research'), the answer to one of their questions ('answer', with its askId), or a checkup through the day ('checkup'). Keep it SHORT: what you found, in 1–3 plain sentences (research and week: a few short bullets at most) — no headers, no preamble, no restating their data. Set important: true only when it's worth their attention today (it goes on their Today screen and pings their phone); everything else just waits in Claude's notes on Insights. Their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer", "checkup"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, 1–3 short sentences (a few bullets at most)." }, askId: { type: "string" }, important: { type: "boolean", description: "true: worth their attention today — shown on Today and pushed to the phone." } }, required: ["kind", "title", "text"], additionalProperties: false } },
+  { name: "healthos_post", description: "Put something in HealthOS for the user to read: the morning read (kind 'morning'), the evening read ('evening'), the week ('week'), research ('research'), the answer to one of their questions ('answer', with its askId), or a checkup through the day ('checkup'). Keep it SHORT: one or two plain sentences, under 35 words (research and week: up to 3 short bullets) — no headers, no preamble. Put numbers in stats, not in the text: up to 3, each a label, a value as they'd say it ('7h57', '76 ms'), their usual, and good: true/false. verdict: the read in 1–3 words ('Go hard', 'Ease off', 'On track') with tone good | watch | bad. The app draws their week of sleep and HRV itself, so a morning read's stats are the other numbers (resting HR, deep sleep, last night's drinks…). Set important: true only when it's worth their attention today (it goes on their Today screen and pings their phone); everything else just waits in Claude's notes on Insights. Their numbers first, 'goes with' not 'causes', no medical advice.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "week", "research", "answer", "checkup"] }, title: { type: "string" }, text: { type: "string", description: "Markdown, 1–2 short sentences, under 35 words (up to 3 bullets for research and week)." }, askId: { type: "string" }, important: { type: "boolean", description: "true: worth their attention today — shown on Today and pushed to the phone." }, verdict: { type: "string", description: "1–3 words: Go hard, Ease off, On track…" }, tone: { type: "string", enum: ["good", "watch", "bad"] }, stats: { type: "array", maxItems: 3, items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" }, usual: { type: "string" }, good: { type: "boolean" } }, required: ["label", "value"], additionalProperties: false } } }, required: ["kind", "title", "text"], additionalProperties: false } },
 ] as const;
 
 /** healthos_post's write, if this message is one (checked; the Hub keeps it). */
@@ -63,7 +67,18 @@ export function mcpPost(m: Rpc, now: number, id: string): Post | null {
   const a = (m.params?.arguments ?? {}) as Record<string, unknown>;
   const kind = POST_KINDS.find((k) => k === a.kind), title = typeof a.title === "string" ? a.title.trim().slice(0, 120) : "", text = typeof a.text === "string" ? a.text.trim().slice(0, 12_000) : "";
   if (!kind || !title || !text) return null;
-  return { id, at: now, kind, title, text, ...(typeof a.askId === "string" && a.askId ? { askId: a.askId.slice(0, 40) } : {}), ...(a.important === true ? { important: true } : {}) };
+  return { id, at: now, kind, title, text, ...(typeof a.askId === "string" && a.askId ? { askId: a.askId.slice(0, 40) } : {}), ...(a.important === true ? { important: true } : {}), ...extras(a) };
+}
+
+const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
+/** PLAN 253: the verdict, its tone and up to 3 numbers, checked (anything malformed is left out, the post still goes). */
+function extras(a: Record<string, unknown>): Pick<Post, "verdict" | "tone" | "stats"> {
+  const verdict = str(a.verdict, 24), tone = a.tone === "good" || a.tone === "watch" || a.tone === "bad" ? a.tone : undefined;
+  const stats = (Array.isArray(a.stats) ? a.stats : []).flatMap((x): PostStat[] => {
+    const o = (x ?? {}) as Record<string, unknown>, label = str(o.label, 20), value = str(o.value, 14), usual = str(o.usual, 14);
+    return label && value ? [{ label, value, ...(usual ? { usual } : {}), ...(typeof o.good === "boolean" ? { good: o.good } : {}) }] : [];
+  }).slice(0, 3);
+  return { ...(verdict ? { verdict } : {}), ...(verdict && tone ? { tone } : {}), ...(stats.length ? { stats } : {}) };
 }
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };

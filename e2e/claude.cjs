@@ -10,7 +10,22 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
   await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
   const snaps = [], asks = []; let key = false; const bridge = { at: null, alive: false };
-  const posts = [{ id: 'p1', at: new Date('2026-12-01T07:35:00').getTime(), kind: 'morning', title: 'Slept 7:32 — a thinking day', text: 'HRV a little under your band. **Deep work first**, legs another day.' }];
+  const posts = [
+    { id: 'p0', at: new Date('2026-11-29T21:10:00').getTime(), kind: 'evening', title: 'Protein short again', text: '96 g of 150. A shake after the gym closes it.', verdict: 'Eat more', tone: 'watch' },
+    { id: 'p2', at: new Date('2026-11-30T12:00:00').getTime(), kind: 'research', title: 'Magnesium and sleep', text: 'Small studies, small effect: about 15 minutes sooner to sleep. Worth a 2-week try on your own nights.' },
+    { id: 'p1', at: new Date('2026-12-01T07:35:00').getTime(), kind: 'morning', title: 'Slept 7:32 — a thinking day', text: 'HRV a little under your band. **Deep work first**, legs another day.', verdict: 'Ease off', tone: 'watch', stats: [{ label: 'Deep sleep', value: '1h22', usual: '1h05', good: true }, { label: 'Resting HR', value: '58', usual: '54', good: false }, { label: 'Drinks', value: '0' }] }];
+  // PLAN 253: a week of band nights, for the sleep and HRV charts
+  const HOUR = 3600e3, MIN = 60e3, sleep = [], hrv = {}, rhr = {}, hr = [];
+  for (let i = 6; i >= 0; i--) {
+    const eve = new Date(2026, 10, 30 - i).getTime(), bed = eve + (23 + (i % 3) * 0.5) * HOUR, up = eve + (31 - (i % 2) * 0.75) * HOUR, d = new Date(up);
+    sleep.push({ id: 's' + i, start: bed, end: up, asleepMin: Math.round((up - bed) / MIN) - 20, awakeMin: 10, toFallAsleepMin: 10, nap: false, stageMin: {}, stages: [] });
+    hrv[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] = [52, 49, 55, 50, 47, 51, 44][6 - i];
+  }
+  await ctx.route(/\/api\/band\//, (rt) => {
+    const op = new URL(rt.request().url()).pathname.split('/').pop(), NOW = new Date('2026-12-01T15:20:00').getTime();
+    const st = { connected: true, needsReconnect: false, connectedAt: NOW - 30 * 24 * HOUR, lastSync: NOW - 3 * MIN, latest: NOW - 3 * MIN, error: null, gapSec: 60 };
+    rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(op === 'data' ? { hr, steps: [], sleep, rhr, hrv, ...st } : st) });
+  });
   await ctx.route('**/api/claude/**', (r) => {
     const op = new URL(r.request().url()).pathname.split('/').pop(), json = (o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     if (op === 'status') return json({ key, at: null });
@@ -51,9 +66,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const via = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).settings.readsVia);
   check(`the switch: reads on his Claude plan (${via})`, via === 'claude');
   await pg.goto(APP + '#insights/week'); await pg.waitForSelector('.dv-claude', { timeout: 8000 }).catch(() => {});
-  check('Insights → Week (PLAN 243: the reading cards left Today): the morning read Claude posted, folded to its title', /Morning read · 07:35[\s\S]*Slept 7:32 — a thinking day/.test(await pg.locator('.dv-claude').innerText().catch(() => '')));
-  await pg.locator('.dv-claude li button').first().click();
-  check('…opened: the read itself', /Deep work first/.test(await pg.locator('.dv-claude-body').innerText().catch(() => '')));
+  const lead = pg.locator('.cn-card').first();
+  check(`Insights → Week: the newest read is a card: kind, time, verdict, title (${(await lead.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 70)})`, /Morning read · 07:35/i.test(await lead.locator('.cn-kind').innerText().catch(() => '')) && await lead.locator('.cn-verdict[data-tone=watch]').innerText().catch(() => '') === 'Ease off' && /Slept 7:32 — a thinking day/.test(await lead.locator('.cn-title').innerText().catch(() => '')));
+  check(`…Claude's numbers as tiles, coloured by good or not (${(await lead.locator('.cn-stats').innerText().catch(() => '')).replace(/\s+/g, ' ')})`, await lead.locator('.cn-stats > div').count() === 3 && await lead.locator('.cn-stats [data-good=true] b').innerText() === '1h22' && await lead.locator('.cn-stats [data-good=false] b').innerText() === '58');
+  await pg.waitForSelector('.cn-charts svg', { timeout: 5000 }).catch(() => {});
+  const sl = await lead.locator('.cn-charts svg[aria-label^="Sleep"]').getAttribute('aria-label').catch(() => ''), hv = await lead.locator('.cn-charts svg[aria-label^="HRV"]').getAttribute('aria-label').catch(() => '');
+  check(`…last week's sleep and HRV, drawn from the band (${sl} | ${hv})`, /last 7 nights/.test(sl) && await lead.locator('.cn-charts rect').count() === 7 && /44 ms$/.test(hv));
+  check('…and the read itself', /Deep work first/.test(await lead.locator('.dv-claude-body').innerText().catch(() => '')));
+  const rows = pg.locator('.cn-row');
+  check(`older reads: a line each (${await rows.allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' ')).join(' | ')).catch(() => '')})`, await rows.count() === 2 && await pg.locator('.cn-list .dv-claude-body').count() === 0);
+  await rows.filter({ hasText: 'Magnesium' }).click();
+  check('…a tap opens one', /15 minutes sooner/.test(await pg.locator('.cn-list .dv-claude-body').innerText().catch(() => '')));
   await pg.getByLabel('Ask Claude').fill('is magnesium worth it for my sleep?'); await pg.locator('.dv-claude').getByRole('button', { name: 'Ask' }).click(); await pg.waitForTimeout(300);
   check('a question waits for the next run', asks.length === 1 && /answers it on its next run/.test(await pg.locator('.dv-claude').innerText()));
   await pg.locator('.dv-claude').screenshot({ path: OUT + 'fromclaude.png' });

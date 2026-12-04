@@ -85,3 +85,18 @@ describe("important posts (PLAN 250)", () => {
     expect(pushes({ kind: "research", important: true })).toBe(true);
   });
 });
+
+describe("a verdict and numbers on a post (PLAN 253)", () => {
+  const post = (args: Record<string, unknown>) => mcpPost({ method: "tools/call", params: { name: "healthos_post", arguments: { kind: "morning", title: "T", text: "x", ...args } } }, 5, "v1");
+  it("keeps the verdict, its tone and up to 3 numbers", () => {
+    const p = post({ verdict: "Go hard", tone: "good", stats: [{ label: "Sleep", value: "7h57", usual: "7h20", good: true }, { label: "HRV", value: "76 ms" }, { label: "a", value: "1" }, { label: "b", value: "2" }] });
+    expect(p).toMatchObject({ verdict: "Go hard", tone: "good" });
+    expect(p!.stats).toEqual([{ label: "Sleep", value: "7h57", usual: "7h20", good: true }, { label: "HRV", value: "76 ms" }, { label: "a", value: "1" }]);
+  });
+  it("drops what's malformed, and still posts", () => {
+    const p = post({ verdict: "", tone: "great", stats: [{ label: "Sleep" }, "x", { label: "HRV", value: 76 }] });
+    expect(p).toMatchObject({ title: "T" });
+    expect(p).not.toHaveProperty("verdict"); expect(p).not.toHaveProperty("tone"); expect(p).not.toHaveProperty("stats");
+    expect(post({ tone: "good" })).not.toHaveProperty("tone");
+  });
+});
