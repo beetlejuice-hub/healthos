@@ -762,9 +762,11 @@ describe("Claude's connector (PLAN 233)", () => {
   });
 });
 
+const lastNight = (now: number) => [{ id: "n", start: now - 9 * 3_600_000, end: now - 3_600_000, asleepMin: 450, awakeMin: 20, toFallAsleepMin: 10, nap: false, stageMin: {}, stages: [] }];
+
 describe("reads on his Claude plan (PLAN 234)", () => {
   it("a question asked in the app; Claude lists it, answers it with healthos_post; the app sees the post and the question closed", async () => {
-    const st = fakeStorage(); const now = Date.UTC(2026, 11, 1, 7, 30);
+    const st = fakeStorage(); const now = Date.UTC(2026, 11, 1, 7, 30); await st.put("sleep", lastNight(now)); // last night is in: the morning read goes
     const h = new BandHub({ storage: st }, env, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
     const p = (path: string, body: unknown) => h.fetch(new Request(`https://band/${path}`, { method: "POST", body: JSON.stringify(body) })).then((r) => r.json() as Promise<Record<string, unknown>>);
     await p("claude-key", { hash: "kh" });
@@ -785,7 +787,7 @@ describe("reads on his Claude plan (PLAN 234)", () => {
 
 describe("checkups through the day (PLAN 245)", () => {
   it("an important post and an answer ping the phone, a plain checkup or read doesn't (PLAN 250); healthos_today lists what was already posted today", async () => {
-    const st = fakeStorage(), pushed: { title: string; body: string; tag: string }[] = []; const now = Date.UTC(2026, 11, 2, 14, 17);
+    const st = fakeStorage(), pushed: { title: string; body: string; tag: string }[] = []; const now = Date.UTC(2026, 11, 2, 14, 17); await st.put("sleep", lastNight(now));
     const PUSH = { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => { pushed.push(await r.json()); return Response.json({ devices: 1 }); } }) };
     const h = new BandHub({ storage: st }, { ...env, PUSH }, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
     const p = (path: string, body: unknown) => h.fetch(new Request(`https://band/${path}`, { method: "POST", headers: { "x-band-user": "u1" }, body: JSON.stringify(body) })).then((r) => r.json() as Promise<Record<string, unknown>>);

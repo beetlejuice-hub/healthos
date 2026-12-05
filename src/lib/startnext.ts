@@ -118,7 +118,24 @@ export function morningPlace(items: TempoItem[], wakeMin: number | null, nowMin:
   const item = named ?? morningOf(items, nowMin);
   if (!item || item.actualStart) return null;
   const at = Math.ceil(Math.max(wakeMin, nowMin) / 5) * 5;
-  return item.start != null && Math.abs(item.start - at) < 5 ? null : { item, at };
+  return item.start != null && Math.abs(item.start - at) < 5 && !before(items, item, at).length ? null : { item, at };
+}
+
+/** What's planned before the routine and would go after it: not started, not fixed, not a buffer or an alongside. */
+const before = (items: TempoItem[], item: TempoItem, at: number) => items
+  .filter((i) => i.id !== item.id && i.state === "planned" && !i.actualStart && !i.locked && !i.alongside && i.kind !== "buffer" && i.start != null && i.start < at)
+  .sort((a, b) => a.start! - b.start!);
+
+/**
+ * The morning routine first (owner, 5 Dec: "it should always be the first task and put all tasks after that … we need
+ * the option to fix some tasks so fix time"): the routine at `at`, then what was planned before it, in its order, right
+ * after it. Fixed ones stay where they are. `span` is the routine and those together, for the re-flow of the rest.
+ */
+export function morningFirst(items: TempoItem[], item: TempoItem, at: number): { moves: { id: string; start: number }[]; moved: string[]; span: number } {
+  const early = before(items, item, at), moves = [{ id: item.id, start: at }];
+  let cur = at + item.dur;
+  for (const i of early) { moves.push({ id: i.id, start: cur }); cur += i.dur; }
+  return { moves, moved: early.map((i) => i.id), span: cur - at };
 }
 
 /** Steps a day, until there's a setting for it. */

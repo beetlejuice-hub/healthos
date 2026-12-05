@@ -15,7 +15,9 @@ const LENGTHS = [10, 15, 20, 30, 45, 60, 90, 120];
 const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
 const blank: HabitDraft = { title: "", category: "health", atMin: 480, durMin: 30, pattern: "daily", weekdays: [] };
 
-export function TempoHabits() {
+/** `sheet`: just the habits, opened from Today's Habits button (owner, 5 Dec: "habits should be somewhere next to here like a
+ *  button to click on it and it shows all habits editable, not in settings"). */
+export function TempoHabits({ sheet = false, onClose }: { sheet?: boolean; onClose?: () => void } = {}) {
   const t = useTempoDay();
   const on = t.status === "ok" || t.status === "error";
   const [d, setD] = useState<HabitsData | null>(null), [err, setErr] = useState<string | null>(null);
@@ -29,16 +31,16 @@ export function TempoHabits() {
   return (
     <>
       <div className="card th-card" id="habits" aria-label="Habits">
-        <h3>Habits <span>{d ? `${d.habits.length}${t.where === "home" ? "" : " · same as in Tempo"}` : "…"}</span></h3>
+        <h3>Habits <span>{d ? `${d.habits.length}${t.where === "home" ? "" : " · same as in Tempo"}` : "…"}</span>{onClose && <button type="button" className="es-x th-close" aria-label="Close habits" onClick={onClose}>✕</button>}</h3>
         {d && d.habits.length === 0 && edit !== "new" && <p className="note">No habits yet. A habit puts its block on your day by itself, on the days you pick.</p>}
         {d && <ul className="th-list">{d.habits.map((h) => (
           <li key={h.id} data-id={h.id}>
-            {edit === h.id ? <HabitForm cats={cats} start={{ title: h.title, category: h.category, atMin: h.atMin, durMin: h.durMin, pattern: h.pattern, weekdays: h.weekdays }}
+            {edit === h.id ? <HabitForm cats={cats} start={{ title: h.title, category: h.category, atMin: h.atMin, durMin: h.durMin, pattern: h.pattern, weekdays: h.weekdays, locked: h.locked }}
               onSave={(x) => done(() => changeHabit(h.id, diff(h, x)))} onEnd={() => done(() => endHabit(h.id))} onCancel={() => setEdit(null)} />
               : <button type="button" className="th-row" onClick={() => setEdit(h.id)} aria-label={`Change ${h.title}`}>
                 <i style={{ background: dot(h.category, h.title) }} aria-hidden="true" />
                 <b>{h.title}</b>
-                <span>{h.atMin != null ? hmOf(h.atMin) : "any time"} · {h.durMin} min · {patternText(h)}</span>
+                <span>{h.atMin != null ? hmOf(h.atMin) : "any time"}{h.locked && h.atMin != null ? " · fixed" : ""} · {h.durMin} min · {patternText(h)}</span>
                 <small>{(d.done[h.id] ?? []).length ? `done ${(d.done[h.id] ?? []).length}× this week` : ""}</small>
               </button>}
           </li>))}</ul>}
@@ -46,7 +48,7 @@ export function TempoHabits() {
           : <button type="button" className="pill-btn" onClick={() => setEdit("new")}>+ New habit</button>}
         {err && <p className="err">{err}</p>}
       </div>
-      {d && <DaySettings s={d.settings} onSaved={load} />}
+      {d && !sheet && <DaySettings s={d.settings} onSaved={load} />}
     </>
   );
 }
@@ -59,6 +61,7 @@ const diff = (h: Rec, x: HabitDraft): Partial<HabitDraft> => {
   if (x.durMin !== h.durMin) o.durMin = x.durMin;
   if (x.pattern !== h.pattern) o.pattern = x.pattern;
   if (x.pattern === "weekly" && x.weekdays.join() !== [...h.weekdays].sort().join()) o.weekdays = x.weekdays;
+  if (!!x.locked !== h.locked) o.locked = !!x.locked;
   return o;
 };
 
@@ -73,6 +76,7 @@ function HabitForm({ cats, start, onSave, onEnd, onCancel }: { cats: { key: stri
       <div className="th-line">
         <label>At <input type="time" aria-label="Time" value={hmOf(x.atMin)} disabled={x.atMin == null} onChange={(e) => { const m = minOf(e.target.value); if (m != null) setX({ ...x, atMin: m }); }} /></label>
         <label className="th-any"><input type="checkbox" checked={x.atMin == null} onChange={(e) => setX({ ...x, atMin: e.target.checked ? null : 480 })} /> any time</label>
+        {x.atMin != null && <label className="th-any"><input type="checkbox" checked={!!x.locked} onChange={(e) => setX({ ...x, locked: e.target.checked })} /> fixed time</label>}
         <label>for <select aria-label="Length" value={x.durMin} onChange={(e) => setX({ ...x, durMin: +e.target.value })}>{lengths.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`.replace(".5 h", "½ h")}</option>)}</select></label>
       </div>
       <div className="seg th-seg" role="group" aria-label="How often">

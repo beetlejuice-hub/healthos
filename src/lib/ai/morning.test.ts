@@ -17,10 +17,11 @@ describe("when the morning read is written", () => {
     expect(digestDue(at("15", "20:30"), null, true)).toBeNull();
     expect(digestDue(at("15", "17:55"), null, true)).toBe("2026-10-15");
   });
-  it("in the morning once last night is in; until then it waits, and from 11:00 it goes ahead anyway", () => {
+  it("in the morning once last night is in; until then it waits (5 Dec: never without last night)", () => {
     expect(digestDue(at("16", "07:40"), { day: "2026-10-15", at: at("15", "07:50") }, false)).toBeNull();
     expect(digestDue(at("16", "07:40"), { day: "2026-10-15", at: at("15", "07:50") }, true)).toBe("2026-10-16");
-    expect(digestDue(at("16", "11:05"), { day: "2026-10-15", at: at("15", "07:50") }, false)).toBe("2026-10-16");
+    expect(digestDue(at("16", "11:05"), { day: "2026-10-15", at: at("15", "07:50") }, false)).toBeNull();
+    expect(digestDue(at("16", "15:30"), { day: "2026-10-15", at: at("15", "07:50") }, false)).toBeNull();
   });
   it("a read for today written the evening before (or not saying when) is written again, once", () => {
     expect(digestDue(at("16", "07:40"), writtenEve, true)).toBe("2026-10-16");

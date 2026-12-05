@@ -10,7 +10,8 @@ import type { SleepSession } from "../band";
 import { addDays, atMinute, localDay } from "../time";
 
 /** From 05:00 once last night is in, from 11:00 anyway; not after 18:00 — a "morning read" written at 20:30 is no use. */
-export const MORNING = { from: 5, latest: 11, until: 18 } as const;
+/** latest = until (owner, 5 Dec: "if it sees yesterdays data dont make the read yet"): no read without last night. */
+export const MORNING = { from: 5, latest: 18, until: 18 } as const;
 const H = 3_600_000;
 
 /**

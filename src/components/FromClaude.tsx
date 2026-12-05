@@ -11,6 +11,10 @@
  * PLAN 253 (owner, 4 Dec: "the ai readings should be more readable, add charts, graphics, colors, etc. make it shorter"):
  * the newest read is a card — its verdict in colour, the title big, Claude's numbers as tiles, last week's sleep and HRV
  * drawn from the band, and the words cut to three lines. The older ones are a line each, a tap opens one.
+ *
+ * PLAN 255 (owner, 5 Dec: "bring back more research, threads, studies, what to try etc. and show all that ai researched
+ * today, and the rest collapsable"): everything Claude posted today is open as a card (research in full, with its links);
+ * the rest of the week is one folded line ("Earlier this week").
  */
 
 import { useMemo, useState } from "react";
@@ -47,16 +51,18 @@ export function FromClaude({ now }: { now: number }) {
     return [...by.values()].slice(-7);
   }, [band, now]);
   if (!claudeLinked()) return null;
-  const week = [...p.posts].reverse().filter((x) => now - x.at < 7 * 86_400_000);
-  const [lead, ...older] = week, shown = more ? older : older.slice(0, 3);
+  const week = [...p.posts].reverse().filter((x) => now - x.at < 7 * 86_400_000), td = localDay(now);
+  const todays = week.filter((x) => localDay(x.at) === td);
+  // today's all open; with nothing today yet, the newest is the card
+  const cards = todays.length ? todays : week.slice(0, 1), older = week.slice(cards.length), lead = cards[0];
   const waiting = p.asks.filter((a) => !a.done);
   return (
     <section className="dv-claude cn" aria-label="From Claude">
       <span className="dv-lab">Claude's notes <em>from your notes, journal and day</em></span>
       {!lead ? <p className="dv-calm">Nothing from Claude this week yet{waiting.length ? "" : " — the morning read comes after you wake"}.</p>
-        : <NoteCard x={lead} now={now} pts={CHARTED.has(lead.kind) && pts.length >= 3 ? pts : null} />}
-      {shown.length > 0 && <ul className="claude-list cn-list" aria-label="Earlier this week">{shown.map((x) => <NoteRow key={x.id} x={x} now={now} />)}</ul>}
-      {older.length > 3 && <button type="button" className="cn-morebtn" onClick={() => setMore(!more)}>{more ? "Fewer" : `${older.length - 3} more this week`}</button>}
+        : cards.map((x) => <NoteCard key={x.id} x={x} now={now} pts={x === cards.find((c) => CHARTED.has(c.kind)) && pts.length >= 3 ? pts : null} />)}
+      {older.length > 0 && <button type="button" className="cn-morebtn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Hide earlier" : `Earlier this week · ${older.length}`}</button>}
+      {more && older.length > 0 && <ul className="claude-list cn-list" aria-label="Earlier this week">{older.map((x) => <NoteRow key={x.id} x={x} now={now} />)}</ul>}
       {waiting.length > 0 && <p className="dv-calm">{waiting.length === 1 ? `"${waiting[0].text.slice(0, 60)}${waiting[0].text.length > 60 ? "…" : ""}" — Claude answers it on its next run.` : `${waiting.length} questions waiting for Claude's next run.`}</p>}
       <form className="row-add" onSubmit={async (e) => { e.preventDefault(); if (!q.trim() || busy) return; setBusy(true); setErr(null); try { await askClaude(q.trim()); setQ(""); } catch (x) { setErr((x as Error).message); } setBusy(false); }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask Claude — research, why, what if…" aria-label="Ask Claude" maxLength={1000} />
@@ -79,7 +85,8 @@ function NoteCard({ x, now, pts = null }: { x: Post; now: number; pts?: Pt[] | n
 }
 
 function NoteBody({ x, pts }: { x: Post; pts: Pt[] | null }) {
-  const [open, setOpen] = useState(false), long = x.text.length > 170;
+  // research is read in full (its links are the point); the reads fold at three lines
+  const [open, setOpen] = useState(false), long = x.kind !== "research" && x.text.length > 170;
   return (<>
     {x.stats?.length ? <div className="cn-stats" data-n={x.stats.length}>{x.stats.map((s) => (
       <div key={s.label} data-good={s.good == null ? undefined : String(s.good)}><span>{s.label}</span><b>{s.value}</b>{s.usual && <small>usual {s.usual}</small>}</div>))}</div> : null}

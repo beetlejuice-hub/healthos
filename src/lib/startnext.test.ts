@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missCounts, morningOf, morningPlace, pace, startNext } from "./startnext";
+import { missCounts, morningFirst, morningOf, morningPlace, pace, startNext } from "./startnext";
 import type { TempoItem } from "./tempoday";
 
 const b = (id: string, start: number | null, dur: number, x: Partial<TempoItem> = {}): TempoItem =>
@@ -94,13 +94,24 @@ describe("morningPlace", () => {
   it("moves the morning routine to when you woke, on the 5 minutes", () => {
     expect(morningPlace(items, H(8, 12), H(8, 13))).toEqual({ item: items[1], at: H(8, 15) });
   });
+  it("about there but something's planned before it: still placed, so it goes first (5 Dec)", () => {
+    expect(morningPlace(items, H(7, 28), H(7, 29))).toEqual({ item: items[1], at: H(7, 30) });
+  });
   it("not before now: woke at 6:50, opened at 7:02", () => {
     expect(morningPlace(items, H(6, 50), H(7, 2))?.at).toBe(H(7, 5));
   });
   it("leaves it when it's already about there, started, or long after waking", () => {
-    expect(morningPlace(items, H(7, 28), H(7, 29))).toBeNull();
+    expect(morningPlace(items.slice(1), H(7, 28), H(7, 29))).toBeNull();
     expect(morningPlace([{ ...items[1], actualStart: "2026-12-03T07:00:00Z", state: "running" }], H(6, 50), H(7))).toBeNull();
     expect(morningPlace(items, H(6), H(9, 30))).toBeNull();
     expect(morningPlace(items, null, H(8))).toBeNull();
+  });
+});
+
+describe("morningFirst (5 Dec: the routine is always first, the rest after it; fixed ones stay)", () => {
+  it("woke 8:10: the routine at 8:10, then what was planned before it in its order; a fixed one and a started one stay", () => {
+    const items = [b("sup", H(6, 45), 5), b("walk", H(7), 20), b("call", H(7, 30), 30, { locked: true }), b("ran", H(7, 40), 10, { state: "running", actualStart: "x" }),
+      b("rt", H(7, 30), 30, { recurrenceId: "m" }), b("lunch", H(13), 40)];
+    expect(morningFirst(items, items[4], H(8, 10))).toEqual({ moves: [{ id: "rt", start: H(8, 10) }, { id: "sup", start: H(8, 40) }, { id: "walk", start: H(8, 45) }], moved: ["sup", "walk"], span: 55 });
   });
 });

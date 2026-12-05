@@ -43,7 +43,7 @@ export function rowFor(r: Rec, day: string, userId: string): Record<string, unkn
  * endRecurrenceFrom, the settings row): a new habit starts today; a change carries to the habit and to its copies not yet
  * lived (still planned, today on); ending one keeps every day before today and what's already started or done today.
  */
-export type HabitDraft = { title: string; category: string; atMin: number | null; durMin: number; pattern: Pattern; weekdays: number[] };
+export type HabitDraft = { title: string; category: string; atMin: number | null; durMin: number; pattern: Pattern; weekdays: number[]; /** fixed time: the day flows around it */ locked?: boolean };
 
 export const WD_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** "every day", "weekdays", "Mon, Wed, Fri" — Monday first. */
@@ -68,7 +68,7 @@ export function draftProblem(d: HabitDraft): string | null {
 /** The new habit's row (Tempo's createRecurrence), starting today. */
 export const newHabitRow = (d: HabitDraft, userId: string, today: string): Record<string, unknown> => ({
   user_id: userId, title: d.title.trim(), category: d.category, at_min: d.atMin, dur_min: Math.round(d.durMin), pattern: d.pattern,
-  weekdays: d.pattern === "weekly" ? [...new Set(d.weekdays)].sort() : [], locked: false, priority: 2, from_day: today,
+  weekdays: d.pattern === "weekly" ? [...new Set(d.weekdays)].sort() : [], locked: !!d.locked && d.atMin != null, priority: 2, from_day: today,
 });
 
 /** A change: what the habit gets, and what its planned copies from today on get (Tempo's updateRecurrenceFrom). */
@@ -80,6 +80,7 @@ export function habitPatch(p: Partial<HabitDraft>): { rec: Record<string, unknow
   if (p.durMin !== undefined) { rec.dur_min = p.durMin; item.dur_min = p.durMin; item.plan_dur_min = p.durMin; }
   if (p.pattern !== undefined) rec.pattern = p.pattern;
   if (p.weekdays !== undefined) rec.weekdays = [...new Set(p.weekdays)].sort();
+  if (p.locked !== undefined) { rec.locked = p.locked; item.locked = p.locked; }
   return { rec, item };
 }
 

@@ -21,7 +21,7 @@ import { cadencePairs, recoveryOf, type CadPair } from "../src/lib/cadence";
 import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthimport";
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
-import { bandSince, mcpAnswer, mcpPost, plainLine, pushes, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
+import { bandSince, lastNightIn, mcpAnswer, NIGHT_WAIT_UNTIL, mcpPost, plainLine, pushes, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
 import { BRIDGE } from "../src/lib/ai/bridge";
 import type { Places } from "../src/lib/timeline";
 
@@ -402,12 +402,14 @@ export class BandHub {
       if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "wrong link — make a new one in HealthOS → Settings → Claude" } }, 401);
       const at = await this.storage.get<number>("claude:at"), asks = (await this.storage.get<Ask[]>("claude:asks")) ?? [];
       const fresh = at ? bandSince(at, (await this.storage.get<SleepSession[]>("sleep")) ?? [], (await this.storage.get<Record<string, number>>("rhr")) ?? {}, (await this.storage.get<Record<string, number>>("hrv")) ?? {}, (await this.storage.get<number>("tz")) ?? 0) : "";
-      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [], asks, posts: (await this.storage.get<Post[]>("claude:posts")) ?? [], ...(fresh ? { fresh } : {}) } : null;
+      const tz = (await this.storage.get<number>("tz")) ?? 0, nights = (await this.storage.get<SleepSession[]>("sleep")) ?? [], hour = new Date(this.now() - tz * 60_000).getUTCHours();
+      const noNight = hour < NIGHT_WAIT_UNTIL && !lastNightIn(nights, tz, this.now());
+      const snap: McpSnap | null = at ? { at, context: (await this.storage.get<string>("claude:ctx")) ?? "", notes: (await this.storage.get<McpSnap["notes"]>("claude:notes")) ?? [], asks, posts: (await this.storage.get<Post[]>("claude:posts")) ?? [], ...(fresh ? { fresh } : {}), ...(noNight ? { noNight } : {}) } : null;
       const msgs = Array.isArray(body.msg) ? body.msg : [body.msg];
       // healthos_post: kept (the last 60) and shown on Day; an answer closes its question
       for (const m of msgs) {
         const post = mcpPost((m ?? {}) as Record<string, unknown>, this.now(), `p${this.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
-        if (!post) continue;
+        if (!post || (noNight && post.kind === "morning")) continue; // last night isn't in: the read waits (mcpAnswer says so)
         await this.storage.put("claude:posts", [...((await this.storage.get<Post[]>("claude:posts")) ?? []), post].slice(-60));
         if (post.askId) await this.storage.put("claude:asks", asks.map((x) => (x.id === post.askId ? { ...x, done: this.now() } : x)));
         // an answer or an important one pings the phone (PLAN 250: "if it's important send it to me to first page")

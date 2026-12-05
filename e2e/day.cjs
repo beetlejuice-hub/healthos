@@ -209,8 +209,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.screenshot({ path: OUT + 'day-focus.png' });
   await pg.getByRole('button', { name: 'Leave focus' }).click(); await pg.waitForTimeout(150);
   check('…and back', await pg.locator('.dv-focus').count() === 0 && await pg.getByRole('region', { name: 'Doing now' }).count() === 1);
-  // + What I did: something already done, searched or typed, with when
-  await pg.getByRole('button', { name: '+ What I did' }).click();
+  // What I did (PLAN 255: no button with Tempo on — an empty stretch already gone by on the calendar is the way in)
+  await pg.locator('.dc-was').first().click();
   await pg.getByLabel('What you did').fill('Outside'); await pg.getByLabel('From', { exact: true }).fill('09:00'); await pg.getByLabel('Till', { exact: true }).fill('09:05');
   await pg.locator('.dv-past').getByRole('button', { name: 'Add to the day' }).click(); await pg.waitForTimeout(400);
   const out = (await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).entries)).find((e) => e.kind === 'doing' && e.what === 'Outside');

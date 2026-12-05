@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSince, mcpAnswer, mcpPost, plainLine, pushes, type McpSnap } from "./mcp";
+import { bandSince, lastNightIn, mcpAnswer, mcpPost, plainLine, pushes, type McpSnap } from "./mcp";
 
 const snap: McpSnap = { at: 1000, context: "Today is Tue 1 Dec.\n## About me\nlikes gym\n## Last 14 days\n- Mon: slept 7 h\n## Today so far\ncoffee 08:00", notes: [{ at: Date.UTC(2026, 10, 3), text: "showering makes me refresh mentally" }, { at: Date.UTC(2026, 10, 2), text: "knee hurts after squats" }] };
 const res = (a: unknown) => (a as { result: { content: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }).result;
@@ -98,5 +98,22 @@ describe("a verdict and numbers on a post (PLAN 253)", () => {
     expect(p).toMatchObject({ title: "T" });
     expect(p).not.toHaveProperty("verdict"); expect(p).not.toHaveProperty("tone"); expect(p).not.toHaveProperty("stats");
     expect(post({ tone: "good" })).not.toHaveProperty("tone");
+  });
+});
+
+describe("morning read waits for last night (5 Dec)", () => {
+  const H = 3_600_000, now = Date.parse("2026-12-05T08:00:00Z");
+  it("last night in: a night ending today", () => {
+    expect(lastNightIn([{ start: now - 9 * H, end: now - 1 * H } as never], 0, now)).toBe(true);
+    expect(lastNightIn([{ start: now - 33 * H, end: now - 25 * H } as never], 0, now)).toBe(false);
+    expect(lastNightIn([{ start: now - 3 * H, end: now - 2 * H, nap: true } as never], 0, now)).toBe(false);
+  });
+  it("no night: healthos_today says wait, a morning post is refused, others go", () => {
+    const s = { at: now, context: "## Today\n- x", notes: [], noNight: true } as McpSnap;
+    const today = mcpAnswer({ id: 1, method: "tools/call", params: { name: "healthos_today", arguments: {} } }, s, now) as { result: { content: { text: string }[] } };
+    expect(today.result.content[0].text).toContain("don't write the morning read now");
+    const post = (kind: string) => mcpAnswer({ id: 2, method: "tools/call", params: { name: "healthos_post", arguments: { kind, title: "T", text: "x" } } }, s, now) as { result: { isError?: boolean } };
+    expect(post("morning").result.isError).toBe(true);
+    expect(post("checkup").result.isError).toBeUndefined();
   });
 });

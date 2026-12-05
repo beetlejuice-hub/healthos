@@ -1,4 +1,4 @@
-const { chromium, APP, OUT, handle, openCard, forYou } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, openCard, forYou, tables } = require('./harness.cjs');
 // The in-app AI against a fake /api/ai (no credits spent) and a fake food database:
 // sentence → built-in, database median, then AI (saved, free next time); drink by description →
 // "my usual"; supplement look-up; morning read → experiment; quick question; chat that writes first,
@@ -59,6 +59,9 @@ const GOGOSI = [['Gogosi', 330, 6, 48, 13], ['Gogosi', 350, 7, 50, 14]].map(([na
     return { ctx, pg };
   }
 
+  // last night, rated this morning: the morning read waits for the night (PLAN 255), and with it in it's written at 15:00
+  const night = { id: 'sl-e2e', kind: 'sleep', at: new Date(2026, 9, 1, 7, 30).getTime(), rating: 7 };
+  tables.entries.set(`u-test|${night.id}`, { user_id: 'u-test', id: night.id, kind: night.kind, at: new Date(night.at).toISOString(), data: night, deleted: false, updated_at: '2026-09-29T11:00:00.000Z' });
   try {
     const { ctx, pg } = await open(true);
     await pg.waitForTimeout(600);

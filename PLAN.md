@@ -4857,3 +4857,19 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    together on Noticed cards. Today's top is only the card: the rail (done above, now line, next 3) is gone since the
    calendar under it shows the day. Not running: Start, then Swap (the other picks, folded away until asked) and
    Something else. Running: Done / Break, Something else under them. Line up stays in the row under quick add.
+
+255. [x] **Plan tomorrow, habits by the day, read waits for the night, Claude researches wider** (owner, 5 Dec: "HEALTHOS
+   IDEAS"). "+ What I did" is gone with Tempo on: an empty stretch earlier today is hatched on the calendar, and a tap
+   fills it in. The row under quick add is + Reminder · Habits · Plan tomorrow · Line up. Habits opens every habit as a
+   sheet, each editable, so they're no longer under Settings. The add form can repeat a block (every day / weekdays /
+   chosen days) and fix its time. Plan tomorrow: pick the start time, tap the no-set-time items or type new ones in
+   order, and they're lined up one after another on tomorrow. No-set-time items show as chips on any day and can be
+   placed; the edit sheet has a Day row (Today / Tomorrow / another date). The morning routine is always the first block:
+   anything planned before it moves to after it, except fixed-time blocks (marked with a pin) and what's running. An item
+   left over from an earlier day is placed on today, not on its old day. The morning read waits for last night's sleep:
+   until it's in (or 18:00) no read is written, in the app and over MCP (healthos_today says so, healthos_post refuses
+   it). Claude: the last week of Tempo blocks (big tasks, their steps ticked or not, notes, planned vs real time) goes
+   into the snapshot, and the routines are told to tie them to sleep, HRV, mood and food ("goes with", not "causes").
+   Research posts are long: a first line tying it to his own numbers, then Studies / Threads / Try with links and how
+   strong the evidence is, 3–5 topics a run. Today's posts all show open (research never clamped); earlier this week is
+   folded under one button.

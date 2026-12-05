@@ -35,7 +35,14 @@ export async function sendClaudeSnap(): Promise<void> {
   const st = getState();
   const notes = st.entries.flatMap((e) => (e.kind === "notice" ? [{ at: e.at, text: e.text }] : e.kind === "feel" && e.note ? [{ at: e.at, text: e.note }] : [])).sort((a, b) => b.at - a.at).slice(0, 300);
   const { contextNow } = await import("./ai/client"); // the AI's context code, only when there's something to send
-  await api("snap", { context: contextNow(st, Date.now(), { slim: false, todaySoFar: true }), notes });
+  // PLAN 255: what he worked on (big tasks and their steps), so a run can connect it to the rest
+  let worked = "";
+  try {
+    const [{ loadWorkedOn }, { workedOnSection }, { localDay }] = await Promise.all([import("./tempo-client"), import("./workedon"), import("./time")]);
+    const items = await loadWorkedOn();
+    if (items) worked = workedOnSection(items, localDay(Date.now()));
+  } catch { /* no Tempo: the rest still goes */ }
+  await api("snap", { context: `${contextNow(st, Date.now(), { slim: false, todaySoFar: true })}${worked ? `\n\n${worked}` : ""}`, notes });
   set({ at: Date.now() });
 }
 

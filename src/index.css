@@ -4268,3 +4268,20 @@ button.yd-big span::after { content: " · focus ›"; color: var(--c-dim); font-
 .t5-b[aria-expanded="true"] { background: color-mix(in srgb, var(--c-ink) 14%, transparent); }
 .t5-b:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }
 .yd-nc .yd-else { width: 100%; margin-top: 8px; }
+
+/* 255: past gaps you can fill, fixed-time pins, plan tomorrow, habits sheet, add-form repeat/fixed */
+.dc-free.dc-was:not(#_) { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c-ink) 3%, transparent) 0 5px, transparent 5px 10px); border: 1px dashed color-mix(in srgb, var(--c-ink) 12%, transparent); }
+.dc-free.dc-was:not(#_) em { color: var(--c-ink-2); }
+.dc-free.dc-was:not(#_):hover, .dc-free.dc-was:not(#_):focus-visible { background: color-mix(in srgb, var(--c-ink) 7%, transparent); }
+.dc-pin { font-style: normal; margin-right: 4px; opacity: .85; }
+.lu-from { display: flex; align-items: center; gap: 6px; margin: 2px 0 8px; font-size: 13px; color: var(--c-ink-2); }
+.lu-from button:not(#_) { all: unset; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-card-2); font: 600 17px var(--f-bar), var(--f-sans); color: var(--c-ink); }
+.lu-from button:not(#_):disabled { opacity: .4; cursor: default; }
+.lu-from b { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; color: var(--c-ink); }
+.yd-rep > span { font-size: 12.5px; color: var(--c-ink-2); margin-right: 2px; }
+.yd-rep button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--c-ink-2); background: var(--c-card-2); border: 1px solid transparent; }
+.yd-rep button[aria-pressed="true"] { color: var(--c-ink); border-color: var(--cat-work); background: color-mix(in srgb, var(--cat-work) 18%, var(--c-card-2)); }
+.th-sheet .th-card:not(#_) { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.th-sheet h3 { display: flex; align-items: center; gap: 8px; }
+.th-close { margin-left: auto; flex: none; }
+.es-date { padding: 7px 10px; border-radius: 999px; border: 1px solid transparent; background: var(--c-card-2); color: var(--c-ink-2); font: 600 13px var(--f-sans); color-scheme: dark; }

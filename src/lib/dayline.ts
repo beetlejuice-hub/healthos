@@ -26,6 +26,8 @@ export type Block = {
   tempoId?: string; doingId?: string;
   /** Logged with Now doing and not in the plan. */
   unplanned?: boolean;
+  /** Fixed time: the re-flow never moves it. */
+  locked?: boolean;
 };
 
 export type Ask = "focus" | "energy" | "mood";
@@ -42,7 +44,7 @@ export function dayBlocks(tempo: TempoItem[], entries: Entry[], day: string, now
     if (s == null) continue;
     const state: Block["state"] = i.state === "running" ? "running" : i.state === "done" ? "done" : i.state === "skipped" ? "skipped" : "plan";
     const to = state === "running" ? null : i.actualEnd ? Date.parse(i.actualEnd) : s + i.dur * MIN;
-    out.push({ id: `t:${i.id}`, title: i.title, cat: i.category, from: s, to, state, source: "tempo", tempoId: i.id });
+    out.push({ id: `t:${i.id}`, title: i.title, cat: i.category, from: s, to, state, source: "tempo", tempoId: i.id, ...(i.locked ? { locked: true } : {}) });
   }
   const tempoIds = new Set(tempo.map((i) => i.id));
   const doing = entries.filter((e): e is EntryOf<"doing"> => e.kind === "doing" && e.at >= atMin(day, 0) && e.at < atMin(day, 24 * 60 + 6 * 60)).sort((a, b) => a.at - b.at);

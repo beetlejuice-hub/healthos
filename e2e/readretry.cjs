@@ -69,7 +69,7 @@ const RATED = { id: 'sl', kind: 'sleep', at: NOW - H, rating: 7 };
     const { ctx, pg, calls } = await open(ENTRIES);
     await until(async () => (await note(pg).count()) > 0, 60);
     const t = await text(pg);
-    check(`last night not in yet: Today says the read waits for it (${t.replace(/\n/g, ' ')})`, /^Morning read\s+comes once last night is in — rate your sleep to have it now, or it comes at 11:00\.$/i.test(t) && await state(pg) === 'waiting');
+    check(`last night not in yet: Today says the read waits for it (${t.replace(/\n/g, ' ')})`, /^Morning read\s+comes once last night is in — rate your sleep to have it now, or it comes at 18:00\.$/i.test(t) && await state(pg) === 'waiting');
     check(`…and no morning read is asked for (${calls.join(', ')})`, !calls.includes('digest'));
     await ctx.close();
   }

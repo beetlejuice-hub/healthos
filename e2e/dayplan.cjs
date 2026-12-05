@@ -129,6 +129,47 @@ const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
   await nav.getByRole('button', { name: 'Back to today' }).click(); await pg.waitForTimeout(300);
   check('the name takes you back to today', /^Today/.test(await nav.getByRole('button', { name: 'Back to today' }).innerText()));
 
+  // PLAN 255 (owner, 5 Dec): the row is + Reminder · Habits · Plan tomorrow · Line up (no "+ What I did" with Tempo on)
+  const rowAdd = pg.locator('.yd-line-add');
+  check(`the row: ${(await rowAdd.innerText()).replace(/\s+/g, ' ')}`, /\+ Reminder Habits Plan tomorrow Line up/.test((await rowAdd.innerText()).replace(/\s+/g, ' ')));
+  // Habits: a sheet right here, editable, not in Settings
+  await rowAdd.getByRole('button', { name: 'Habits' }).click(); await pg.waitForTimeout(300);
+  const hs = pg.getByRole('dialog', { name: 'Habits' });
+  check(`Habits opens a sheet with the habits in it (${(await hs.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 80)})`, await hs.count() === 1 && /Gym/.test(await hs.innerText()) && await hs.getByRole('button', { name: /Change Gym/ }).count() === 1);
+  await pg.screenshot({ path: OUT + 'dayplan-habits.png' });
+  await hs.getByRole('button', { name: 'Close habits' }).click(); await pg.waitForTimeout(200);
+  check('…and closes', await hs.count() === 0);
+  // the add form: a block can repeat (a habit) and be fixed
+  await rowAdd.getByRole('button', { name: '+ Reminder' }).click();
+  await form.getByRole('radio', { name: 'Block' }).click();
+  await form.getByRole('combobox', { name: 'What to plan' }).or(form.getByRole('textbox', { name: 'What to plan' })).first().fill('e2e meditate');
+  await form.getByLabel('Starts at').fill('06:30');
+  await form.getByRole('group', { name: 'Repeats' }).getByRole('button', { name: 'Every day' }).click();
+  await form.getByRole('button', { name: 'Fixed time' }).click();
+  await pg.screenshot({ path: OUT + 'dayplan-habitform.png' });
+  await form.getByRole('button', { name: 'Add habit · every day' }).click(); await pg.waitForTimeout(500);
+  const med = RECS.find((x) => x.title === 'e2e meditate');
+  check(`…"Every day" + "Fixed time" makes a fixed daily habit at 06:30 (${med && `${med.pattern} ${med.at_min} locked ${med.locked}`})`, !!med && med.pattern === 'daily' && med.at_min === 390 && med.locked === true);
+  // Plan tomorrow: tomorrow opens with a From time; a tap numbers No set time; a new one typed; it lands from 08:00, in order
+  await rowAdd.getByRole('button', { name: 'Plan tomorrow' }).click(); await pg.waitForTimeout(500);
+  const pb = pg.getByRole('group', { name: 'Plan tomorrow' });
+  check('Plan tomorrow: the line-up for tomorrow, with a From time', await pb.count() === 1 && /09:00/.test(await pb.getByRole('group', { name: 'Starting at' }).innerText()));
+  await pb.getByRole('button', { name: '30 min earlier' }).click(); await pb.getByRole('button', { name: '30 min earlier' }).click();
+  await pg.getByRole('button', { name: 'Post office, no set time: line up' }).click(); await pg.waitForTimeout(150);
+  await pb.getByRole('combobox', { name: 'Add to the line-up' }).fill('e2e plan review'); await pb.getByRole('combobox', { name: 'Add to the line-up' }).press('Enter'); await pg.waitForTimeout(150);
+  await pg.screenshot({ path: OUT + 'dayplan-plantomorrow.png' });
+  await pb.getByRole('button', { name: 'Plan tomorrow from 08:00' }).click(); await pg.waitForTimeout(700);
+  const rev = items.find((x) => x.title === 'e2e plan review');
+  check(`…Post office at 08:00 and the new one after it, both tomorrow (${it('errand').day} ${it('errand').start_min} · ${rev && `${rev.day} ${rev.start_min}`})`, it('errand').day === '2026-12-03' && it('errand').start_min === 480 && !!rev && rev.day === '2026-12-03' && rev.start_min === 510);
+  // the edit sheet: any day, and fixed time in two words
+  await nav.getByRole('button', { name: 'Back to today' }).click().catch(() => {}); await pg.waitForTimeout(300);
+  await pg.getByRole('button', { name: /^Lunch/ }).first().click(); await pg.waitForTimeout(300);
+  const es = pg.locator('section.es');
+  check(`edit sheet: a Day row and "Fixed · stays at 13:00" (${(await es.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60)})`, await es.getByRole('group', { name: 'Day' }).count() === 1 && await es.getByRole('button', { name: /Fixed · stays at 13:00/ }).count() === 1);
+  await es.getByLabel('Another day').fill('2026-12-05'); await pg.waitForTimeout(500);
+  check(`…a date moves it to that day, no set time (${it('lunch').day} ${it('lunch').start_min})`, it('lunch').day === '2026-12-05' && it('lunch').start_min === null);
+  if (await es.count()) await es.locator('.es-x').first().click().catch(() => {});
+
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);
   console.log('errors:', JSON.stringify(errs));

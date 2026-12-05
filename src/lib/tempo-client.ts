@@ -26,6 +26,7 @@ import { rootOf, workedMin } from "./tasklog";
 import { dueOn, habitPatch, newHabitRow, recOf, rowFor, settingsOf, settingsRow, type HabitDraft, type Rec, type TempoSettings } from "./tempohabits";
 import { addDays, localDay } from "./time";
 import { reflowAfter } from "./dayflow";
+import { morningFirst } from "./startnext";
 import { reminderOf, type Reminder } from "./reminders";
 
 export const TEMPO = {
@@ -206,6 +207,22 @@ export async function tempoPlace(it: TempoItem, startMin: number, at = new Date(
   await refreshTempo(at.getTime());
 }
 
+/**
+ * The morning routine first (owner, 5 Dec): it goes to when you woke and what was planned before it goes right after it
+ * (lib/startnext morningFirst); the rest of the day re-flows after the two together. Fixed blocks stay put.
+ */
+export async function tempoMorningFirst(it: TempoItem, startMin: number, at = new Date()): Promise<void> {
+  const { moves, moved, span } = morningFirst(state.items, it, startMin);
+  const rest = withIt({ ...it, start: null }).filter((i) => !moved.includes(i.id));
+  const r = reflowAfter(rest, it.id, startMin, span, { day: localDay(at.getTime()), nowMin: nowMinOf(at), ...dayBounds });
+  const { error } = await db().rpc("apply_reflow", { moves: [...moves, ...(r?.moves ?? []).filter((m) => m.id !== it.id)], shrinks: (r?.shrinks ?? []).map((x) => (x.dur <= 0 ? { id: x.id, dur: 5 } : x)), unplace: r?.unplace ?? [] });
+  if (error) { await tempoPlace(it, startMin, at); return; } // the routine at least
+  await patch(it.id, { day: localDay(at.getTime()), plan_start_min: startMin });
+  const after = moves.slice(1).flatMap((m) => { const b = state.items.find((i) => i.id === m.id); return b ? [{ title: b.title, to: m.start }] : []; });
+  if (after.length || r?.moved.length || r?.off.length) state = { ...state, shift: { at: at.getTime(), moved: [...after, ...(r?.moved ?? [])], off: r?.off ?? [] } };
+  await refreshTempo(at.getTime());
+}
+
 /** Close the note. */
 export function dismissShift(): void { set({ ...state, shift: undefined }); }
 
@@ -327,9 +344,9 @@ export async function tempoAddDone(title: string, category: string, from: number
 
 /** Planning from HealthOS (PLAN 233: "completely transfer to healthos … a simplified version"): new block, move, skip,
  *  delete — Tempo's own writes (a hand edit moves the plan too, as Tempo's `reschedule` does). */
-export async function tempoPlan(title: string, category: string, startMin: number | null, durMin: number, day = localDay(Date.now())): Promise<void> {
+export async function tempoPlan(title: string, category: string, startMin: number | null, durMin: number, day = localDay(Date.now()), locked = false): Promise<void> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { data, error } = await db().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: false, state: "planned",
+  const { data, error } = await db().from("items").insert({ user_id: uid, day, title, category, kind: "task", locked: locked && startMin != null, state: "planned",
     plan_start_min: startMin, plan_dur_min: durMin, start_min: startMin, dur_min: durMin, estimate_min: durMin, priority: 2 }).select("id").single();
   if (error) throw error;
   // what it lands on moves after it (Tempo's addAndReflow)
@@ -522,6 +539,24 @@ export async function tempoRemindDay(id: string, day: string): Promise<void> {
 export async function tempoDrop(it: TempoItem): Promise<void> { await patch(it.id, { state: "skipped" }); await refreshTempo(); }
 
 export async function tempoTomorrow(it: TempoItem, today = localDay(Date.now())): Promise<void> { await patch(it.id, { day: addDays(today, 1), start_min: null, plan_start_min: null, state: "planned" }); await refreshTempo(); }
+/** To another day, No set time there (owner, 5 Dec: "addable to the day (either today or tomorrow or whatever day)"). */
+export async function tempoToDay(it: TempoItem, day: string): Promise<void> { await patch(it.id, { day, start_min: null, plan_start_min: null, state: "planned" }); await refreshTempo(); }
+
+/**
+ * Plan a day (owner, 5 Dec: "an easy plan-tomorrow button that i can just line up, drag and adjust tasks easily"): the
+ * lined-up tasks one after another from `fromMin` on `day`, stepping over its fixed blocks; one already in the plan
+ * moves there (from any day), a new one is made.
+ */
+export async function tempoPlanDay(order: { title: string; cat: string; dur: number; item?: TempoItem }[], day: string, fromMin: number, fixed: { start: number; dur: number }[] = []): Promise<void> {
+  let cur = fromMin;
+  for (const e of order) {
+    for (let k = 0; k < 20; k++) { const hit = fixed.find((f) => cur < f.start + f.dur && cur + e.dur > f.start); if (!hit) break; cur = hit.start + hit.dur; }
+    if (e.item) await patch(e.item.id, { day, start_min: cur % 1440, plan_start_min: cur % 1440, dur_min: e.dur, plan_dur_min: e.dur, state: "planned" });
+    else await tempoPlan(e.title, e.cat, cur % 1440, e.dur, day);
+    cur += e.dur;
+  }
+  await refreshTempo();
+}
 export async function tempoLength(it: TempoItem, dur: number): Promise<void> { await patch(it.id, { dur_min: dur, plan_dur_min: dur }); await refreshTempo(); }
 export async function tempoRename(it: TempoItem, title: string, category?: string): Promise<void> { await patch(it.id, { title: title.trim(), ...(category ? { category } : {}) }); await refreshTempo(); }
 export async function tempoNote(it: TempoItem, notes: string): Promise<void> { await patch(it.id, { notes: notes.trim() || null }); await refreshTempo(); }
@@ -558,6 +593,17 @@ export async function loadDayPlan(day: string, now = Date.now()): Promise<TempoI
       if (error) throw error;
     }
   }
+  return (data ?? []).map((r) => fromRow(r as Record<string, unknown>));
+}
+
+/** PLAN 255: the last week of blocks with their steps and notes, for Claude's snapshot (what he worked on). Read only. */
+export async function loadWorkedOn(now = Date.now(), days = 7): Promise<TempoItem[] | null> {
+  const { data: { session } } = await db().auth.getSession();
+  if (!session) return null;
+  const day = localDay(now);
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,notes,steps,day";
+  const { data, error } = await db().from("items").select(cols).gte("day", addDays(day, -(days - 1))).lte("day", day).limit(600);
+  if (error) throw error;
   return (data ?? []).map((r) => fromRow(r as Record<string, unknown>));
 }
 

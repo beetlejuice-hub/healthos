@@ -36,7 +36,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`07:45: the sections, in order (${L})`, /^So far \/ How you are$/.test(L));
   // PLAN 248: the task card, the day's bar, then soft cards (24 px) — So far, How you are, For you, notes
   const cardsNow = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(t3-hero|t3-cal|t2-status|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
-  check(`the task card, the day's bar, then soft cards (${cardsNow.join(' | ')})`, /^t3-hero:\S+ \| t3-cal:24px \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
+  check(`the task card, the day's bar, then soft cards (${cardsNow.join(' | ')})`, /^t3-hero:\S+ \| (yd-line-add:0px \| )?t3-cal:24px \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
   check('the day is a bar you can see: date, blocks, a chevron', await pg.locator('.t3-calbar[aria-expanded="false"] .t3-calic b').count() === 1 && /^Your day/.test(await pg.locator('.t3-calw b').innerText()) && await pg.locator('.t3-rib, .t3-strip').count() === 0);
   check('no Brief feel row on Today: the check-in is in How you are', await pg.locator('.brief-row[data-row="feel"]').count() === 0);
   // the numbers in one row (PLAN 243 kept: "for coffe it should show how much mg is in me")

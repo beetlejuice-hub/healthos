@@ -10,9 +10,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { breakNow, finishNow, startBlock, undoStart } from "../lib/dayactions";
 import { colorOf } from "../lib/dial";
-import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
+import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoToDay, tempoMove, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
 import type { Pattern, Rec } from "../lib/tempohabits";
 import { weekdayOf } from "../lib/tempohabits";
+import { addDays } from "../lib/time";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
 import { MinInput, TaskSheet } from "./TaskSheet";
 import { StepList } from "./Plan";
@@ -36,6 +37,10 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
   const edit = (f: () => Promise<unknown>) => run(wrap(f)); // a field: writes, the sheet stays
   const color = colorOf({ cat: item.category, title: item.title, state: "plan" });
   const planned = item.state === "planned", running = item.state === "running";
+  // on another day (Plan tomorrow, the calendar's ›): a time stays on that day
+  // a leftover from an earlier day is placed on today (as before); only a later day keeps its own day
+  const onDay = item.day && item.day > today ? item.day : today, away = onDay !== today;
+  const placeAt = (m: number) => (away ? tempoMove(item.id, m) : tempoPlace(item, m));
   const saveTitle = () => { const t = title.trim(); if (t && t !== item.title) edit(() => tempoRename(item, t)); else setTitle(item.title); };
   const atMin = at ? (() => { const x = /^(\d{1,2}):(\d{2})$/.exec(at); return x ? +x[1] * 60 + +x[2] : null; })() : null;
   const list = cats.length ? cats : CATS;
@@ -79,15 +84,24 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         {(planned || item.state === "skipped") && <div className="es-f" role="group" aria-label="Starts">
           <span>Starts</span>
           <div className="es-opts">
-            <button type="button" disabled={busy} onClick={() => edit(() => tempoPlace(item, Math.floor(nowMin / 5) * 5))}>Now</button>
+            {!away && <button type="button" disabled={busy} onClick={() => edit(() => tempoPlace(item, Math.floor(nowMin / 5) * 5))}>Now</button>}
             <button type="button" aria-pressed={item.start != null && at == null} onClick={() => setAt(at == null ? (item.start != null ? hm(item.start) : hm(Math.ceil((nowMin + 10) / 15) * 15)) : null)}>{item.start != null ? hm(item.start) : "At…"}</button>
             <button type="button" aria-pressed={item.start == null} disabled={busy || item.start == null} onClick={() => edit(() => tempoNoTime(item))}>No set time</button>
-            {!item.recurrenceId && <button type="button" disabled={busy} onClick={() => act(wrap(() => tempoTomorrow(item, today)))}>Tomorrow</button>}
           </div>
-          {at != null && <form className="es-at" onSubmit={(e) => { e.preventDefault(); if (atMin != null) { setAt(null); edit(() => tempoPlace(item, atMin)); } }}>
+          {at != null && <form className="es-at" onSubmit={(e) => { e.preventDefault(); if (atMin != null) { setAt(null); edit(() => placeAt(atMin)); } }}>
             <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Starts at" autoFocus />
             <button type="submit" className="pill-btn hi" disabled={busy || atMin == null}>Put it there</button>
           </form>}
+        </div>}
+
+        {/* which day (owner, 5 Dec: "clickable and addable to the day (either today or tomorrow or whatever day)") */}
+        {(planned || item.state === "skipped") && !item.recurrenceId && <div className="es-f" role="group" aria-label="Day">
+          <span>Day</span>
+          <div className="es-opts">
+            <button type="button" aria-pressed={onDay === today} disabled={busy || onDay === today} onClick={() => edit(() => tempoToDay(item, today))}>Today</button>
+            <button type="button" aria-pressed={onDay === addDays(today, 1)} disabled={busy || onDay === addDays(today, 1)} onClick={() => act(wrap(() => (onDay === today ? tempoTomorrow(item, today) : tempoToDay(item, addDays(today, 1)))))}>Tomorrow</button>
+            <input type="date" className="es-date" value={onDay} min={today} disabled={busy} onChange={(e) => { const d = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today && d !== onDay) act(wrap(() => tempoToDay(item, d))); }} aria-label="Another day" />
+          </div>
         </div>}
 
         {item.state !== "done" && <div className="es-f" role="group" aria-label="Length">
@@ -127,8 +141,11 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         </div>}
 
         {(planned || running) && <div className="es-f" role="group" aria-label="Fixed">
-          <span>Fixed</span>
-          <div className="es-opts"><button type="button" aria-pressed={!!item.locked} disabled={busy} onClick={() => edit(() => tempoLock(item, !item.locked))}>{item.locked ? "Locked · the day flows around it" : "Moves if the day runs late"}</button></div>
+          <span>Fixed time</span>
+          <div className="es-opts">
+            <button type="button" aria-pressed={!item.locked} disabled={busy || !item.locked} onClick={() => edit(() => tempoLock(item, false))}>Moves with the day</button>
+            <button type="button" aria-pressed={!!item.locked} disabled={busy || !!item.locked || item.start == null} onClick={() => edit(() => tempoLock(item, true))}>Fixed · stays at {item.start != null ? hm(item.start) : "its time"}</button>
+          </div>
         </div>}
 
         <div className="es-more">

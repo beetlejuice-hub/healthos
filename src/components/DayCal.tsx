@@ -25,7 +25,7 @@ export const dropAt = (a: number, dy: number, px: number, nowMin: number) => Mat
 
 export type Loose = { id: string; title: string; dur: number; color: string };
 
-export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, bar, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp, other = false }: {
+export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, open, bar, onToggle, onTap, onFree, color, onMove, pick, onPick, onLineUp, onPast, other = false }: {
   blocks: Block[]; dayStart: number; now: number; /** another day than today (PLAN 250): no now line, the whole day, free time all of it */ other?: boolean;
   /** When the running block is planned to end (ms), to draw its whole slot. */
   runEnd: number | null;
@@ -38,6 +38,8 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
   onMove?: (tempoId: string, startMin: number) => void;
   /** Line up: the picked ones, in order (null: not picking). */
   pick?: string[] | null; onPick?: (tempoId: string) => void; onLineUp?: () => void;
+  /** Empty time already gone by (owner, 5 Dec: "i can just click the no task part and add"): what you did then. Minutes of the day. */
+  onPast?: (fromMin: number, toMin: number) => void;
 }) {
   const [drag, setDrag] = useState<{ id: string; dy: number } | null>(null);
   const press = useRef<{ id: string; y0: number; on: boolean; mouse: boolean; t?: ReturnType<typeof setTimeout>; moved?: boolean } | null>(null);
@@ -69,6 +71,12 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
   const free: { a: number; z: number }[] = [];
   let cur = Math.max(nowMin, from);
   for (const s of [...ahead, { a: to, z: to }]) { if (s.a - cur >= 30) free.push({ a: Math.ceil(cur / 5) * 5, z: s.a }); cur = Math.max(cur, s.z); }
+  // empty time behind you, 15 min or more, from waking (or the top) to now: tap it to say what you did
+  const was: { a: number; z: number }[] = [];
+  if (onPast && !other) {
+    let c = Math.max(from, wake ?? from);
+    for (const s of [...inView.filter((x) => x.a < nowMin && x.b.state !== "skipped").sort((p, q) => p.a - q.a), { a: nowMin, z: nowMin }]) { const e = Math.min(s.a, nowMin); if (e - c >= 15) was.push({ a: Math.ceil(c / 5) * 5, z: Math.floor(e / 5) * 5 }); c = Math.max(c, s.z); }
+  }
   const hours: number[] = []; for (let h = Math.ceil(from / 60) * 60; h <= to; h += 60) hours.push(h);
   const sleepSpan = sleep ? { a: Math.max(from, m(sleep.start)), z: Math.min(to, m(sleep.end)) } : null;
   const hidden = open ? 0 : spans.filter((s) => s.z <= from || s.a >= to).length;
@@ -150,6 +158,11 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
             <span>{dur(f.z - f.a)} free</span><em>+ Plan</em>
           </button>
         ))}
+        {onPast && !picking && was.map((f) => (
+          <button key={`w${f.a}`} type="button" className="dc-free dc-was" data-tall={(f.z - f.a) * PX > 60 || undefined} style={{ top: y(f.a) + 2, height: Math.max(20, (f.z - f.a) * PX - 4) }} onClick={() => onPast(f.a, f.z)} aria-label={`${dur(f.z - f.a)} with nothing logged from ${hm(f.a % 1440)}: tap to fill it in`}>
+            <span>{dur(f.z - f.a)}</span><em>+ What I did</em>
+          </button>
+        ))}
         {placed.map(({ b, a, z, lane, lanes }) => {
           const h = (z - a) * PX, isMissed = !!b.tempoId && missed.has(b.tempoId), st = isMissed ? "missed" : b.state;
           const real = span(b), short = h < 46;
@@ -165,8 +178,8 @@ export function DayCal({ blocks, dayStart, now, runEnd, missed, sleep, loose, op
               onPointerDown={can ? (e) => down(e, b.tempoId!) : undefined} onPointerMove={can ? move : undefined} onPointerUp={can ? (e) => up(e, real.a) : undefined} onPointerCancel={can ? cancel : undefined}
               onContextMenu={can ? (e) => e.preventDefault() : undefined}
               onClick={() => { if (swallow.current) { swallow.current = false; return; } if (pickable) onPick?.(b.tempoId!); else onTap(b.tempoId); }}
-              aria-label={`${b.title}, ${hm(real.a % 1440)}–${hm(real.z % 1440)}${st === "missed" ? ", missed" : st === "done" ? ", done" : st === "running" ? ", now" : ""}${pickable ? (n ? `: number ${n}` : ": line up") : ": edit"}`}>
-              <b>{n ? <i className="dc-n">{n}</i> : null}{st === "done" ? "✓ " : ""}{b.title}</b>
+              aria-label={`${b.title}, ${hm(real.a % 1440)}–${hm(real.z % 1440)}${st === "missed" ? ", missed" : st === "done" ? ", done" : st === "running" ? ", now" : ""}${b.locked && st === "plan" ? ", fixed time" : ""}${pickable ? (n ? `: number ${n}` : ": line up") : ": edit"}`}>
+              <b>{n ? <i className="dc-n">{n}</i> : null}{st === "done" ? "✓ " : ""}{b.locked && st === "plan" ? <i className="dc-pin" title="Fixed time" aria-hidden="true">⌖</i> : null}{b.title}</b>
               <small>{hm(at % 1440)}–{hm((at + len) % 1440)}{short ? "" : ` · ${dur(Math.round(len))}`}{st === "missed" && !dragging ? " · missed" : ""}</small>
             </button>
           );

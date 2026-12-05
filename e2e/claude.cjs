@@ -13,6 +13,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const posts = [
     { id: 'p0', at: new Date('2026-11-29T21:10:00').getTime(), kind: 'evening', title: 'Protein short again', text: '96 g of 150. A shake after the gym closes it.', verdict: 'Eat more', tone: 'watch' },
     { id: 'p2', at: new Date('2026-11-30T12:00:00').getTime(), kind: 'research', title: 'Magnesium and sleep', text: 'Small studies, small effect: about 15 minutes sooner to sleep. Worth a 2-week try on your own nights.' },
+    { id: 'p3', at: new Date('2026-12-01T06:50:00').getTime(), kind: 'research', title: 'Cold showers and focus', text: 'You noted showering makes you refresh mentally.\n\n**Studies**\n- [Cold water and alertness](https://pubmed.ncbi.nlm.nih.gov/27622500/): fewer sick days, more energy reported.\n\n**Threads**\n- [r/getdisciplined](https://www.reddit.com/r/getdisciplined/): people use it to start the work day.\n\n**Try**\n- A 2-minute cold finish before your first work block, 5 days; watch Focus in check-ins.' },
     { id: 'p1', at: new Date('2026-12-01T07:35:00').getTime(), kind: 'morning', title: 'Slept 7:32 — a thinking day', text: 'HRV a little under your band. **Deep work first**, legs another day.', verdict: 'Ease off', tone: 'watch', stats: [{ label: 'Deep sleep', value: '1h22', usual: '1h05', good: true }, { label: 'Resting HR', value: '58', usual: '54', good: false }, { label: 'Drinks', value: '0' }] }];
   // PLAN 253: a week of band nights, for the sleep and HRV charts
   const HOUR = 3600e3, MIN = 60e3, sleep = [], hrv = {}, rhr = {}, hr = [];
@@ -73,6 +74,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const sl = await lead.locator('.cn-charts svg[aria-label^="Sleep"]').getAttribute('aria-label').catch(() => ''), hv = await lead.locator('.cn-charts svg[aria-label^="HRV"]').getAttribute('aria-label').catch(() => '');
   check(`…last week's sleep and HRV, drawn from the band (${sl} | ${hv})`, /last 7 nights/.test(sl) && await lead.locator('.cn-charts rect').count() === 7 && /44 ms$/.test(hv));
   check('…and the read itself', /Deep work first/.test(await lead.locator('.dv-claude-body').innerText().catch(() => '')));
+  // PLAN 255: today's research is open too, in full with its links; the rest of the week folds into one button
+  const res = pg.locator('.cn-card').filter({ hasText: 'Cold showers and focus' });
+  check(`…today's research is a card too, in full, its source a link (${await pg.locator('.cn-card').count()} cards)`, await pg.locator('.cn-card').count() === 2 && await res.locator('.cn-read').count() === 0 && await res.locator('a[href*="pubmed"]').count() === 1);
+  check('…the rest of the week is folded', await pg.locator('.cn-row').count() === 0 && /Earlier this week · 2/.test(await pg.locator('.cn-morebtn').innerText().catch(() => '')));
+  await pg.locator('.cn-morebtn').click();
   const rows = pg.locator('.cn-row');
   check(`older reads: a line each (${await rows.allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' ')).join(' | ')).catch(() => '')})`, await rows.count() === 2 && await pg.locator('.cn-list .dv-claude-body').count() === 0);
   await rows.filter({ hasText: 'Magnesium' }).click();
