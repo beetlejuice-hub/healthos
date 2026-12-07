@@ -4882,3 +4882,11 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    own research, a new study or an experiment's verdict in the chat, a new grid finding, the week/month read. A low
    morning's question still waits in the AI tab, without a dot. Claude's posts (Insights → Claude's notes) don't light it:
    they aren't in the AI tab. e2e: heartask now checks they're gone; inbox checks findings-only and no dot for questions.
+
+257. [x] **The Mac bridge on more than one Claude account** (owner, 7 Dec: "rn its on account1 but its ran out of usage so
+   can we route to this acc when it runs out"). ~/.healthos-bridge/accounts.json lists the accounts in order
+   (`[{"name": "main"}, {"name": "third", "dir": "~/.claude-third"}]`; "dir" = a CLAUDE_CONFIG_DIR signed in once with
+   `CLAUDE_CONFIG_DIR=~/.claude-third claude auth login`, none = the usual sign-in). An account that hits its plan limit
+   rests until its reset and the same job goes straight to the next; the API answers only when all are out. The installer
+   doesn't touch accounts.json; no file = one account, as before. `bridge.py check` lists each account's sign-in.
+   Tested with a fake `claude` (limit on main → third answers, main skipped while resting, back after its reset).

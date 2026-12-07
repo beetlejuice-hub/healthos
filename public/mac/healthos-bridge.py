@@ -8,8 +8,17 @@ for now), the API answers as before — nothing to switch.
 Claude here can read the photo you logged and search the web, nothing else: no shell, no file edits, no fetching pages
 (the same lean, locked-down call as flipperbot's). Stdlib only.
 
+More than one Claude account (owner, 7 Dec: "when it runs out [on one account], route to [another]"): list them in
+~/.healthos-bridge/accounts.json, in the order to use them, e.g.
+  [{"name": "main"}, {"name": "third", "dir": "~/.claude-third"}]
+"dir" is a Claude Code config folder (CLAUDE_CONFIG_DIR) signed in to that account once with
+  CLAUDE_CONFIG_DIR=~/.claude-third claude auth login
+no "dir" = the Mac's usual sign-in. When one account hits its plan limit it rests until its reset and the same job goes
+straight to the next; only when all of them are out does the API answer. No file = the usual sign-in only, as before.
+The installer never touches accounts.json.
+
   healthos-bridge.py run      keep answering (launchd runs this; see install.sh)
-  healthos-bridge.py check    one look: is Claude Code here, does the link work
+  healthos-bridge.py check    one look: is Claude Code here, does the link work, which accounts are signed in
 """
 
 from __future__ import annotations
@@ -32,6 +41,7 @@ from pathlib import Path
 
 HOME = Path.home() / ".healthos-bridge"
 CONFIG = HOME / "config.json"
+ACCOUNTS = HOME / "accounts.json"
 LOG = HOME / "bridge.log"
 JOB_TIMEOUT_S = 100  # the Worker waits 110 s (a read: 280 s, its job says), then the API answers instead
 MAX_AT_ONCE = 3
@@ -63,6 +73,38 @@ def config() -> dict:
         sys.exit("That link doesn't look like the one from HealthOS → Settings → Claude → Your Mac (https://…/bridge/…).")
     # model: food logging and chat (quick); deep: the reads and research (PLAN 237)
     return {"base": m.group(1), "key": f"{m.group(2)}.{m.group(3)}", "model": c.get("model", "sonnet"), "deep": c.get("deep", "opus"), "claude": c.get("claude", "")}
+
+
+def accounts() -> list[dict]:
+    """The Claude accounts to use, in order: [{"name", "dir"}]; "dir" "" = the usual sign-in. Read on every job, so an
+    edit to accounts.json counts without a restart."""
+    try:
+        raw = json.loads(ACCOUNTS.read_text())
+    except (OSError, ValueError):
+        raw = None
+    out = []
+    for i, a in enumerate(raw if isinstance(raw, list) else []):
+        if isinstance(a, str):
+            a = {"dir": a}
+        if isinstance(a, dict):
+            d = os.path.expanduser(str(a.get("dir") or ""))
+            out.append({"name": str(a.get("name") or (Path(d).name if d else "main") or f"account{i + 1}"), "dir": d})
+    return out or [{"name": "main", "dir": ""}]
+
+
+def env_for(acct: dict) -> dict:
+    env = dict(os.environ)
+    if acct.get("dir"):
+        env["CLAUDE_CONFIG_DIR"] = acct["dir"]
+    else:
+        env.pop("CLAUDE_CONFIG_DIR", None)
+    return env
+
+
+def ready(accts: list[dict], now: float | None = None) -> list[dict]:
+    """The accounts not resting after a plan limit, in order."""
+    now = now or time.time()
+    return [a for a in accts if state["rest"].get(a["name"], 0) <= now]
 
 
 def claude_bin(c: dict) -> str | None:
@@ -123,12 +165,13 @@ def args_for(c: dict, bin_: str, job: dict, lean: bool) -> list[str]:
     return a + SAFE
 
 
-state = {"lean": True, "paused_until": 0.0, "last_job": 0.0, "hot": False}
+state = {"lean": True, "rest": {}, "last_job": 0.0, "hot": False}  # rest: account name -> when its plan limit resets
 
 
 def run_job(c: dict, bin_: str, jid: str, job: dict) -> None:
     t0 = time.time()
     limit = max(30, min(270, int(job.get("waitS") or JOB_TIMEOUT_S) - 10))
+    task = job.get("task")
     with tempfile.TemporaryDirectory(prefix="healthos-") as folder:
         prompt = job["prompt"]
         img = job.get("image")
@@ -136,32 +179,44 @@ def run_job(c: dict, bin_: str, jid: str, job: dict) -> None:
             ext = {"image/png": "png", "image/webp": "webp"}.get(img.get("mediaType"), "jpg")
             Path(folder, f"photo.{ext}").write_bytes(base64.b64decode(img["data"]))
             prompt += f"\n\nThe photo: photo.{ext} (in the current folder)."
-        try:
-            proc = subprocess.run(args_for(c, bin_, job, state["lean"]), input=prompt if state["lean"] else f"{job['system']}\n\n{prompt}",
-                                  cwd=folder, capture_output=True, text=True, timeout=limit)
-            if state["lean"] and _OLD_CLI.search(proc.stderr or ""):
-                state["lean"] = False  # an older Claude Code: the plain call from now on
-                proc = subprocess.run(args_for(c, bin_, job, False), input=f"{job['system']}\n\n{prompt}", cwd=folder, capture_output=True, text=True, timeout=limit)
-        except subprocess.TimeoutExpired:
-            log(f"{job.get('task')} timeout after {limit}s")
-            return send(c, jid, error="took too long")
-    try:
-        w = json.loads(proc.stdout)
-    except ValueError:
-        w = {"result": proc.stdout, "is_error": proc.returncode != 0}
-    text = str(w.get("result") or "") if isinstance(w, dict) else str(w)
-    err = (isinstance(w, dict) and w.get("is_error")) or proc.returncode != 0
-    until = limit_reset(f"{text} {proc.stderr or ''}") if err or not text else None
-    if until:
-        state["paused_until"] = until
-        log(f"{job.get('task')} plan limit — paused until {datetime.fromtimestamp(until):%a %H:%M}; the API answers meanwhile")
+        # the accounts in order: one out of plan rests until its reset and the same job goes to the next at once
+        for acct in ready(accounts()):
+            left = limit - (time.time() - t0)
+            if left < 20:
+                break
+            try:
+                proc = subprocess.run(args_for(c, bin_, job, state["lean"]), input=prompt if state["lean"] else f"{job['system']}\n\n{prompt}",
+                                      cwd=folder, capture_output=True, text=True, timeout=left, env=env_for(acct))
+                if state["lean"] and _OLD_CLI.search(proc.stderr or ""):
+                    state["lean"] = False  # an older Claude Code: the plain call from now on
+                    proc = subprocess.run(args_for(c, bin_, job, False), input=f"{job['system']}\n\n{prompt}", cwd=folder, capture_output=True,
+                                          text=True, timeout=max(5, limit - (time.time() - t0)), env=env_for(acct))
+            except subprocess.TimeoutExpired:
+                log(f"{task} timeout after {limit}s ({acct['name']})")
+                return send(c, jid, error="took too long")
+            try:
+                w = json.loads(proc.stdout)
+            except ValueError:
+                w = {"result": proc.stdout, "is_error": proc.returncode != 0}
+            text = str(w.get("result") or "") if isinstance(w, dict) else str(w)
+            err = (isinstance(w, dict) and w.get("is_error")) or proc.returncode != 0
+            until = limit_reset(f"{text} {proc.stderr or ''}") if err or not text else None
+            if until:
+                state["rest"][acct["name"]] = until
+                log(f"{task} plan limit on {acct['name']} — it rests until {datetime.fromtimestamp(until):%a %H:%M}; trying the next account")
+                continue
+            if err or not text:
+                log(f"{task} error on {acct['name']} ({proc.returncode}): {(text or proc.stderr or '')[:200]!r}")
+                return send(c, jid, error="claude failed")
+            cost = w.get("total_cost_usd") if isinstance(w, dict) else None
+            log(f"{task} ok in {time.time() - t0:.0f}s on {acct['name']}{f' (plan usage ≈ ${cost:.3f})' if cost else ''}")
+            return send(c, jid, text=text)
+    if not ready(accounts()):
+        back = min(state["rest"].values())
+        log(f"{task} every account is out of plan — the API answers until {datetime.fromtimestamp(back):%a %H:%M}")
         return send(c, jid, error="plan limit")
-    if err or not text:
-        log(f"{job.get('task')} error ({proc.returncode}): {(text or proc.stderr or '')[:200]!r}")
-        return send(c, jid, error="claude failed")
-    cost = w.get("total_cost_usd") if isinstance(w, dict) else None
-    log(f"{job.get('task')} ok in {time.time() - t0:.0f}s{f' (plan usage ≈ ${cost:.3f})' if cost else ''}")
-    send(c, jid, text=text)
+    log(f"{task} no time left after a plan limit — the API answers this one")
+    send(c, jid, error="plan limit")
 
 
 def send(c: dict, jid: str, **body) -> None:
@@ -178,12 +233,12 @@ def run() -> None:
     bin_ = claude_bin(c)
     if not bin_:
         sys.exit("Claude Code isn't installed here. Install it (https://claude.ai/install.sh), sign in once with `claude`, then run this again.")
-    log(f"started — {c['base']}, Claude Code at {bin_}, model {c.get('model') or 'default'}")
+    log(f"started — {c['base']}, Claude Code at {bin_}, model {c.get('model') or 'default'}, accounts {', '.join(a['name'] for a in accounts())}")
     busy: list[threading.Thread] = []
     wait = 5
     while True:
-        if time.time() < state["paused_until"]:
-            time.sleep(60)  # not asking = the app uses the API until the plan resets
+        if not ready(accounts()):
+            time.sleep(60)  # every account out of plan: not asking = the app uses the API until one resets
             continue
         busy = [t for t in busy if t.is_alive()]
         if len(busy) >= MAX_AT_ONCE:
@@ -227,6 +282,17 @@ def check() -> None:
     c = config()
     bin_ = claude_bin(c)
     print(f"Claude Code: {bin_ or 'NOT FOUND — install it from https://claude.ai/install.sh and sign in once'}")
+    for a in accounts():
+        who = "?"
+        if bin_:
+            try:
+                s = json.loads(subprocess.run([bin_, "auth", "status"], capture_output=True, text=True, timeout=30, env=env_for(a)).stdout)
+                who = f"{s.get('email')} ({s.get('subscriptionType')})" if s.get("loggedIn") else \
+                    f"NOT SIGNED IN — run: CLAUDE_CONFIG_DIR={a['dir']} {bin_} auth login" if a["dir"] else f"NOT SIGNED IN — run: {bin_} auth login"
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+        where = f" ({a['dir']})" if a["dir"] else ""
+        print(f"Account {a['name']}{where}: {who}")
     try:
         post(c, "next", {"wait": 0}, timeout=20)
         print("HealthOS link: works")
