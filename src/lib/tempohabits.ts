@@ -7,7 +7,7 @@
  */
 
 export type Pattern = "daily" | "weekdays" | "weekly";
-export type Rec = { id: string; title: string; category: string; atMin: number | null; durMin: number; pattern: Pattern; weekdays: number[]; locked: boolean; active: boolean; priority: 1 | 2 | 3; untilDay: string | null; fromDay: string | null; notes: string | null };
+export type Rec = { id: string; title: string; category: string; atMin: number | null; durMin: number; pattern: Pattern; weekdays: number[]; locked: boolean; active: boolean; priority: 1 | 2 | 3; untilDay: string | null; fromDay: string | null; notes: string | null; steps?: { t: string; done: boolean }[] | null };
 
 export const recOf = (r: Record<string, unknown>): Rec => ({
   id: String(r.id), title: String(r.title ?? ""), category: String(r.category === "slop" ? "rest" : r.category ?? "work"),
@@ -15,6 +15,7 @@ export const recOf = (r: Record<string, unknown>): Rec => ({
   pattern: (r.pattern as Pattern) ?? "daily", weekdays: Array.isArray(r.weekdays) ? (r.weekdays as number[]) : [],
   locked: !!r.locked, active: r.active !== false, priority: ((r.priority as number) ?? 2) as 1 | 2 | 3,
   untilDay: (r.until_day as string | null) ?? null, fromDay: (r.from_day as string | null) ?? null, notes: (r.notes as string | null) ?? null,
+  steps: Array.isArray(r.steps) && r.steps.length ? (r.steps as { t: string }[]).map((x) => ({ t: String(x.t ?? ""), done: false })) : null,
 });
 
 export function weekdayOf(day: string): number { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d, 12).getDay(); }
@@ -34,7 +35,7 @@ export function dueOn(recs: Rec[], day: string, existing: Iterable<string | null
 /** Tempo's row for a habit's copy on a day (as tempo's store.materialise writes it). */
 export function rowFor(r: Rec, day: string, userId: string): Record<string, unknown> {
   const at = r.atMin === null ? null : r.atMin % 1440;
-  return { user_id: userId, day, title: r.title, category: r.category, locked: r.locked, plan_start_min: at, plan_dur_min: r.durMin, start_min: at, dur_min: r.durMin, estimate_min: r.durMin, recurrence_id: r.id, notes: r.notes, priority: r.priority };
+  return { user_id: userId, day, title: r.title, category: r.category, locked: r.locked, plan_start_min: at, plan_dur_min: r.durMin, start_min: at, dur_min: r.durMin, estimate_min: r.durMin, recurrence_id: r.id, notes: r.notes, priority: r.priority, ...(r.steps?.length ? { steps: r.steps.map((x) => ({ t: x.t, done: false })) } : {}) };
 }
 
 /**

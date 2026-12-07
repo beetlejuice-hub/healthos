@@ -10,13 +10,14 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { breakNow, finishNow, startBlock, undoStart } from "../lib/dayactions";
 import { colorOf } from "../lib/dial";
-import { addHabit, changeHabit, endHabit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoToDay, tempoMove, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
+import { addHabit, changeHabit, endHabit, tempoFuture, type FutureEdit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoToDay, tempoMove, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
 import type { Pattern, Rec } from "../lib/tempohabits";
 import { weekdayOf } from "../lib/tempohabits";
 import { addDays } from "../lib/time";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
 import { MinInput, TaskSheet } from "./TaskSheet";
 import { StepList } from "./Plan";
+import { stepsChanged, useScope } from "./Scope";
 
 type Run = (f: () => Promise<string | null>) => void;
 const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
@@ -35,17 +36,20 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
   const act = (f: () => Promise<string | null>) => { run(f); onClose(); }; // a verb: does it and closes
   const edit = (f: () => Promise<unknown>) => run(wrap(f)); // a field: writes, the sheet stays
+  const { scoped, popup } = useScope(item);
+  // a habit's copy asks: this day only, or every later one too (and the habit)
+  const both = (what: string, day: () => Promise<unknown>, fut: FutureEdit) => scoped(what, (sc) => edit(async () => { await day(); if (sc === "all") await tempoFuture(item, fut); }));
   const color = colorOf({ cat: item.category, title: item.title, state: "plan" });
   const planned = item.state === "planned", running = item.state === "running";
   // on another day (Plan tomorrow, the calendar's ›): a time stays on that day
   // a leftover from an earlier day is placed on today (as before); only a later day keeps its own day
   const onDay = item.day && item.day > today ? item.day : today, away = onDay !== today;
   const placeAt = (m: number) => (away ? tempoMove(item.id, m) : tempoPlace(item, m));
-  const saveTitle = () => { const t = title.trim(); if (t && t !== item.title) edit(() => tempoRename(item, t)); else setTitle(item.title); };
+  const saveTitle = () => { const t = title.trim(); if (t && t !== item.title) both("the name", () => tempoRename(item, t), { title: t }); else setTitle(item.title); };
   const atMin = at ? (() => { const x = /^(\d{1,2}):(\d{2})$/.exec(at); return x ? +x[1] * 60 + +x[2] : null; })() : null;
   const list = cats.length ? cats : CATS;
   const lenOpts = [15, 30, 45, 60, 90];
-  const setLen = (l: number) => edit(() => tempoLength(item, Math.max(5, Math.min(600, l))));
+  const setLen = (l: number) => { const n = Math.max(5, Math.min(600, l)); both("the length", () => tempoLength(item, n), { dur: n }); };
   // Repeats: a habit's copy changes the habit; a one-off becomes one (today's copy is the habit's, so the one-off goes)
   const repeat = (p: Pattern | "once") => {
     if (habit) { if (p === "once") { if (window.confirm(`Stop repeating "${habit.title}"? Today's copy goes too unless it's started.`)) act(wrap(() => endHabit(habit.id))); } else edit(() => changeHabit(habit.id, { pattern: p })); return; }
@@ -88,7 +92,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
             <button type="button" aria-pressed={item.start != null && at == null} onClick={() => setAt(at == null ? (item.start != null ? hm(item.start) : hm(Math.ceil((nowMin + 10) / 15) * 15)) : null)}>{item.start != null ? hm(item.start) : "At…"}</button>
             <button type="button" aria-pressed={item.start == null} disabled={busy || item.start == null} onClick={() => edit(() => tempoNoTime(item))}>No set time</button>
           </div>
-          {at != null && <form className="es-at" onSubmit={(e) => { e.preventDefault(); if (atMin != null) { setAt(null); edit(() => placeAt(atMin)); } }}>
+          {at != null && <form className="es-at" onSubmit={(e) => { e.preventDefault(); if (atMin != null) { setAt(null); both("the time", () => placeAt(atMin), { start: atMin }); } }}>
             <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Starts at" autoFocus />
             <button type="submit" className="pill-btn hi" disabled={busy || atMin == null}>Put it there</button>
           </form>}
@@ -117,18 +121,19 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         {/* steps and a note, right here (owner, 3 Dec: "YES ADD STEPS PLS AND MAKE IT COOL AND CONVINIENT") */}
         {item.state !== "skipped" && <div className="es-f" role="group" aria-label="Steps">
           <span>Steps{item.steps?.length ? ` · ${item.steps.filter((s) => s.done).length}/${item.steps.length}` : ""}</span>
-          <StepList steps={item.steps ?? []} onPut={(s) => edit(() => tempoSteps(item, s))} />
+          <StepList steps={item.steps ?? []} onPut={(s) => (stepsChanged(item.steps, s) ? both("the steps", () => tempoSteps(item, s), { steps: s }) : edit(() => tempoSteps(item, s)))} />
+          {item.recurrenceId && !!item.steps?.length && <button type="button" className="linkish" disabled={busy} onClick={() => edit(() => tempoFuture(item, { steps: item.steps! }))}>Use these steps on all future days</button>}
         </div>}
         <div className="es-f" role="group" aria-label="Note">
           <span>Note</span>
-          <textarea className="es-note" rows={note ? 3 : 1} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() !== (item.notes ?? "").trim()) edit(() => tempoNote(item, note)); }}
+          <textarea className="es-note" rows={note ? 3 : 1} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() !== (item.notes ?? "").trim()) both("the note", () => tempoNote(item, note), { notes: note }); }}
             placeholder="Where you left off, links, what done looks like…" aria-label={`Note on ${item.title}`} maxLength={2000} />
         </div>
 
         <div className="es-f" role="group" aria-label="Category">
           <span>Category</span>
           <div className="es-opts">{list.map((c) => (
-            <button key={c.key} type="button" className="es-cat" aria-pressed={item.category === c.key} disabled={busy} style={{ "--cc": c.color || colorOf({ cat: c.key, title: "", state: "plan" }) } as CSSProperties} onClick={() => item.category !== c.key && edit(() => tempoCategory(item, c.key))}>{c.label}</button>
+            <button key={c.key} type="button" className="es-cat" aria-pressed={item.category === c.key} disabled={busy} style={{ "--cc": c.color || colorOf({ cat: c.key, title: "", state: "plan" }) } as CSSProperties} onClick={() => item.category !== c.key && both("the category", () => tempoCategory(item, c.key), { category: c.key })}>{c.label}</button>
           ))}</div>
         </div>
 
@@ -143,8 +148,8 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         {(planned || running) && <div className="es-f" role="group" aria-label="Fixed">
           <span>Fixed time</span>
           <div className="es-opts">
-            <button type="button" aria-pressed={!item.locked} disabled={busy || !item.locked} onClick={() => edit(() => tempoLock(item, false))}>Moves with the day</button>
-            <button type="button" aria-pressed={!!item.locked} disabled={busy || !!item.locked || item.start == null} onClick={() => edit(() => tempoLock(item, true))}>Fixed · stays at {item.start != null ? hm(item.start) : "its time"}</button>
+            <button type="button" aria-pressed={!item.locked} disabled={busy || !item.locked} onClick={() => both("fixed time", () => tempoLock(item, false), { locked: false })}>Moves with the day</button>
+            <button type="button" aria-pressed={!!item.locked} disabled={busy || !!item.locked || item.start == null} onClick={() => both("fixed time", () => tempoLock(item, true), { locked: true })}>Fixed · stays at {item.start != null ? hm(item.start) : "its time"}</button>
           </div>
         </div>}
 
@@ -154,6 +159,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         </div>
         {more && <TaskSheet item={item} items={items} intervals={intervals} now={now} busy={busy} run={run} onClose={() => setMore(false)} />}
       </section>
+      {popup}
     </div>
   );
 }

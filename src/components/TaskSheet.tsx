@@ -16,7 +16,8 @@
 import { useEffect, useState } from "react";
 import { backNow, breakNow, continueRun, fixTimes, startedEarlier, startFor, undoStart } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, LENGTHS } from "../lib/tasklog";
-import { tempoDelete, tempoExtend, tempoLength, tempoMove, tempoNote, tempoRename, tempoSkip, tempoSteps, tempoTomorrow, tempoUnskip } from "../lib/tempo-client";
+import { tempoDelete, tempoExtend, tempoFuture, tempoLength, tempoMove, tempoNote, tempoRename, tempoSkip, tempoSteps, tempoTomorrow, tempoUnskip, type FutureEdit } from "../lib/tempo-client";
+import { stepsChanged, useScope } from "./Scope";
 import { dur, hm, type TempoInterval, type TempoItem } from "../lib/tempoday";
 import { finishNow } from "../lib/dayactions";
 
@@ -67,6 +68,9 @@ export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fro
   const runs = runsOf(item, items, intervals, now);
   const go = (f: () => Promise<string | null>) => { run(f); };
   const start = () => go(() => startFor(item, len === "open" ? null : len, len === "open"));
+  const { scoped, popup } = useScope(item);
+  // a habit's copy: this day, or this day and every later one (the habit too)
+  const both = (what: string, day: () => Promise<unknown>, fut: FutureEdit) => scoped(what, (sc) => go(wrap(async () => { await day(); if (sc === "all") await tempoFuture(item, fut); })));
 
   return (
     <div className="ts" role="group" aria-label={`${item.title}: what to do`}>
@@ -104,12 +108,13 @@ export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fro
       {item.state === "skipped" && <div className="ts-row"><button type="button" className="pill-btn hi" disabled={busy} onClick={() => go(wrap(() => tempoUnskip(item)))}>Back on the plan</button></div>}
 
       {/* the editors: one at a time */}
-      {edit === "move" && <MoveForm item={item} onSave={(m) => { setEdit(null); go(wrap(() => tempoMove(item.id, m))); }} />}
-      {edit === "length" && <div className="ts-row ts-chips" role="group" aria-label="Planned length">{[15, 30, 45, 60, 90, 120, 180].map((l) => <button key={l} type="button" aria-pressed={item.dur === l} onClick={() => { setEdit(null); go(wrap(() => tempoLength(item, l))); }}>{lenLabel(l)}</button>)}</div>}
+      {edit === "move" && <MoveForm item={item} onSave={(m) => { setEdit(null); both("the time", () => tempoMove(item.id, m), { start: m }); }} />}
+      {edit === "length" && <div className="ts-row ts-chips" role="group" aria-label="Planned length">{[15, 30, 45, 60, 90, 120, 180].map((l) => <button key={l} type="button" aria-pressed={item.dur === l} onClick={() => { setEdit(null); both("the length", () => tempoLength(item, l), { dur: l }); }}>{lenLabel(l)}</button>)}</div>}
       {edit === "fix" && <FixForm item={item} now={now} onSave={(a, z) => { setEdit(null); go(() => fixTimes(item, a, z)); }} />}
-      {edit === "rename" && <RenameForm item={item} onSave={(t) => { setEdit(null); go(wrap(() => tempoRename(item, t))); }} />}
-      {edit === "note" && <NoteForm item={item} onSave={(t) => { setEdit(null); go(wrap(() => tempoNote(item, t))); }} />}
-      {edit === "steps" && <StepsForm item={item} onSave={(s) => go(wrap(() => tempoSteps(item, s)))} />}
+      {edit === "rename" && <RenameForm item={item} onSave={(t) => { setEdit(null); both("the name", () => tempoRename(item, t), { title: t }); }} />}
+      {edit === "note" && <NoteForm item={item} onSave={(t) => { setEdit(null); both("the note", () => tempoNote(item, t), { notes: t }); }} />}
+      {edit === "steps" && <StepsForm item={item} onSave={(s) => (stepsChanged(item.steps, s) ? both("the steps", () => tempoSteps(item, s), { steps: s }) : go(wrap(() => tempoSteps(item, s))))} />}
+      {edit === "steps" && item.recurrenceId && !!item.steps?.length && <div className="ts-row"><button type="button" className="linkish" disabled={busy} onClick={() => go(wrap(() => tempoFuture(item, { steps: item.steps! })))}>Use these steps on all future days</button></div>}
 
       <div className="ts-row ts-links">
         {item.state !== "skipped" && <button type="button" className="linkish" aria-expanded={edit === "steps"} onClick={() => setEdit(edit === "steps" ? null : "steps")}>Steps{item.steps?.length ? ` · ${item.steps.filter((s) => s.done).length}/${item.steps.length}` : ""}</button>}
@@ -118,6 +123,7 @@ export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fro
         {item.state !== "running" && <button type="button" className="linkish ts-del" disabled={busy} onClick={() => { if (window.confirm(`Delete "${item.title}"?`)) go(wrap(() => tempoDelete(item.id))); }}>Delete</button>}
         <button type="button" className="linkish" onClick={onClose}>Close</button>
       </div>
+      {popup}
     </div>
   );
 }

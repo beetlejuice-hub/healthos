@@ -4284,3 +4284,9 @@ button.yd-big span::after { content: " · focus ›"; color: var(--c-dim); font-
 .th-sheet h3 { display: flex; align-items: center; gap: 8px; }
 .th-close { margin-left: auto; flex: none; }
 .es-date { padding: 7px 10px; border-radius: 999px; border: 1px solid transparent; background: var(--c-card-2); color: var(--c-ink-2); font: 600 13px var(--f-sans); color-scheme: dark; }
+
+/* "Only this day / All future days" for a habit's copy (Scope.tsx) */
+.scope-bg { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px; background: #0008; }
+.scope { width: min(340px, 100%); display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--c-card); color: var(--c-ink); box-shadow: 0 12px 40px #0009; }
+.scope p { margin: 0; font-weight: 600; }
+.scope-btns { display: flex; gap: 8px; } .scope-btns .pill-btn { flex: 1; min-height: 44px; }

@@ -562,6 +562,30 @@ export async function tempoRename(it: TempoItem, title: string, category?: strin
 export async function tempoNote(it: TempoItem, notes: string): Promise<void> { await patch(it.id, { notes: notes.trim() || null }); await refreshTempo(); }
 export async function tempoSteps(it: TempoItem, steps: { t: string; done: boolean }[]): Promise<void> { await patch(it.id, { steps: steps.length ? steps : null }); await refreshTempo(); }
 
+/** A change to a habit's copy, for "All future days" (owner, 7 Dec: "a small popup should pop up asking if i want to change
+ * for today only or for all future ones"): the same fields on the habit (so copies not made yet get it) and on its later
+ * copies still planned. Steps go on unticked. */
+export type FutureEdit = { title?: string; category?: string; notes?: string | null; steps?: { t: string; done: boolean }[] | null; dur?: number; start?: number | null; locked?: boolean };
+export async function tempoFuture(it: TempoItem, p: FutureEdit, now = Date.now()): Promise<void> {
+  if (!it.recurrenceId) return;
+  const rec: Record<string, unknown> = {}, row: Record<string, unknown> = {};
+  if (p.title !== undefined) rec.title = row.title = p.title.trim();
+  if (p.category !== undefined) rec.category = row.category = p.category;
+  if (p.notes !== undefined) rec.notes = row.notes = p.notes?.trim() || null;
+  if (p.steps !== undefined) rec.steps = row.steps = p.steps?.length ? p.steps.map((x) => ({ t: x.t, done: false })) : null;
+  if (p.dur !== undefined) { rec.dur_min = p.dur; Object.assign(row, { dur_min: p.dur, plan_dur_min: p.dur, estimate_min: p.dur }); }
+  if (p.start !== undefined) { rec.at_min = p.start; Object.assign(row, { start_min: p.start, plan_start_min: p.start }); }
+  if (p.locked !== undefined) rec.locked = row.locked = p.locked;
+  if (!Object.keys(rec).length) return;
+  const r = await db().from("recurrences").update(rec).eq("id", it.recurrenceId).select("id");
+  if (r.error) throw r.error;
+  if (!r.data?.length) throw new Error("Couldn't change the habit — nothing was updated. Try again.");
+  const today = localDay(now), from = it.day && it.day > today ? it.day : today;
+  const q = await db().from("items").update(row).eq("recurrence_id", it.recurrenceId).gt("day", from).eq("state", "planned");
+  if (q.error) throw q.error;
+  await refreshTempo();
+}
+
 /* ---- the edit sheet (PLAN 243; owner, 2 Dec: "a page for tasks like an edit page we had in tempo, where i can quickly edit
  * things like length, category, etc") — each chip writes at once, as Tempo's 1A sheet does ---- */
 /** Off the clock: back to No set time, on its day. */
