@@ -1,15 +1,14 @@
 /**
- * The app writes to you (PLAN 102): runs in the app shell. After each band sync or log it looks for a heart-rate stretch
- * worth asking about (and closes asks something since explained) and, in the morning, a low readiness to ask about; once
+ * The app writes to you (PLAN 102): runs in the app shell. After each band sync or log it looks, in the morning, for a
+ * low readiness to ask about (heart-rate stretches aren't asked about any more: owner, 6 Dec); once
  * a day, with the band's last month loaded, it reads the Sleep, Heart, Mind and Training grids for cells that just turned
  * clear, a grid at a time so a phone doesn't freeze. What to send and the words: lib/inbox.
  */
 
 import { useEffect, useRef } from "react";
-import { bandFrom, bandLatest, bandNow, loadBandBefore, useBand } from "../lib/band-client";
-import { awakeByDay, heartOutcomes, loggedAround, loweredStretches, raisedStretches, whyLow, whyRaised } from "../lib/heart";
-import { usualByHour } from "../lib/hrusual";
-import { askable, findings, pickNew, raisedNotice, readinessNotice, type Notice } from "../lib/inbox";
+import { bandFrom, bandNow, loadBandBefore, useBand } from "../lib/band-client";
+import { awakeByDay, heartOutcomes } from "../lib/heart";
+import { findings, pickNew, readinessNotice, type Notice } from "../lib/inbox";
 import { AFTER_FACTORS, AFTER_OUTCOMES, afterDays } from "../lib/aftertraining";
 import { glanceDays } from "../lib/glance";
 import { lanes } from "../lib/insights";
@@ -23,7 +22,7 @@ import { sleepScore } from "../lib/sleepscore";
 import { standout } from "../lib/standout";
 import type { EntryOf } from "../lib/types";
 import { act, getState, useStore } from "../lib/store";
-import { addDays, atMinute, localDay, DAY } from "../lib/time";
+import { addDays, localDay, DAY } from "../lib/time";
 import { nightsAndEvenings } from "./useNights";
 
 /** The grids' nights: the Sleep, Heart and Mind pages open on 30, so a finding is what they show… */
@@ -48,26 +47,11 @@ function post(cands: Notice[], now: number) {
 export function scanAsks(now: number) {
   const band = bandNow();
   if (!band?.hr.length) return;
-  const s = getState(), data = lanes(s.entries.filter((e) => e.at >= now - 3 * DAY), s.workouts, s.supplements, s.settings, now);
-  const logged = loggedAround(data), latest = Math.min(now, bandLatest() ?? band.hr[band.hr.length - 1][0]), today = localDay(now);
-  const cands: Notice[] = [], explained = new Set<string>();
-  // yesterday and today, each against its own usual — as the Heart page draws them
-  for (const day of [addDays(today, -1), today]) {
-    const t0 = atMinute(day, 0), t1 = atMinute(addDays(day, 1), 0), u = usualByHour(band.hr, data.workouts, day);
-    for (const r of raisedStretches(band.hr, band.sleep, data.workouts, u, t0, Math.min(t1, now))) {
-      const why = whyRaised(r, logged, band.steps ?? [], band.sleep);
-      if (why.length) explained.add(`raised:${r.start}`);
-      if (askable(r, why, latest, now)) cands.push(raisedNotice(r, now));
-    }
-    // and unusually low, awake (22 Oct)
-    for (const r of loweredStretches(band.hr, band.sleep, data.workouts, u, t0, Math.min(t1, now))) {
-      const why = whyLow(r, logged);
-      if (why.length) explained.add(`lowered:${r.start}`);
-      if (askable(r, why, latest, now)) cands.push(raisedNotice(r, now));
-    }
-  }
-  const stale = (n: Notice) => n.kind === "raised" && !n.reply && !n.closed && explained.has(n.id);
-  if ((s.ai.inbox ?? []).some(stale)) act.setAi((a) => ({ inbox: (a.inbox ?? []).map((n) => (stale(n) ? { ...n, closed: true } : n)) }));
+  const s = getState(), data = lanes(s.entries.filter((e) => e.at >= now - 3 * DAY), s.workouts, s.supplements, s.settings, now), today = localDay(now);
+  const cands: Notice[] = [];
+  // heart-rate up/down asks are gone (owner, 6 Dec: "remove the heart rate up or down texts and notifications — the ones
+  // that ask what i was doing"): none are written, and any still open from before are closed
+  if ((s.ai.inbox ?? []).some((n) => n.kind === "raised" && !n.reply && !n.closed)) act.setAi((a) => ({ inbox: (a.inbox ?? []).map((n) => (n.kind === "raised" && !n.reply && !n.closed ? { ...n, closed: true } : n)) }));
   // a low morning (owner, 15 Oct): readiness as Today shows it, with what stood out about last night
   if (new Date(now).getHours() < READY_UNTIL_H) {
     const ns = nights(band.sleep, band.hr, band.rhr, band.hrv), n = ns.find((x) => x.day === today);

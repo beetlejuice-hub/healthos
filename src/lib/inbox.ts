@@ -2,25 +2,18 @@
  * The app writes to you (PLAN 102; owner, 15 Oct: "send me messages like hey your heart rate was pretty elevated in this
  * time range, what were you doing, or new findings that i can comment on, like not x caused y, but i was doing z" → "as per
  * your recommendations": one place, the AI tab, a few a day, never repeated, the answers saved so they count). Pure: which
- * heart-rate stretches to ask about, which grid cells are new findings, the words, and the daily cap. The shell hook
+ * grid cells are new findings, a low morning to ask about, the words, and the daily cap. Heart-rate stretches aren't asked
+ * about any more (owner, 6 Dec: "remove the heart rate up or down texts and notifications"). The shell hook
  * (components/Inbox) feeds it the band and the log; the cards answer through the store.
  */
 
-import type { Raised, Why } from "./heart";
 import type { Readiness } from "./readiness";
 import type { Cell, Factor, Outcome } from "./sleep";
 import type { Standout } from "./standout";
-import { clock, localDay, HOUR, MIN } from "./time";
+import { localDay } from "./time";
 
-/** New messages a day, at most: heart asks first (they're about today), then findings. */
+/** New messages a day, at most: a low morning first, then findings. */
 export const DAILY_CAP = 3;
-/** A stretch is asked about when it's "very" (+15) or this long; shorter slight ones are a band's everyday noise. */
-export const ASK_LONG_MIN = 40;
-/** …and over: the band's latest reading this far past its end, so it isn't still going (the band syncs every 15 min). */
-export const ASK_SETTLE_MIN = 20;
-/** …and recent: you can still remember it. */
-export const ASK_WITHIN_H = 24;
-
 export type Notice = {
   /** Also its key: one per stretch (`raised:<start>`), one per grid cell and direction (`finding:<grid>:<factor>|<outcome>|<toward>`). */
   id: string;
@@ -29,7 +22,7 @@ export type Notice = {
   at: number;
   title: string;
   text: string;
-  /** A heart ask: the stretch, so the answer is saved in its middle (as the Heart page saves it). */
+  /** A heart ask (no longer written — owner, 6 Dec — but kept on old ones): the stretch, the answer saved in its middle. */
   span?: { start: number; end: number };
   /** A readiness ask: the morning it's about, so the answer joins that morning's last-night tags. */
   day?: string;
@@ -40,26 +33,6 @@ export type Notice = {
 };
 
 const sgn = (v: number, d: number) => { const t = Math.abs(v).toFixed(d); return Number(t) === 0 ? `±${t}` : `${v > 0 ? "+" : "−"}${t}`; };
-
-/** Asked about: nothing explains it, it's over, it's from the last day, and it's big or long enough to matter. */
-export function askable(r: Raised, why: Why[], latest: number, now: number): boolean {
-  return why.length === 0 && r.end <= latest - ASK_SETTLE_MIN * MIN && r.end >= now - ASK_WITHIN_H * HOUR && (r.level === "very" || r.end - r.start >= ASK_LONG_MIN * MIN);
-}
-
-export function raisedNotice(r: Raised, now: number): Notice {
-  const day = localDay(r.start) === localDay(now) ? "" : "yesterday ";
-  // under your usual (owner, 22 Oct: "ask about the unusually high or low heart bpm too")
-  if (r.low) return {
-    id: `lowered:${r.start}`, kind: "raised", at: now, span: { start: r.start, end: r.end },
-    title: `Heart rate down ${day}${clock(r.start)}–${clock(r.end)}`,
-    text: `−${Math.round(r.excess)} bpm under your usual for then${r.level === "very" ? `, lowest ${Math.round(r.peak)}` : ""}, awake, and nothing logged around it. What were you doing?`,
-  };
-  return {
-    id: `raised:${r.start}`, kind: "raised", at: now, span: { start: r.start, end: r.end },
-    title: `Heart rate up ${day}${clock(r.start)}–${clock(r.end)}`,
-    text: `+${Math.round(r.excess)} bpm over your usual for then${r.level === "very" ? `, peak ${Math.round(r.peak)}` : ""}, and nothing logged around it. What were you doing?`,
-  };
-}
 
 /** Readiness under this ("take it easier") asks what happened (owner, 15 Oct: "can do"). */
 export const READY_ASK_UNDER = 60;

@@ -1,9 +1,9 @@
-// Heart-rate asks on Today (owner, 22 Oct: "App can ask about the unusually high or low heart bpm too like what were you
-// doing in this time frame and it can connect event to it and track. In the today page"). 22 fake days of a band, awake
-// around 66 bpm. Planted today, with nothing logged: +18 at 14:10–14:50 and −14 at 15:20–16:00. At 17:00 Today asks
-// about one, then the other; each answer is saved as what you were doing in the middle of its stretch (so it explains it
-// everywhere) and both are answered in the AI tab too. A control day with no plant asks nothing.
-const { chromium, APP, OUT, handle, forYou } = require('./harness.cjs');
+// Heart-rate asks are gone (owner, 6 Dec: "lets remove the heart rate up or down texts and notifications- the ones that
+// asks what i was doing and only add the red dot to ai when there's new research or finding about me"). 22 fake days of a
+// band, awake around 66 bpm; planted today with nothing logged: +18 at 14:10–14:50 and −14 at 15:20–16:00 — the stretches
+// that used to be asked about. One old ask from before, still open, is in the inbox. At 17:00: Today asks nothing about
+// the heart, no new ask is written, the old one is closed and not shown in the AI tab, and the AI tab has no red dot.
+const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
 const MIN = 60_000, HOUR = 3_600_000, D = 86_400_000, NOW = new Date('2026-10-22T17:00:00').getTime(), KEY = 'healthos.v1:u-test';
 function rng(seed) {
@@ -31,8 +31,8 @@ function world(plant) {
 (async () => {
   const b = await chromium.launch(); const errs = [];
   const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
-  for (const plant of [true, false]) {
-    const w = world(plant), tag = plant ? 'planted' : 'control';
+  {
+    const w = world(true), OLD = `raised:${NOW - 5 * HOUR}`;
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
     await ctx.route('**/api/ai**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not in this test"}' }));
@@ -45,35 +45,26 @@ function world(plant) {
     await pg.clock.install({ time: NOW });
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
     pg.on('console', (m) => { if (m.type() === 'error' && !/ERR_CERT|fonts|Failed to load resource/.test(m.text())) errs.push('console: ' + m.text()); });
-    const stored = async (f, ok) => { let v; for (let i = 0; i < 30; i++) { v = f(await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)); if (ok(v)) break; await pg.waitForTimeout(100); } return v; };
+    const store = () => pg.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
     await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
-    await pg.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = []; s.workouts = []; s.ai = { ...(s.ai || {}), inbox: [], sent: [], chat: [] }; localStorage.setItem(k, JSON.stringify(s)); }, KEY);
+    await pg.evaluate(([k, old, at]) => { const s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = []; s.workouts = []; s.ai = { ...(s.ai || {}), inbox: [{ id: old, kind: 'raised', at, title: 'Heart rate up 11:40–12:30', text: '+12 bpm over your usual for then, and nothing logged around it. What were you doing?', span: { start: at - 60 * 60000, end: at - 10 * 60000 } }], sent: [old], chat: [], seenAt: 0 }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, OLD, NOW - 5 * HOUR]);
     await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
-    const ask = pg.locator('.heart-ask');
-    await ask.waitFor({ state: 'attached', timeout: plant ? 15000 : 6000 }).catch(() => {});
-    if (plant) await forYou(pg, 'heart');
-    if (!plant) { check(`${tag}: nothing planted, nothing asked`, await ask.count() === 0); await ctx.close(); continue; }
-    const titles = [];
-    // the first answer as he typed it (27 Oct: "i wrote one drink and work but it cut off" — to "one")
-    for (const word of ['one drink and work', 'stairs']) {
-      const t = (await ask.locator('b').first().innerText().catch(() => '')).trim();
-      titles.push(t);
-      await ask.locator('input').fill(word);
-      if (word === 'stairs') await ask.screenshot({ path: OUT + 'heartask-today.png' }).catch(() => {});
-      await ask.getByRole('button', { name: /^Send/ }).click();
-      await pg.waitForTimeout(300);
-    }
-    check(`${tag}: Today asks about both — the low one and the raised one (${titles.join(' | ')})`, titles.includes('Heart rate down 15:20–16:00') && titles.includes('Heart rate up 14:10–14:50'));
-    const said = await stored((s) => s.entries.filter((e) => e.kind === 'feel').map((e) => `${new Date(e.at).toTimeString().slice(0, 5)} ${e.doing.join(',')}`).sort(), (v) => v.length === 2);
-    check(`${tag}: each answer saved as what you were doing in the middle of its stretch, every word kept (${said.join(' | ')})`, said.join('|') === '14:30 stairs|15:40 one-drink,work' || said.join('|') === '14:30 one-drink,work|15:40 stairs');
-    const replies = await stored((s) => (s.ai.inbox || []).map((n) => n.reply?.text).filter(Boolean), (v) => v.length === 2);
-    check(`${tag}: …and shown as typed (${replies.join(' | ')})`, replies.includes('one drink, work'));
-    check(`${tag}: …and the card's gone once both are answered`, await ask.count() === 0);
-    const inbox = await stored((s) => (s.ai.inbox || []).map((n) => `${n.id.split(':')[0]}:${n.reply ? 'answered' : 'open'}`), () => true);
-    check(`${tag}: answered in the AI tab too (${inbox.join(', ')})`, inbox.length === 2 && inbox.every((x) => x.endsWith('answered')) && inbox.some((x) => x.startsWith('lowered')));
-    check(`${tag}: fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
+    // the asks used to come 1.5 s after the band: give it time to (not) write one, and to close the old one
+    await pg.waitForFunction(([k, old]) => (JSON.parse(localStorage.getItem(k) || '{}').ai?.inbox ?? []).find((n) => n.id === old)?.closed === true, [KEY, OLD], { timeout: 15000 }).catch(() => {});
+    await pg.waitForTimeout(3000);
+    const inbox = (await store()).ai?.inbox ?? [];
+    check(`no heart-rate ask written for the planted stretches (${inbox.map((n) => n.id.split(':')[0]).join(', ')})`, !inbox.some((n) => n.id !== OLD && (n.kind === 'raised' || /^(raised|lowered):/.test(n.id))));
+    check('the old open one is closed', inbox.find((n) => n.id === OLD)?.closed === true);
+    const today = await pg.locator('main, body').first().innerText();
+    check('Today: no heart card, no "Heart rate up/down", no "what were you doing" about the heart', await pg.locator('.heart-ask').count() === 0 && !/Heart rate (up|down)/.test(today));
+    check(`the AI tab: no red dot (${await pg.locator('.tabbadge').count()})`, await pg.locator('.tabbadge').count() === 0);
+    await pg.screenshot({ path: OUT + 'heartask-gone-today.png' });
+    await pg.goto(APP + '#ai'); await pg.waitForSelector('.ai-screen');
+    await pg.waitForTimeout(300);
+    check('the AI tab: the old ask isn\'t shown', await pg.locator('.msg.byapp[data-kind="raised"]').count() === 0 && !/Heart rate (up|down)/.test(await pg.locator('.ai-screen').innerText()));
+    await pg.screenshot({ path: OUT + 'heartask-gone-ai.png' });
     await ctx.close();
   }
   console.log('errors:', JSON.stringify(errs));

@@ -1,64 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { askable, DAILY_CAP, diffWords, findingNotice, findings, pickNew, raisedNotice, readinessNotice, type Notice } from "./inbox";
+import { DAILY_CAP, diffWords, findingNotice, findings, pickNew, readinessNotice, type Notice } from "./inbox";
 import type { Readiness } from "./readiness";
 import type { Cell } from "./sleep";
-import { raisedStretches, whyRaised } from "./heart";
-import { usualByHour } from "./hrusual";
 import { rng } from "./bench";
 import { FACTORS, goesWith, OUTCOMES, type Evening, type Night } from "./sleep";
 import { addDays, atMinute, localDay } from "./time";
-import type { HrMinute } from "./band";
 
 const MIN = 60_000, H = 3_600_000, TODAY = "2026-10-15";
 const at = (day: string, h: number) => atMinute(day, Math.round(h * 60));
-
-/**
- * 15 days of a band's minutes, 08:00–22:00, around 66 bpm. Today, planted: +18 from 14:10 to 14:50 (a "very" stretch),
- * +7 from 10:00 to 10:25 (slight and short), +8 from 16:00 to 16:50 (slight but long).
- */
-function band(seed = 4) {
-  const { g } = rng(seed), hr: HrMinute[] = [];
-  for (let k = 14; k >= 0; k--) {
-    const day = addDays(TODAY, -k);
-    for (let t = at(day, 8); t < at(day, k === 0 ? 20 : 22); t += MIN) {
-      const h = (t - at(day, 0)) / H, plant = k === 0 ? (h >= 14 + 10 / 60 && h < 14 + 50 / 60 ? 18 : h >= 10 && h < 10 + 25 / 60 ? 7 : h >= 16 && h < 16 + 50 / 60 ? 8 : 0) : 0;
-      const v = Math.round(66 + g() * 2 + plant);
-      hr.push([t, v, v - 2, v + 2]);
-    }
-  }
-  return hr;
-}
-function stretches(hr: HrMinute[], now: number) {
-  return raisedStretches(hr, [], [], usualByHour(hr, [], TODAY), at(TODAY, 0), now);
-}
-
-describe("heart-rate asks (owner, 15 Oct: \"hey your heart rate was pretty elevated in this time range, what were you doing\")", () => {
-  const hr = band(), now = at(TODAY, 20), latest = hr.at(-1)![0], rs = stretches(hr, now);
-  const find = (h: number) => rs.find((r) => Math.abs(r.start - at(TODAY, h)) < 10 * MIN)!;
-  it("the planted stretches are found by the Heart page's own path", () => {
-    expect([find(14.17)?.level, find(10)?.level, find(16)?.level]).toEqual(["very", "slightly", "slightly"]);
-  });
-  it("asked: the very one and the long slight one; not the short slight one", () => {
-    expect([askable(find(14.17), [], latest, now), askable(find(16), [], latest, now), askable(find(10), [], latest, now)]).toEqual([true, true, false]);
-  });
-  it("not asked when something explains it: you said what you were doing, a coffee, a meal", () => {
-    const r = find(14.17);
-    expect(askable(r, whyRaised(r, [{ kind: "feel", at: r.start + 20 * MIN, doing: ["walk"] }]), latest, now)).toBe(false);
-    expect(askable(r, whyRaised(r, [{ kind: "drink", at: r.start - 30 * MIN, caffeineMg: 95, alcoholG: 0 }]), latest, now)).toBe(false);
-  });
-  it("not while it may still be going (the band's last reading within 20 min of its end), nor a day later", () => {
-    const r = find(16);
-    expect(askable(r, [], r.end + 10 * MIN, now)).toBe(false);
-    expect(askable(r, [], latest, r.end + 25 * H)).toBe(false);
-  });
-  it("in words: when, how much, and the question; \"yesterday\" after midnight", () => {
-    const n = raisedNotice(find(14.17), now);
-    expect(n.title).toMatch(/^Heart rate up 14:1\d–14:5\d$/);
-    expect(n.text).toMatch(/^\+1[6-9] bpm over your usual for then, peak \d+, and nothing logged around it\. What were you doing\?$/);
-    expect(raisedNotice(find(14.17), at(addDays(TODAY, 1), 8)).title).toMatch(/^Heart rate up yesterday 14:1\d/);
-    expect(n.id).toBe(`raised:${find(14.17).start}`);
-  });
-});
 
 describe("new findings (owner: \"new findings that i can comment on, like not x caused y, but i was doing z\")", () => {
   /** 30 nights; drinks on about a third, planted: HRV −9 ms and the lowest heart rate +5 on those nights. Nothing else. */

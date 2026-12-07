@@ -4873,3 +4873,12 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    Research posts are long: a first line tying it to his own numbers, then Studies / Threads / Try with links and how
    strong the evidence is, 3–5 topics a run. Today's posts all show open (research never clamped); earlier this week is
    folded under one button.
+
+256. [x] **No heart-rate asks; the AI dot only for findings and research** (owner, 6 Dec: "lets remove the heart rate up or
+   down texts and notifications- the ones that asks what i was doing and only add the red dot to ai when there's new
+   research or finding about me made by ai"). The app no longer writes "Heart rate up/down … What were you doing?"
+   messages; any still open are closed, old ones aren't shown in the AI tab, and Today's heart card is gone. The Heart
+   page still lists raised stretches with what explains them. The AI tab's red dot counts only: the deep dive, the app's
+   own research, a new study or an experiment's verdict in the chat, a new grid finding, the week/month read. A low
+   morning's question still waits in the AI tab, without a dot. Claude's posts (Insights → Claude's notes) don't light it:
+   they aren't in the AI tab. e2e: heartask now checks they're gone; inbox checks findings-only and no dot for questions.

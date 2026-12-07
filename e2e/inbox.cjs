@@ -3,12 +3,12 @@
 // was doing z" → "as per your recommendations": one place, a few a day, never repeated, answers saved so they count).
 // 32 fake days from the band: days around 66 bpm, nights around 52, HRV ~46, mood checked twice a day around 7. Planted:
 // today +18 bpm 14:10–14:50 with nothing logged; on drink evenings (about a third) HRV 9 ms lower and the lowest heart
-// rate 5 higher, and the next day's mood 2 lower. Both kinds of message must arrive under the AI tab's red badge with
-// their number (owner: "a red circle w a number on it … i can click on it, it brings me to the chat page"); answering
-// the stretch saves a check-in in its middle, so the Heart page then explains it; a finding's reply is saved as an
-// answer; a reload keeps them and adds nothing; the next day the Mind page's finding comes (the cap held it back).
-// Then another month, a wine morning (HRV 33, resting 62) at 09:30: readiness asks what happened, and the answer joins
-// that morning's last-night tags, as on Today.
+// rate 5 higher, and the next day's mood 2 lower. The findings arrive under the AI tab's red badge with their number
+// (owner: "a red circle w a number on it … i can click on it, it brings me to the chat page"); the stretch is NOT asked
+// about (owner, 6 Dec: "remove the heart rate up or down texts … only add the red dot to ai when there's new research or
+// finding about me"); a finding's reply is saved as an answer; a reload keeps them and adds nothing; by the next day the
+// Mind page's finding is in too. Then another month, a wine morning (HRV 33, resting 62) at 09:30: readiness asks what
+// happened — in the tab, without a red dot — and the answer joins that morning's last-night tags, as on Today.
 const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
 
 const MIN = 60_000, HOUR = 3_600_000, D = 86_400_000, NOW = new Date('2026-10-15T17:00:00').getTime(), MORNING = new Date('2026-10-15T09:30:00').getTime();
@@ -83,17 +83,17 @@ function world(wine = false) {
   }
   const waitInbox = (pg, n) => pg.waitForFunction(([k, n]) => (JSON.parse(localStorage.getItem(k) || '{}').ai?.inbox ?? []).length >= n, [KEY, n], { timeout: 25000 }).catch(() => {});
 
-  // ---- the afternoon: the stretch and two findings
+  // ---- the afternoon: findings only — the stretch isn't asked about
   let { ctx, pg } = await open(world(), NOW);
-  // the asks come shortly after the band; the findings once its 90 days are in (the shell loads them, then reads the grids)
-  await waitInbox(pg, 3);
+  // the findings come once the band's month is in (the shell loads it, then reads the grids)
+  await waitInbox(pg, 2); await pg.waitForTimeout(4000);
   const got = (await store(pg)).ai?.inbox ?? [];
-  check(`three messages, the cap: the stretch and two findings (${got.map((n) => n.id).join(', ')})`, got.length === 3 && got.filter((n) => n.kind === 'raised').length === 1 && got.filter((n) => n.kind === 'finding').length === 2);
-  check(`the findings are the planted ones, surest first: drinks → HRV, drinks → lowest heart rate (${got.filter((n) => n.kind === 'finding').map((n) => n.id).sort().join(', ')})`,
-    got.filter((n) => n.kind === 'finding').map((n) => n.id).sort().join(',') === 'finding:sleep:drinks|hrv|worse,finding:sleep:drinks|low|worse');
+  check(`findings only, within the cap, no heart-rate ask (${got.map((n) => n.id).join(', ')})`, got.length >= 2 && got.length <= 3 && got.every((n) => n.kind === 'finding'));
+  check(`the planted ones, surest first: drinks → HRV, drinks → lowest heart rate (${got.slice(0, 2).map((n) => n.id).sort().join(', ')})`,
+    got.slice(0, 2).map((n) => n.id).sort().join(',') === 'finding:sleep:drinks|hrv|worse,finding:sleep:drinks|low|worse');
   const badge = pg.locator('.tabs a[href="#ai"] .tabbadge');
   const bc = await badge.evaluate((e) => [e.textContent, getComputedStyle(e).backgroundColor, e.getBoundingClientRect().width]).catch(() => null);
-  check(`the AI tab: a red circle with the number, 3 (${bc})`, bc && bc[0] === '3' && bc[1] === 'rgb(229, 72, 77)' && bc[2] >= 16 && bc[2] <= 24);
+  check(`the AI tab: a red circle with the number of findings, ${got.length} (${bc})`, bc && bc[0] === String(got.length) && bc[1] === 'rgb(229, 72, 77)' && bc[2] >= 16 && bc[2] <= 24);
   await pg.locator('.tabs').screenshot({ path: OUT + 'inbox-badge.png' });
   // tapping it brings you to the chat, at the first new message
   await badge.click(); await pg.waitForSelector('.msg.byapp'); await pg.waitForTimeout(300);
@@ -101,26 +101,16 @@ function world(wine = false) {
   const firstTop = await pg.locator('.msg.byapp[data-new]').evaluate((e) => Math.round(e.getBoundingClientRect().top)).catch(() => null);
   check(`…at the first new message, in view (top ${firstTop} px)`, firstTop != null && firstTop >= 0 && firstTop < 300);
   check('the badge is gone once you\'re there', await pg.locator('.tabbadge').count() === 0);
-  const ask = pg.locator('.msg.byapp[data-kind="raised"]');
-  const askText = (await ask.innerText()).replace(/\n/g, ' ');
-  check(`the stretch, asked: when, how much, the question (${askText.slice(0, 140)})`, /FROM THE APP · 1\d:\d\d\s*Heart rate up 14:1\d–14:5\d\s*\+1[5-9] bpm over your usual for then, peak \d+, and nothing logged around it\. What were you doing\?/i.test(askText));
+  check('no heart-rate stretch asked in the chat', await pg.locator('.msg.byapp[data-kind="raised"]').count() === 0 && !/Heart rate (up|down)/.test(await pg.locator('.chat').innerText()));
   const fin = pg.locator('.msg.byapp[data-notice="finding:sleep:drinks|hrv|worse"]');
   const finText = (await fin.innerText()).replace(/\n/g, ' ');
   check(`a finding, in words, asking what else (${finText.slice(0, 170)})`, /New finding · sleep\s*Drinks that evening → HRV −(7|8|9|10|11)\.\d ms, on \d+ nights with it against \d+ without\. Goes with, not proof of why — anything else going on those nights\?/.test(finText));
   check(`fits the phone (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   // found by eye: the card's first class name ("app") took the app shell's full-screen height — each card 900 px tall
   const hs = await pg.locator('.msg.byapp').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-  check(`each message is its own size, not a screen tall (${hs.join(', ')} px)`, hs.length === 3 && hs.every((h) => h > 80 && h < 420));
+  check(`each message is its own size, not a screen tall (${hs.join(', ')} px)`, hs.length === got.length && hs.every((h) => h > 80 && h < 420));
   await pg.locator('.chat').screenshot({ path: OUT + 'inbox-thread.png' });
-  // answer the stretch with the first two of your usual doings (owner, 20 Oct: more than one answer)
-  const chips = ask.locator('.ib-tags button[aria-pressed]'), label = [(await chips.nth(0).innerText()).trim(), (await chips.nth(1).innerText()).trim()].join(', ');
-  await chips.nth(0).click(); await chips.nth(1).click(); await pg.waitForTimeout(100);
-  check('two picked, nothing saved before Send', await ask.locator('.ib-tags button[aria-pressed="true"]').count() === 2 && !(await store(pg)).entries.some((e) => e.kind === 'feel' && e.doing && e.at > Date.now() - 864e5 * 40 && (e.doing || []).length === 2));
-  await ask.getByRole('button', { name: 'Send 2' }).click(); await pg.waitForTimeout(300);
-  let st = await store(pg);
-  const nr = st.ai.inbox.find((x) => x.kind === 'raised'), mid = Math.round((nr.span.start + nr.span.end) / 2), feel = st.entries.find((e) => e.kind === 'feel' && e.at === mid);
-  check(`answering "${label}" saves both as what you were doing, in the middle of the stretch (${feel && feel.doing})`, !!feel && feel.doing.length === 2);
-  check('…and shows as your reply, the question gone', (await pg.locator(`.ib-reply[data-reply-to^="raised:"]`).innerText()).trim() === label && await ask.locator('.ib-tags').count() === 0);
+  let st;
   // the finding: "something else was going on" — in your words
   await fin.getByRole('button', { name: 'Something else was going on' }).click();
   await fin.locator('input').fill('those were nights out with friends'); await fin.getByRole('button', { name: 'Send' }).click(); await pg.waitForTimeout(300);
@@ -130,24 +120,21 @@ function world(wine = false) {
   // the other finding: "Not now"
   await pg.locator('.msg.byapp[data-notice="finding:sleep:drinks|low|worse"] .ib-skip').click(); await pg.waitForTimeout(200);
   await pg.locator('.chat').screenshot({ path: OUT + 'inbox-answered.png' });
-  // a reload: the same three, nothing new, no badge
+  // a reload: the same ones, nothing new, no badge
   await pg.reload(); await pg.waitForSelector('.msg.byapp'); await pg.waitForTimeout(6000);
   const after = (await store(pg)).ai.inbox;
-  check(`a reload keeps them and adds nothing (${after.length}; ${after.filter((n) => n.reply).length} answered, ${after.filter((n) => n.closed).length} closed)`, after.length === 3 && after.filter((n) => n.reply).length === 2 && after.filter((n) => n.closed).length === 1);
+  check(`a reload keeps them and adds nothing (${after.length}; ${after.filter((n) => n.reply).length} answered, ${after.filter((n) => n.closed).length} closed)`, after.length === got.length && after.filter((n) => n.reply).length === 1 && after.filter((n) => n.closed).length === 1);
   await pg.goto(APP + '#today'); await pg.waitForSelector('#feel');
   check('no badge once read', await pg.locator('.tabbadge').count() === 0);
-  // the Heart page now explains the stretch with the answer
-  await pg.goto(APP + '#insights/heart'); await pg.waitForSelector('.hp-raised-row', { timeout: 15000 }).catch(() => {});
-  const row = pg.locator('.hp-raised-row').filter({ hasText: /14:1\d–14:5\d/ });
-  check(`the Heart page: the stretch now says "you said: ${label.toLowerCase()}" (${(await row.innerText().catch(() => '')).replace(/\n/g, ' ')})`, (await row.getAttribute('data-explained').catch(() => null)) === 'true' && new RegExp(`you said: ${label}`, 'i').test(await row.innerText().catch(() => '')));
-  // ---- the next morning: the Mind page's finding, held back yesterday by the cap
+  // ---- the next morning: the Mind page's planted finding is in by now (today, or held back yesterday by the cap)
   await pg.clock.setSystemTime(new Date('2026-10-16T10:00:00')); await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
-  await waitInbox(pg, 4);
-  const day2 = ((await store(pg)).ai.inbox ?? []).slice(3);
-  const mind = day2.find((n) => n.id === 'finding:mind:drinks|mood|worse');
-  check(`next day: the Mind page's planted finding arrives (${day2.map((n) => n.id).join(', ')})`, !!mind && day2.length <= 3 && day2.every((n) => n.kind === 'finding'));
+  await pg.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '{}').ai?.findingsDay === '2026-10-16', KEY, { timeout: 25000 }).catch(() => {});
+  await pg.waitForTimeout(1500);
+  const all = (await store(pg)).ai.inbox ?? [], day2 = all.slice(got.length);
+  const mind = all.find((n) => n.id === 'finding:mind:drinks|mood|worse');
+  check(`by the next day: the Mind page's planted finding is in (${all.map((n) => n.id).join(', ')})`, !!mind && day2.length <= 3 && all.every((n) => n.kind === 'finding'));
   check(`…in its words (${mind && mind.title} · ${mind && mind.text.slice(0, 120)})`, mind && mind.title === 'New finding · mind' && /^Drinks the evening before → mood that day −(1|2|3)\.\d points, on \d+ days with it against \d+ without\./.test(mind.text));
-  check(`…and the badge counts them (${await badge.textContent().catch(() => null)})`, (await badge.textContent().catch(() => null)) === String(day2.length));
+  check(`…and the badge counts the new ones (${await badge.textContent().catch(() => null)})`, day2.length ? (await badge.textContent().catch(() => null)) === String(day2.length) : await badge.count() === 0);
   await ctx.close();
 
   // ---- another month: a wine morning at 09:30
@@ -159,7 +146,8 @@ function world(wine = false) {
   await pg.waitForFunction((k) => JSON.parse(localStorage.getItem(k) || '{}').ai?.findingsDay === '2026-10-15', KEY, { timeout: 15000 }).catch(() => {});
   check(`a band worn 20 days: the day's grids are still read (findingsDay ${(await store(pg)).ai?.findingsDay})`, (await store(pg)).ai?.findingsDay === '2026-10-15');
   check(`…in words (${low && low.title} · ${low && low.text})`, low && low.title === 'A rough night for your body' && low.text === 'HRV and resting heart rate both well off your usual. What happened yesterday?');
-  await pg.locator('.tabs a[href="#ai"] .tabbadge').click(); await pg.waitForSelector('.msg.byapp[data-kind="readiness"]');
+  check('…without a red dot on the AI tab: it\'s a question, not a finding', await pg.locator('.tabbadge').count() === 0);
+  await pg.goto(APP + '#ai'); await pg.waitForSelector('.msg.byapp[data-kind="readiness"]');
   const card = pg.locator('.msg.byapp[data-kind="readiness"]');
   check('…with your last-night tags to tap, and a way to log what wasn\'t', await card.getByRole('button', { name: 'out with friends' }).count() === 1 && await card.getByRole('button', { name: 'with gf' }).count() === 1 && await card.locator('a[href="#log"]').count() === 1);
   await card.screenshot({ path: OUT + 'inbox-readiness.png' });

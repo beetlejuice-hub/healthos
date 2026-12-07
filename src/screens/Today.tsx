@@ -11,7 +11,6 @@ import { PatternAsk } from "../components/PatternAsk";
 import { useJournalReader } from "./Journal";
 import { SuspectAsk } from "../components/SuspectAsk";
 import { useAutoThreads } from "../components/useAutoThreads";
-import { HeartAsk } from "../components/HeartAsk";
 import { FoodGapAsk } from "../components/FoodGapAsk";
 import { SmokeAsk } from "../components/SmokeAsk";
 import { GuardBox } from "../components/GuardBox";
@@ -194,7 +193,6 @@ export function Today() {
     { key: "suspect", name: "last night", node: <SuspectAsk now={now} /> },
     // PLAN 236: a run of low days and the one thing out of the usual on each of them — "notice that?"
     { key: "pattern", name: "a pattern", node: <PatternAsk now={now} /> },
-    { key: "heart", name: "your heart", node: <HeartAsk now={now} /> },
     { key: "catchup", name: "yesterday", node: <CatchUp now={now} /> },
     { key: "foodgap", name: "how you ate", node: <FoodGapAsk now={now} /> },
     { key: "smoke", name: "cigarettes", node: <SmokeAsk now={now} /> },

@@ -390,10 +390,17 @@ export function useAiAuto(userId: string | undefined) {
   }, [on]);
 }
 
-/** Unread unprompted messages, for the tab dot: the AI's, and the app's still waiting for you (PLAN 102). */
+/**
+ * The tab dot: only something new the AI found or researched about you (owner, 6 Dec: "only add the red dot to ai when
+ * there's new research or finding about me made by ai") — the deep dive, its own research, a new study or an experiment's
+ * verdict in the chat, a new finding, the week or month read. Questions (a low morning) wait in the tab without one.
+ */
 export function useAiUnread() {
   const ai = useStore((s) => s.ai);
-  return (ai.dive && !ai.dive.seen ? 1 : 0) + ai.chat.filter((m) => m.unprompted && m.at > ai.seenAt).length + (ai.inbox ?? []).filter((n) => n.at > ai.seenAt && !n.reply && !n.closed).length + (ai.reviews ?? []).filter((r) => r.at > ai.seenAt).length;
+  return (ai.dive && !ai.dive.seen ? 1 : 0) + ai.chat.filter((m) => m.unprompted && m.at > ai.seenAt).length
+    + (ai.inbox ?? []).filter((n) => n.kind === "finding" && n.at > ai.seenAt && !n.reply && !n.closed).length
+    + (ai.researched ?? []).filter((r) => !r.seen && r.at > ai.seenAt).length
+    + (ai.reviews ?? []).filter((r) => r.at > ai.seenAt).length;
 }
 
 /* ------------------------------------------------------------------ Today: the morning read */
@@ -563,7 +570,8 @@ export function AiScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
   const end = useRef<HTMLDivElement | null>(null);
-  const inbox = ai.inbox ?? [], reviews = ai.reviews ?? [], now = Date.now();
+  // heart-rate asks are gone (owner, 6 Dec): old ones aren't shown either
+  const inbox = useMemo(() => (ai.inbox ?? []).filter((n) => n.kind !== "raised"), [ai.inbox]), reviews = ai.reviews ?? [], now = Date.now();
   useEffect(() => { act.setAi({ seenAt: Date.now() }); }, [ai.chat.length, inbox.length, reviews.length]);
   // opened from the badge: start at the first new message, not the bottom (later ones scroll to the end as they come)
   const [since] = useState(() => getState().ai.seenAt), landed = useRef(false);
@@ -642,7 +650,7 @@ export function AiScreen() {
         {/* reform A2 (owner, 29 Oct: Yes to "One line: “Ask about anything you log.” The rest behind a small ?") */}
         {thread.length === 0 && <div className="note ai-intro">
           <p>Ask about anything you log. <button type="button" className="ai-q" aria-expanded={about} aria-label="What the AI sees and when it writes" onClick={() => setAbout((v) => !v)}>?</button></p>
-          {about && <p>I see your numbers, patterns, stack and About me. The morning read and your day read back are on Today — ask me about them here. I only write here myself with something new: a heart-rate stretch the app can't explain, a new finding to comment on, your week and month.</p>}
+          {about && <p>I see your numbers, patterns, stack and About me. The morning read and your day read back are on Today — ask me about them here. I only write here myself with something new: a new finding to comment on, research, your week and month.</p>}
         </div>}
         {current.map((g) => <Fragment key={g.day}>{g.items.map((x) => render(x, index.get(x.key)!))}</Fragment>)}
         {busy > 0 && <div className="msg assistant typing">…</div>}
