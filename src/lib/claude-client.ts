@@ -42,7 +42,14 @@ export async function sendClaudeSnap(): Promise<void> {
     const items = await loadWorkedOn();
     if (items) worked = workedOnSection(items, localDay(Date.now()));
   } catch { /* no Tempo: the rest still goes */ }
-  await api("snap", { context: `${contextNow(st, Date.now(), { slim: false, todaySoFar: true })}${worked ? `\n\n${worked}` : ""}`, notes });
+  // PLAN 259: what the app found lately, for the next read to carry
+  let news = "";
+  try {
+    const { feedOf, whatsNew } = await import("./feed");
+    const now = Date.now();
+    news = whatsNew(feedOf({ posts: [], researched: st.ai.researched ?? [], inbox: st.ai.inbox ?? [], experiments: st.ai.experiments, seen: [], now }), now);
+  } catch { /* the rest still goes */ }
+  await api("snap", { context: `${contextNow(st, Date.now(), { slim: false, todaySoFar: true })}${worked ? `\n\n${worked}` : ""}${news ? `\n\n${news}` : ""}`, notes });
   set({ at: Date.now() });
 }
 

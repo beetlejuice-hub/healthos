@@ -78,9 +78,9 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.goto(APP);
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
-  await pg.waitForTimeout(400);
-  check(`Today: the plan lives here now — bring Tempo over, once (${(await pg.locator('.yd-empty').innerText().catch(() => '')).trim()})`, /bring Tempo over in Settings/.test(await pg.locator('.yd-empty').innerText().catch(() => '')));
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
+  await pg.goto(APP + '#plan'); await pg.waitForTimeout(400);
+  check(`Plan: the plan lives here now — bring Tempo over, once (${(await pg.locator('.bp-empty').innerText().catch(() => '')).trim()})`, /bring Tempo over in Settings/.test(await pg.locator('.bp-empty').innerText().catch(() => '')));
   check('no "Connect Tempo" anywhere', await pg.getByText(/Connect Tempo/i).count() === 0);
 
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
@@ -100,15 +100,15 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.screenshot({ path: OUT + 'tempomove-settings.png' });
 
   // the day now reads and writes HealthOS
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.dcard'); await pg.waitForTimeout(500);
-  const next = pg.getByRole('region', { name: 'Start next' });
-  check(`Today reads the plan from HealthOS: Deep work next (${(await next.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60)})`, await next.locator('.tt-title').innerText().catch(() => '') === 'Deep work');
+  await pg.goto(APP + '#plan'); await pg.waitForSelector('.bp-now'); await pg.waitForTimeout(500);
+  const next = pg.locator('.bp-now');
+  check(`Plan reads the day from HealthOS: Deep work next (${(await next.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60)})`, /Deep work/.test(await next.innerText().catch(() => '')));
   await next.getByRole('button', { name: /^Start/ }).first().click(); await pg.waitForTimeout(600);
   const deep = home.items.find((x) => x.id === 'deep'), open = home.intervals.filter((x) => !x.ended_at);
   check(`Start writes HealthOS: Deep work running, its stretch open there (${deep.state}, ${open.map((x) => x.item_id)})`, deep.state === 'running' && open.length === 1 && open[0].item_id === 'deep' && open[0].user_id === 'u-test');
   check(`Tempo not asked again after the move (${tempoAfter} requests)`, tempoAfter === 0);
 
-  await pg.reload(); await pg.waitForSelector('.dcard'); await pg.waitForTimeout(500);
+  await pg.reload(); await pg.waitForSelector('nav.tabs'); await pg.waitForTimeout(500);
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   check('after a reload: still lives here, nothing to bring', /lives here/.test(await pg.locator('#tempo h3').innerText()) && await pg.locator('#tempo').getByLabel('Tempo email').count() === 0 && tempoAfter === 0);
 

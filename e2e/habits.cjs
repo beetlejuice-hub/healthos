@@ -52,7 +52,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await pg.goto(APP + '#today');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');
   check('not connected: no habits card', await pg.locator('#habits').count() === 0);
   await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');

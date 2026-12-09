@@ -1,0 +1,76 @@
+/**
+ * The Plan page's day (PLAN 258; owner, 9 Dec: "add a page before today, that only has the day as a calendar and all the
+ * habits, tasks i have lined up. ill do time blocking mostly so the specifics go into the block … keep it simple so i can
+ * follow easily and wont give up on it. and so i can focus on one thing at a time"). Pure: what's on now, the column's
+ * hours, each block's place in it, and the tray of what's lined up without a time.
+ */
+import { lanesOf } from "./daycal";
+import type { TempoItem } from "./tempoday";
+
+/** Pixels per minute on the column: an hour is 64 px, so a 15-minute block still holds its name. */
+export const PX = 64 / 60;
+
+/** Blocks on the column: tasks and breaks with a time, not skipped. */
+export const onColumn = (items: TempoItem[]) => items.filter((i) => i.start != null && i.state !== "skipped" && i.kind !== "buffer");
+
+/** The column's hours: the day's set start to its plan end, stretched to hold every block and now, on whole hours. */
+export function hoursOf(items: TempoItem[], dayStartMin: number, planEndMin: number, nowMin: number | null): { from: number; to: number } {
+  let a = dayStartMin, z = Math.max(planEndMin, dayStartMin + 60);
+  for (const i of onColumn(items)) { a = Math.min(a, i.start!); z = Math.max(z, i.start! + i.dur); }
+  if (nowMin != null) { a = Math.min(a, nowMin); z = Math.max(z, nowMin + 30); }
+  return { from: Math.max(0, Math.floor(a / 60) * 60), to: Math.min(24 * 60, Math.ceil(z / 60) * 60) };
+}
+
+export type Laid = { item: TempoItem; top: number; height: number; lane: number; lanes: number };
+/** Each block's top and height in px from the column's first hour; overlaps side by side; an alongside block keeps its own lane. */
+export function layOut(items: TempoItem[], from: number): Laid[] {
+  const spans = onColumn(items).map((b) => ({ b, a: b.start!, z: b.start! + Math.max(5, b.dur) }));
+  return lanesOf(spans).map((p) => ({ item: p.b, top: (p.a - from) * PX, height: Math.max(22, (p.z - p.a) * PX - 2), lane: p.lane, lanes: p.lanes }));
+}
+
+/** A tap at `y` px down the column → minutes of the day, on the 5 minutes. */
+export const minAt = (y: number, from: number) => Math.round((from + y / PX) / 5) * 5;
+
+export type NowCard =
+  | { k: "running"; item: TempoItem }
+  | { k: "due"; item: TempoItem; late: number } // its time came and it hasn't started
+  | { k: "next"; item: TempoItem; inMin: number }
+  | { k: "free" }; // nothing left with a time
+
+/** The one thing the Now card holds: what's running, else what's due, else what's next. */
+export function nowCard(items: TempoItem[], nowMin: number): NowCard {
+  const run = items.find((i) => i.state === "running" && !i.alongside) ?? items.find((i) => i.state === "running");
+  if (run) return { k: "running", item: run };
+  const planned = items.filter((i) => i.state === "planned" && i.start != null && i.kind === "task" && !i.alongside).sort((a, b) => a.start! - b.start!);
+  // due: started within its own time, or up to 15 min after it ended (later than that it's missed, in the tray)
+  const due = planned.find((i) => i.start! <= nowMin && nowMin < i.start! + Math.max(i.dur, 15));
+  if (due) return { k: "due", item: due, late: nowMin - due.start! };
+  const next = planned.find((i) => i.start! > nowMin);
+  return next ? { k: "next", item: next, inMin: next.start! - nowMin } : { k: "free" };
+}
+
+export type Tray = { item: TempoItem; why: "no time" | "missed" | "earlier" | "habit" };
+/**
+ * What's lined up without a time: today's tasks with no set time and earlier days' waiting ones, habits not yet placed,
+ * today's blocks whose time went by without a start, and earlier days' leftovers. Each once; habits first.
+ */
+export function trayOf(items: TempoItem[], waiting: TempoItem[], left: TempoItem[], nowMin: number): Tray[] {
+  const out: Tray[] = [], seen = new Set<string>();
+  const add = (item: TempoItem, why: Tray["why"]) => { if (!seen.has(item.id)) { seen.add(item.id); out.push({ item, why }); } };
+  const open = (i: TempoItem) => i.state === "planned" && i.kind === "task";
+  for (const i of items) if (open(i) && i.start == null && i.recurrenceId) add(i, "habit");
+  for (const i of items) if (open(i) && i.start == null) add(i, "no time");
+  for (const i of waiting) if (open(i)) add(i, "no time");
+  for (const i of items) if (open(i) && i.start != null && !i.alongside && i.start + Math.max(i.dur, 15) <= nowMin) add(i, "missed");
+  for (const i of left) if (open(i)) add(i, "earlier");
+  return out;
+}
+
+/** Habits today: placed or not, how many are done. */
+export function habitCount(items: TempoItem[]): { done: number; all: number } {
+  const h = items.filter((i) => i.recurrenceId && i.state !== "skipped");
+  return { done: h.filter((i) => i.state === "done").length, all: h.length };
+}
+
+/** "25 min", "1 h 5", "in 3 h". */
+export const short = (m: number) => { const n = Math.max(0, Math.round(m)); return n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60}` : ""}`; };

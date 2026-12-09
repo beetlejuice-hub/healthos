@@ -40,7 +40,7 @@ const { sampleBand, routeBand } = require('./tools/sampleband.cjs');
   // PLAN 235: your day (now, the arch) is the first card; the brief comes right after it
   // PLAN 237: the log row sits right under your day, then the brief
   const after = (a, b) => pg.evaluate(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; }, [a, b]);
-  check('08:00: the day, the numbers, the check-in, then For you — the brief\'s rows first', await after('.t3-day', '.t3-sofar') && await after('.t3-sofar', '#feel') && await after('#feel', '.fy .brief') && await pg.locator('.fy-item[data-current][data-key="brief"]').count() === 1);
+  check('08:00: the read, the numbers, the check-in, then For you — the brief\'s rows first', await after('.brf', '.t3-sofar') && await after('.t3-sofar', '#feel') && await after('#feel', '.fy .brief') && await pg.locator('.fy-item[data-current][data-key="brief"]').count() === 1);
   const body = (await pg.locator('.fy-item[data-key="lastnight"] .t2-body').textContent().catch(() => '')).replace(/\s+/g, ' ');
   check(`…no reading lines in it: last night is the numbers, the card after it (${say} · ${body.slice(0, 80)})`, say === '' && /bpm/.test(body));
   const rows = await brief.locator('.brief-row').evaluateAll((els) => els.map((e) => e.dataset.row));

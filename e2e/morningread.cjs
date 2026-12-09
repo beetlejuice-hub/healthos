@@ -115,7 +115,7 @@ const READ = { greeting: 'Morning! 7 h last night — a better start.', items: [
   check(`then the tracking one, which says it comes back in new words (${await qc.locator('.why').innerText().catch(() => '')})`, /^Tracking/i.test(await qc.locator('h3').innerText()) && /comes back now and then, in new words/.test(await qc.locator('.why').innerText()) && await qc.getByRole('button', { name: 'Stop asking this' }).count() === 1);
   const tr = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.daily.map((q) => q.key), KEY);
   check(`what's tracked is remembered by its key (${tr.join()})`, tr.includes('social_battery') && !tr.includes('glycine'));
-  const badge = async () => (await pg.locator('nav.tabs a[href="#ai"] .tabbadge').textContent().catch(() => '')) || '0';
+  const badge = async () => (await pg.locator('nav.tabs a[href="#insights"] .tabbadge').textContent().catch(() => '')) || '0';
   check(`the AI tab's number says there's a message (${await badge()})`, await badge() === '1');
   await pg.reload(); await pg.waitForSelector('section.morning', { state: 'attached' }); await pg.waitForTimeout(800); // read and put away: under "Done today"
   check('a reload doesn\'t write it again', calls.filter((x) => x.task === 'digest').length === 1);
@@ -136,7 +136,7 @@ const READ = { greeting: 'Morning! 7 h last night — a better start.', items: [
   check(`the news is there once, with its source as a link (${(await news.innerText().catch(() => '')).replace(/\s+/g, ' ')})`, await news.count() === 1
     && /📰 Creatine and sleep loss A 2026 trial/.test((await news.innerText()).replace(/\s+/g, ' ')) && await news.locator('a.msg-src').getAttribute('href') === 'https://example.org/cr');
   await news.screenshot({ path: OUT + 'news-message.png' });
-  check('opening the chat clears the number', await pg.locator('nav.tabs a[href="#ai"] .tabbadge').count() === 0);
+  check('opening the chat clears the number', await pg.locator('nav.tabs a[href="#insights"] .tabbadge').count() === 0);
 
   // the next morning, before today's read is written: yesterday's read and its questions are gone (PLAN 155–156; owner,
   // 21 Oct: "if i get them at yesterday morning, it should not be there/ or the same at next morning")

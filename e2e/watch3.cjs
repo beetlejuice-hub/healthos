@@ -50,10 +50,10 @@ function world() {
 
   // 15:10: energy 3 → your own fix
   let { ctx, pg, st } = await open(T('2026-10-29', '15:10'), [low]);
-  const first = (await fyKeys(pg)).filter((k) => k !== 'brief')[0]; await forYou(pg, 'watchoffer'); // PLAN 248: after the brief
+  const first = await pg.locator('.brf .watchoffer').count(); // PLAN 259: on the read card at the top of Today
   const offer = pg.locator('.watchoffer');
   const txt = (await offer.innerText().catch(() => '')).replace(/\s+/g, ' ');
-  check(`For you leads with it (${first})`, first === 'watchoffer');
+  check(`the read on top of Today carries it (${first})`, first === 1);
   check(`energy 3: your note, your data, the study, a walk (${txt.slice(0, 260)})`, /^ENERGY 3 you said it helps “?i feel better after a walk”? Your data: after 6 walks, energy at your next check-in was \+1\.5 against the one before CLEAR Studies: A 10-minute walk lifts energy for about an hour SOME Ekkekakis 2008 ↗ Start a walk Not now 30 minutes after, it asks “Better than before the walk\?”/i.test(txt));
   check('the same note isn\'t offered again as a plain tip', await pg.locator('.tipask').count() === 0);
   await pg.locator('.fy').screenshot({ path: OUT + 'watch3-offer.png' });
@@ -73,7 +73,7 @@ function world() {
   check('control: energy 6 → no offer', await pg.locator('.watchoffer').count() === 0);
   await ctx.close();
   ({ ctx, pg, st } = await open(T('2026-10-29', '15:10'), [low]));
-  await forYou(pg, 'watchoffer'); await pg.locator('.watchoffer').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(200);
+  await pg.locator('.watchoffer').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(200);
   check('"Not now" puts it away', await pg.locator('.watchoffer').count() === 0 && (await st()).entries.some((e) => e.key === 'watchtry:wk' && e.answer === 'not now'));
 
   // what a finished watch showed

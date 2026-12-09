@@ -21,7 +21,7 @@ import { cadencePairs, recoveryOf, type CadPair } from "../src/lib/cadence";
 import { keepSamples, readPostWhy, type HealthSample } from "../src/lib/healthimport";
 import { POINTS, summarize, thin, type Pt } from "../src/lib/placepoints";
 import { widgetLines, widgetView, type WidgetSnap } from "../src/lib/widget";
-import { bandSince, lastNightIn, mcpAnswer, NIGHT_WAIT_UNTIL, mcpPost, plainLine, pushes, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
+import { bandSince, lastNightIn, mcpAnswer, NIGHT_WAIT_UNTIL, mcpPost, pushBody, pushes, type Ask, type McpSnap, type Post } from "../src/lib/mcp";
 import { BRIDGE } from "../src/lib/ai/bridge";
 import type { Places } from "../src/lib/timeline";
 
@@ -412,11 +412,11 @@ export class BandHub {
         if (!post || (noNight && post.kind === "morning")) continue; // last night isn't in: the read waits (mcpAnswer says so)
         await this.storage.put("claude:posts", [...((await this.storage.get<Post[]>("claude:posts")) ?? []), post].slice(-60));
         if (post.askId) await this.storage.put("claude:asks", asks.map((x) => (x.id === post.askId ? { ...x, done: this.now() } : x)));
-        // an answer or an important one pings the phone (PLAN 250: "if it's important send it to me to first page")
+        // an answer, a read or an important one pings the phone (PLAN 250: "if it's important send it to me to first page"; PLAN 259 the reads)
         const user = pushes(post) ? await this.storage.get<string>("user") : null;
         if (user && this.env.PUSH) {
           const hub = this.env.PUSH.get(this.env.PUSH.idFromName(user));
-          await hub.fetch(new Request("https://push/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: post.title, body: plainLine(post.text), url: "/#today", tag: `claude-${post.kind}` }) })).catch(() => null);
+          await hub.fetch(new Request("https://push/alert", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: post.title, body: pushBody(post), url: "/#today", tag: `claude-${post.kind}` }) })).catch(() => null);
         }
       }
       const out = msgs.map((m) => mcpAnswer((m ?? {}) as Record<string, unknown>, snap, this.now())).filter((a) => a != null);

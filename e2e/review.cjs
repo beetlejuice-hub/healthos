@@ -65,7 +65,7 @@ const ANSWERS = {
   const asked = calls.filter((c) => c.task === 'review');
   check(`Monday 09:00: the week just gone asked for once (${asked.map((c) => `${c.kind} ${c.from}–${c.to}`).join(', ')})`, asked.length === 1 && asked[0].kind === 'week' && asked[0].from === '2026-10-12' && asked[0].to === '2026-10-18');
   check('the AI gets the app\'s numbers for the week', /## The week 12 Oct–18 Oct, as the app measured it/.test(asked[0]?.context ?? '') && /\[mood\] Mood: 7\.\d\/10 \(usual 6\.\d\), higher than usual — the better way/.test(asked[0]?.context ?? ''));
-  check(`the AI tab's red number counts it (${await pg.locator('nav.tabs a[href="#ai"] .tabbadge').textContent().catch(() => '')})`, Number(await pg.locator('nav.tabs a[href="#ai"] .tabbadge').textContent().catch(() => '0')) >= 1);
+  check(`the AI tab's red number counts it (${await pg.locator('nav.tabs a[href="#insights"] .tabbadge').textContent().catch(() => '')})`, Number(await pg.locator('nav.tabs a[href="#insights"] .tabbadge').textContent().catch(() => '0')) >= 1);
   await pg.goto(APP + '#ai'); await pg.waitForSelector('.msg.review');
   const card = pg.locator('.msg.review');
   const txt = (await card.innerText()).replace(/\s+/g, ' ');

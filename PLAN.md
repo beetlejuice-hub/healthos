@@ -4890,3 +4890,37 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    rests until its reset and the same job goes straight to the next; the API answers only when all are out. The installer
    doesn't touch accounts.json; no file = one account, as before. `bridge.py check` lists each account's sign-in.
    Tested with a fake `claude` (limit on main → third answers, main skipped while resting, back after its reset).
+
+258. [x] **A Plan page before Today; AI folded into Insights** (owner, 9 Dec: "i dont really use the healthos calendar and
+   task tracker. i think its too crowded, sometimes feel laggy … merge the ai tab to insigths, add a button. and add a
+   page before today, that only has the day as a calendar and all the habits, tasks i have lined up. ill do time blocking
+   mostly so the specifics go into the block … keep it simple … so i can focus on one thing at a time"). Plan is the
+   first tab (screens/Blocks.tsx, lib/blocks.ts): Now — the one block that's on, due or next, its notes and steps, Start /
+   Done / Break / Focus (Focus is only that block and its timer); Lined up — habits not placed, tasks with no time,
+   missed and earlier ones, tap one then "Next free" or a time on the day; the day — one column of blocks, tap a block
+   to open it, tap free time for a new block there, hold and drag to move. ‹ › walk the days, #plan/<day> opens one.
+   Everything writes Tempo's tables, as before. Today loses the day calendar, the suspect and pattern asks and Claude's
+   separate card for one line — what's on now, a tap opens Plan (the watch offer, AI questions and settle moved into the
+   read, 259). What
+   the calendar did in the background (morning placing, block timers, reminder pushes) runs app-wide
+   (components/useDayKeeper). The AI tab is gone from the bar: Insights has "Ask AI" with the unread count; #ai has
+   "‹ Insights". e2e: blocks.
+
+259. [x] **The read on top of Today: what's new, in plain words, with its number drawn** (owner, 9 Dec: "put more effort
+   into mornign and nightread. like if something happens, new research found, something that i sohuld try, new protocol,
+   new finding from my data, the app should send it to me, in clear text, maybe a visual. i shouldnt go to insights or
+   lab page really oftne"). One card (components/TheRead.tsx) leads Today. Morning: last night's sleep, HRV and resting
+   HR against the two weeks before, the week drawn, the read (Claude's or the app's), New for you, the first three
+   blocks. Evening: the read, how the day went (blocks done, food in kcal and protein — "nothing logged", never 0 kcal —
+   training, steps), New for you, tomorrow's first block (a tap plans it). Midday: only New for you, and nothing when
+   there's nothing. New for you (lib/feed.ts) gathers the last two weeks not yet put away: Claude's new items, the app's
+   own research (a protocol → "Try it · N days" starts the experiment), findings from the data (Answer → AI), experiment
+   results. Each says what it is, who found it, how sure, links the source, and draws two weeks of the number it's about
+   (sleep, HRV, resting HR, steps, kcal, protein; gaps where nothing was logged). Got it puts it away for good. Claude:
+   healthos_post takes items [{type finding|research|try|protocol, title, text, link, evidence, metric}] (validated,
+   up to 6), the snapshot lists "What's new since the last read" so it isn't said twice, and the morning and evening
+   reads now push to the phone ("Slept 7:32 · 2 new: …"). The asks that were scattered over Today live in the read too:
+   "Nearly sure? X → Y" (settle: how far along, how many more days would settle it) is a New for you item, a watch offer
+   and one quick AI question at a time sit under the read. The morning read keeps its timing — it stays till noon (or 2 h
+   after a late one), then a line "Read today: morning read ›" brings it back — and last night's read shows again under
+   the next morning's until it's been seen. e2e: theread (the old today/day/spot/suspect/patternask suites retired).

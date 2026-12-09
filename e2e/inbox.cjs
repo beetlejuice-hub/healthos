@@ -91,12 +91,12 @@ function world(wine = false) {
   check(`findings only, within the cap, no heart-rate ask (${got.map((n) => n.id).join(', ')})`, got.length >= 2 && got.length <= 3 && got.every((n) => n.kind === 'finding'));
   check(`the planted ones, surest first: drinks → HRV, drinks → lowest heart rate (${got.slice(0, 2).map((n) => n.id).sort().join(', ')})`,
     got.slice(0, 2).map((n) => n.id).sort().join(',') === 'finding:sleep:drinks|hrv|worse,finding:sleep:drinks|low|worse');
-  const badge = pg.locator('.tabs a[href="#ai"] .tabbadge');
+  const badge = pg.locator('.tabs a[href="#insights"] .tabbadge');
   const bc = await badge.evaluate((e) => [e.textContent, getComputedStyle(e).backgroundColor, e.getBoundingClientRect().width]).catch(() => null);
-  check(`the AI tab: a red circle with the number of findings, ${got.length} (${bc})`, bc && bc[0] === String(got.length) && bc[1] === 'rgb(229, 72, 77)' && bc[2] >= 16 && bc[2] <= 24);
+  check(`the Insights tab (AI lives there now): a red circle with the number of findings, ${got.length} (${bc})`, bc && bc[0] === String(got.length) && bc[1] === 'rgb(229, 72, 77)' && bc[2] >= 16 && bc[2] <= 24);
   await pg.locator('.tabs').screenshot({ path: OUT + 'inbox-badge.png' });
-  // tapping it brings you to the chat, at the first new message
-  await badge.click(); await pg.waitForSelector('.msg.byapp'); await pg.waitForTimeout(300);
+  // tapping it, then Ask AI, brings you to the chat, at the first new message (PLAN 258: AI folded into Insights)
+  await badge.click(); await pg.locator('.ins-ai').click(); await pg.waitForSelector('.msg.byapp'); await pg.waitForTimeout(300);
   check(`a tap on it opens the chat (${await pg.evaluate(() => location.hash)})`, await pg.evaluate(() => location.hash) === '#ai');
   const firstTop = await pg.locator('.msg.byapp[data-new]').evaluate((e) => Math.round(e.getBoundingClientRect().top)).catch(() => null);
   check(`…at the first new message, in view (top ${firstTop} px)`, firstTop != null && firstTop >= 0 && firstTop < 300);

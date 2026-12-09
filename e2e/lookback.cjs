@@ -54,7 +54,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   pg.on('dialog', (d) => d.accept());
   await pg.goto(APP);
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('.dcard');
+  await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
 
   // without Tempo connected there's no look-back at all
   await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(800);

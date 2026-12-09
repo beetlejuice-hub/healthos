@@ -13,15 +13,17 @@ import { useScoutUnseen } from "./components/Scout";
 import { AiScreen, useAiAuto, useAiUnread } from "./components/Ai";
 import { useInbox } from "./components/useInbox";
 import { useEnergyGoal } from "./components/useEnergy";
+import { useDayKeeper } from "./components/useDayKeeper";
+import { useNow } from "./screens/Today";
 import { startBand } from "./lib/band-client";
 import { startUsage } from "./lib/usage-client";
 import { startHealth } from "./lib/health-client";
 
 // each screen's file asked for once — the one in the address bar from the start, beside signing in — and kept when it comes
-type Loads = { log: typeof import("./screens/Log"); workout: typeof import("./screens/Workout"); insights: typeof import("./screens/Insights"); settings: typeof import("./screens/Settings"); dev: typeof import("./screens/Dev") };
+type Loads = { log: typeof import("./screens/Log"); workout: typeof import("./screens/Workout"); insights: typeof import("./screens/Insights"); plan: typeof import("./screens/Blocks"); settings: typeof import("./screens/Settings"); dev: typeof import("./screens/Dev") };
 const IMPORTS: { [K in keyof Loads]: () => Promise<Loads[K]> } = {
   log: () => import("./screens/Log"), workout: () => import("./screens/Workout"), insights: () => import("./screens/Insights"),
-  settings: () => import("./screens/Settings"), dev: () => import("./screens/Dev"),
+  plan: () => import("./screens/Blocks"), settings: () => import("./screens/Settings"), dev: () => import("./screens/Dev"),
 };
 const got: Partial<Loads> = {}, asked: Partial<Record<keyof Loads, Promise<unknown>>> = {};
 function load<K extends keyof Loads>(k: K): Promise<Loads[K]> {
@@ -56,6 +58,7 @@ function screen<K extends keyof Loads, P extends object>(k: K, pick: (m: Loads[K
 const Log = screen("log", (m) => m.Log);
 const WorkoutScreen = screen("workout", (m) => m.WorkoutScreen);
 const Insights = screen("insights", (m) => m.Insights);
+const PlanScreen = screen("plan", (m) => m.PlanScreen);
 const Settings = screen("settings", (m) => m.Settings);
 const Dev = screen("dev", (m) => m.Dev);
 /** A screen that still won't load (offline, or the new app's file missing too): a line and Try again, never a blank page. */
@@ -84,6 +87,7 @@ export function App() {
   useAiAuto(auth.session?.user.id);
   useInbox();
   useEnergyGoal();
+  useDayKeeper(useNow(60_000));
   const [route, setRoute] = useState<Route>(() => readRoute()[0]);
   useEffect(fetchTheRest, []);
   useEffect(() => {
@@ -113,9 +117,10 @@ export function App() {
   if (location.pathname.replace(/\/$/, "") === "/now") return <NowScreen />;
 
   return (
-    <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route}`}>
+    <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route === "plan" ? "today r-plan" : route}`}>
       <main className="screen">
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
+        {route === "plan" && <PlanScreen />}
         {(route === "today" || route === "day") && <Today />}
         {route === "journal" && <Journal />}
         {route === "log" && <Log />}
@@ -128,14 +133,14 @@ export function App() {
       </main>
       <UndoToast />
       <nav className="tabs" aria-label="Screens">
-        {/* PLAN 235 (owner: "i dont like that we have 2 today pages"): one Today again, Day's parts inside it */}
-        {(["today", "log", "workout", "insights", "ai"] as const).map((r) => (
-          <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
+        {/* PLAN 258 (owner, 9 Dec: "add a page before today … merge the ai tab to insigths, add a button"): Plan first; AI is a
+            button in Insights' header, its unread count on the Insights tab */}
+        {(["plan", "today", "log", "workout", "insights"] as const).map((r) => (
+          <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") || (r === "insights" && route === "ai") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
             <i />
-            {r === "ai" ? "AI" : r[0].toUpperCase() + r.slice(1)}
-            {r === "insights" && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
-            {/* owner, 15 Oct: "a red circle w a number on it like how many new messages and i can click on it, it brings me to the chat page" */}
-            {r === "ai" && aiUnread > 0 && route !== "ai" && <b className="tabbadge" aria-label={`${aiUnread} new message${aiUnread > 1 ? "s" : ""}`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
+            {r[0].toUpperCase() + r.slice(1)}
+            {r === "insights" && aiUnread > 0 && route !== "ai" && <b className="tabbadge" aria-label={`${aiUnread} new from AI`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
+            {r === "insights" && !aiUnread && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
           </a>
         ))}
       </nav>

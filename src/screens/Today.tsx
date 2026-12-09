@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { dayScore, weakest, type DayScore } from "../lib/dayscore";
 import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
-import { SettleAsk } from "../components/SettleAsk";
-import { ClaudeToday } from "../components/FromClaude";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
-import { YourDay } from "../components/YourDay";
-import { PatternAsk } from "../components/PatternAsk";
+import { PlanLine } from "../components/PlanLine";
+import { TheRead } from "../components/TheRead";
 import { useJournalReader } from "./Journal";
-import { SuspectAsk } from "../components/SuspectAsk";
 import { useAutoThreads } from "../components/useAutoThreads";
 import { FoodGapAsk } from "../components/FoodGapAsk";
 import { SmokeAsk } from "../components/SmokeAsk";
@@ -19,14 +16,12 @@ import { act, offerUndo, useStore } from "../lib/store";
 import { DRINKS } from "../lib/drinks";
 import { nowItems, QUIET_MS } from "../lib/today";
 import { StackAlert } from "../components/StackCheck";
-import { AiQuestions, MorningRead, NightRead } from "../components/Ai";
 import { bloodMg, caffeineAt, caffeineInBlood, latestDoseFor } from "../lib/caffeine";
 import { bedtimeVerdict, CAF_SLEEP, chartMax, personalSleep, ratedNights, tierOf, tonightsBed, type Personal } from "../lib/caffeine-sleep";
 import { caffeineDoses } from "../lib/insights";
 import { add, byDay, macrosOf, ZERO } from "../lib/nutrition";
 import { atMinute, clock, dayLabel, localDay, MIN, addDays, quarterDown } from "../lib/time";
 import { go, OPEN_CARD, openCard } from "../lib/nav";
-import { morningAway, morningShown, nightShown } from "../lib/ai/morning";
 import { ForYou, type Ask } from "../components/ForYou";
 import { BodyWatch } from "../components/BodyWatch";
 import { NightCheckAsk } from "../components/NightCheckAsk";
@@ -34,7 +29,7 @@ import { BreakOrDone, RateWorkout, useAutoFinish } from "../components/AutoFinis
 import { BandAlarm } from "../components/BandAlarm";
 import { TipAsk } from "../components/TipAsk";
 import { WeekAsk } from "../components/WeekReport";
-import { WatchAsk, WatchDoneAsk, WatchOfferAsk } from "../components/Watching";
+import { WatchAsk, WatchDoneAsk } from "../components/Watching";
 import { FoldCard } from "../components/FoldCard";
 import type { Drink, Entry, EntryOf, Slot } from "../lib/types";
 import { answerSlot, SLOTS, slotsOf } from "../lib/types";
@@ -94,7 +89,6 @@ export function Today() {
     window.addEventListener(OPEN_CARD, on);
     return () => window.removeEventListener(OPEN_CARD, on);
   }, []);
-  const ai = useStore((x) => x.ai);
   const moment = momentOf(now);
   const stack = useStackCount(now);
 
@@ -168,31 +162,18 @@ export function Today() {
   // week's report, the first day of a new week → the morning
   // read → a quick question → your heart → yesterday (the stack, your usual things, then how you ate) → cigarettes →
   // last night's check → the weigh-in → nothing eaten yet → the two-week check-in → an experiment → the stack check.
-  // The reads are in it only once there is one to read; until then the Now card says where it is.
-  const mrShown = !!ai.digest && morningShown(ai.digest, ai.night, now), nrShown = !!ai.night && nightShown(ai.night, ai.digest, now);
+  // The reads are on the read card at the top now (PLAN 259).
   const asks: Ask[] = [
     // a low check-in: the watch about that feeling first, your data and the studies with it (Watching phase 3)
-    { key: "watchoffer", name: "your own fix", node: <WatchOfferAsk now={now} /> },
     { key: "tip", name: "your own tip", node: <TipAsk now={now} /> },
-    // PLAN 250: what Claude found that's worth today ("if it's important send it to me to first page")
-    { key: "claude", name: "from Claude", node: <ClaudeToday now={now} /> },
     ...due.filter((it) => !later(it) && it !== lead).map(dueAsk),
     { key: "week", name: "your week", node: <WeekAsk now={now} />, read: true },
-    ...(mrShown ? [{ key: "morning", name: "morning read", node: <MorningRead />, read: true, away: morningAway(ai.digest, now) }] : []),
-    ...(nrShown ? [{ key: "night", name: "your day, read back", node: <NightRead />, read: true }] : []),
     // each morning, each running experiment: yesterday — did you? (PLAN 189)
     ...s.ai.experiments.filter((x) => !x.ended && !x.verdict).map((x) => ({ key: `xpdid:${x.id}`, name: `did you: ${x.name.toLowerCase()}`, node: <ExperimentDid x={x} now={now} /> })),
-    { key: "questions", name: "a quick question", node: <AiQuestions /> },
-    // the finding nearest to settled asks for what would settle it (PLAN 188 phase 4)
-    { key: "settle", name: "nearly sure?", node: <SettleAsk now={now} /> },
     // what you asked it to look out for: its evening question (lib/watch; owner, 28 Oct: "give me followup questions")
     ...(s.ai.watches ?? []).filter((w) => !w.stopped).map((w) => ({ key: `watch:${w.id}`, name: w.what.toLowerCase(), node: <WatchAsk w={w} now={now} /> })),
     // a finished one: what it showed (a read: Done puts it away for today; "Done" on the card for good)
     ...(s.ai.watches ?? []).filter((w) => !w.stopped && !w.closed).map((w) => ({ key: `watchdone:${w.id}`, name: `what ${w.what.toLowerCase()} showed`, node: <WatchDoneAsk w={w} now={now} />, read: true })),
-    // PLAN 235: a rough morning by his own numbers → what it suspects about last night
-    { key: "suspect", name: "last night", node: <SuspectAsk now={now} /> },
-    // PLAN 236: a run of low days and the one thing out of the usual on each of them — "notice that?"
-    { key: "pattern", name: "a pattern", node: <PatternAsk now={now} /> },
     { key: "catchup", name: "yesterday", node: <CatchUp now={now} /> },
     { key: "foodgap", name: "how you ate", node: <FoodGapAsk now={now} /> },
     { key: "smoke", name: "cigarettes", node: <SmokeAsk now={now} /> },
@@ -243,22 +224,18 @@ export function Today() {
   // PLAN 248 (owner, 3 Dec: "put all questions or stuff to see in one place where i can check one after another"): what
   // used to sit in "Needs you", the reads' status, last night and tonight all go in the one For you stack — a band that
   // stopped and a workout left running jump the queue; logging (the tiles, How you are, notes) stays on the page
-  const stackOf = (recLines: RecLine[], dayAsks: Ask[]): Ask[] => [
+  const stackOf = (recLines: RecLine[]): Ask[] => [
     { key: "band", name: "your band", node: <BandAlarm now={now} />, urgent: true },
     { key: "workout", name: "the workout running", node: <WorkoutRunning now={now} />, urgent: true },
     { key: "brief", name: "now", node: <Brief quiet noFeel now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} /> },
-    ...(moment === "morning" ? [lastNight] : []),
-    ...dayAsks,
     ...recLines.map((r): Ask => ({ key: `rec:${r.id}`, name: r.id === "coffee" ? "coffee cut-off" : r.title.toLowerCase(), node: <>
       <NeedRow k={r.id} color={r.color} title={r.title} sub={r.sub}>{r.act && <button type="button" className="pill-btn" onClick={r.act.on}>{r.act.label}</button>}</NeedRow>
       {r.id === "coffee" && cafWindow != null && <CafCurve doses={doses} now={now} bed={bed} cut={quarterDown(cafWindow)} halfLife={s.settings.halfLifeMin} />}
     </> })),
     { key: "rest", name: "rest day", node: rest && <NeedRow k="rest" color="var(--ok)" title="Rest day" sub={rest.toLowerCase()} /> },
-    // a read not written yet says where it is (being written, didn't come and why)
-    { key: "readwait", name: "the read", read: true, node: <>{!mrShown && <MorningRead />}{!nrShown && <NightRead />}</> },
     ...asks,
     { key: "tonight", name: "tonight", read: true, node: moment === "evening" && <Tonight now={now} /> },
-    ...(moment !== "morning" ? [lastNight] : []),
+    lastNight,
   ];
   return (
     <div className="calm today2 t3">
@@ -266,15 +243,19 @@ export function Today() {
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
         <span className="t2-links"><a href="#journal" className="t2-journal" aria-label="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6" /></svg>Journal</a><a href="#settings">Settings</a></span>
       </div>
-      <YourDay now={now} recs={cafRecs} after={(recLines, dayAsks) => <>
+      {/* PLAN 258: the day lives on Plan now; here one line says what's on */}
+      {/* PLAN 259: the read — last night, Claude's or the app's read, what's new, the day — then what's on now */}
+      <TheRead now={now} moment={moment} />
+      <PlanLine now={now} />
+      <>
         <SoFar tiles={tiles} nowMin={nowMin} wakeMin={woke ? Math.round((woke.end - dayStart) / MIN) : undefined} bedMin={s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute} opened={opened} onTile={tile} />
         {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
         {opened === "stack" && <Stack now={now} onClose={close} />}
         {opened === "caffeine" && <CaffeineCard doses={doses} now={now} bed={bed} halfLife={s.settings.halfLifeMin} cafNow={cafNow} cafComing={cafComing} cafBed={cafBed} personal={personal} coffeeMg={coffeeMg} onClose={close} />}
         {opened === "fuel" && <Fuel totals={totals} goals={s.goals} usual={usual} burned={burned} yday={yday} items={todays.filter((e) => macrosOf(e)).length} onOpen={() => setFoodDay(day)} yScore={yScore} onClose={close} />}
         <HowNow now={now} lean />
-        <ForYou asks={stackOf(recLines, dayAsks)} day={day} />
-      </>} />
+        <ForYou asks={stackOf(cafRecs)} day={day} />
+      </>
       {/* the Sunday story (item 12): full screen, from the brief or the Sunday push (#today/story) */}
       {storyOpen && story.length >= 2 && <WeekStory cards={story} onClose={() => { setStoryOpen(false); if (location.hash === "#today/story") history.replaceState(null, "", "#today"); }} />}
       {foodDay && <FoodDay day={foodDay} onClose={() => setFoodDay(null)} />}

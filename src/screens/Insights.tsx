@@ -36,7 +36,7 @@ import { useEnrich } from "../components/useEvidence";
 import { StackCheckPanel } from "../components/StackCheck";
 import { LeadExtras, useScout, WorthALook, type Scouted } from "../components/Scout";
 import { sameAsNoticed } from "../lib/findlist";
-import { Experiments } from "../components/Ai";
+import { Experiments, useAiUnread } from "../components/Ai";
 import type { GraphFocus } from "../components/MasterGraph";
 import { DOSE_MIN_DAYS, doseCompare } from "../lib/dose";
 import { ConnectDots } from "../components/ConnectDots";
@@ -87,7 +87,7 @@ const tabOf = (t?: string) => (t && ALL_TABS.includes(tabFor(t)) ? tabFor(t) : u
 const partOf = (t?: string) => (t && Object.values(PARTS).some((ps) => ps.some(([x]) => x === t)) && !ALL_TABS.includes(t) ? t : undefined);
 
 export function Insights() {
-  const now = useNow(60_000);
+  const now = useNow(60_000), aiNew = useAiUnread();
   const s = useStore((x) => x);
   const band = useBand().data;
   // With the band's nights the Sleep page is the band's (components/Sleep.tsx); the old rating panels are its fallback.
@@ -206,6 +206,8 @@ export function Insights() {
           <p>{shown ? PAGE_SUB[shown] : "Your week against your own usual weeks — never against other people. Then every metric on one timeline, and what goes with better or worse days, with how sure each one is."}</p>
         </div>
         <div className="ins-ctrls">
+          {/* PLAN 258 (owner, 9 Dec: "merge the ai tab to insigths, add a button") */}
+          <a href="#ai" className="ins-ai">Ask AI{aiNew > 0 && <b aria-label={`${aiNew} new`}>{aiNew > 9 ? "9+" : aiNew}</b>}</a>
           {sample && <span className="badge">INCLUDES SAMPLE DATA · remove it in Settings</span>}
           {!nothing && shown === "lab" && <div className="iseg" role="group" aria-label="Read or compare">
             <button type="button" aria-pressed={!cmp} onClick={() => setMode(false)}>Read</button>

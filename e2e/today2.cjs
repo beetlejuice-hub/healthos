@@ -34,10 +34,10 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const labels = async () => (await pg.locator('.t3 .t3-sec > .t3-sh > .t3-lab').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.firstChild.textContent))).join(' / ');
   const L = await labels();
   check(`07:45: the sections, in order (${L})`, /^So far \/ How you are$/.test(L));
-  // PLAN 248: the task card, the day's bar, then soft cards (24 px) — So far, How you are, For you, notes
-  const cardsNow = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(t3-hero|t3-cal|t2-status|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
-  check(`the task card, the day's bar, then soft cards (${cardsNow.join(' | ')})`, /^t3-hero:\S+ \| (yd-line-add:0px \| )?t3-cal:24px \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
-  check('the day is a bar you can see: date, blocks, a chevron', await pg.locator('.t3-calbar[aria-expanded="false"] .t3-calic b').count() === 1 && /^Your day/.test(await pg.locator('.t3-calw b').innerText()) && await pg.locator('.t3-rib, .t3-strip').count() === 0);
+  // PLAN 259: the read leads, then soft cards (24 px) — So far, How you are, For you, notes (the day itself is the Plan tab's, PLAN 258)
+  const cardsNow = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(brf|planline|t2-status|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
+  check(`the read, then soft cards (${cardsNow.join(' | ')})`, /^(planline:\S+ \| )?brf:\S+ \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
+  check('the day is not drawn on Today (Plan has it)', await pg.locator('.t3-calbar, .t3-hero, .t3-rib, .t3-strip').count() === 0);
   check('no Brief feel row on Today: the check-in is in How you are', await pg.locator('.brief-row[data-row="feel"]').count() === 0);
   // the numbers in one row (PLAN 243 kept: "for coffe it should show how much mg is in me")
   const tl = (await pg.locator('.t3-tiles .t3-tl').allInnerTexts()).join(',');
@@ -156,7 +156,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // Trained this evening: no rest-day line.
   await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k)); s.workouts = [...(s.workouts || []), { id: 'wk', template: 'Push + Quads', startedAt: new Date(2026, 9, 6, 19, 30).getTime(), endedAt: new Date(2026, 9, 6, 20, 30).getTime() }]; localStorage.setItem(k, JSON.stringify(s)); });
   await pg.reload(); await pg.waitForSelector('text=Settings'); await pg.waitForTimeout(400);
-  check('after a workout today, no rest-day line', await pg.locator('.t3-row[data-row="rest"]').count() === 0 && await pg.locator('.t3-hero').count() === 1);
+  check('after a workout today, no rest-day line', await pg.locator('.t3-row[data-row="rest"]').count() === 0);
   await ctx.close();
   console.log('errors: ' + JSON.stringify(errs)); await b.close();
 })().catch((e) => { console.log('CRASH ' + e.message); process.exit(1); });

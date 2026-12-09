@@ -49,35 +49,28 @@ const saffronWorld = ([k, now, D]) => {
   const b = await chromium.launch();
   const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
 
-  // 1. Nearly sure?
+  // 1. Nearly sure? — since PLAN 259 a card in the read on top of Today ("New for you"), not an ask of its own
   let { ctx, pg, errs } = await open(b, saffronWorld);
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel');
-  const found = await forYou(pg, 'settle');
-  const card = pg.locator('.fy-item[data-current] .settle'), t = (await card.innerText().catch(() => '')).replace(/\s+/g, ' ');
-  check(`For you: "Nearly sure?" — Saffron → mood, the numbers so far, what would settle it (${t.slice(0, 220)})`, found && /^NEARLY SURE\? early · could be chance Saffron → mood So far your mood is lower with it: \d\.\d on \d+ days with, \d\.\d on 4 without\. About \d+ more days skipping Saffron would settle it\./i.test(t));
-  check(`…and offers the try: leave it out 7 days (${(await card.locator('button').allInnerTexts()).join(' | ')})`, (await card.locator('button').allInnerTexts()).join('|') === 'Try 7 days without|OK|Not now');
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.brf-card', { timeout: 10000 }).catch(() => {}); await pg.waitForTimeout(300);
+  const card = pg.locator('.brf-card', { hasText: 'Nearly sure?' }), t = (await card.textContent().catch(() => '') || '').replace(/\s+/g, ' ');
+  check(`the read: "Nearly sure?" — Saffron → mood, the numbers so far, what would settle it (${t.slice(0, 260)})`, /Nearly sure\? Saffron → mood/.test(t) && /So far your mood is lower with it: \d\.\d on \d+ days with, \d\.\d on 4 without\. About \d+ more days skipping Saffron would settle it\./i.test(t) && /early evidence/.test(t));
+  const btns = (await card.locator('button').allTextContents()).map((x) => x.trim());
+  check(`…and offers the try: leave it out 7 days (${btns.join(' | ')})`, btns.join('|') === 'Try it · 7 days|Got it');
   check(`390: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
-  await card.screenshot({ path: OUT + 'settle.png' });
-  await card.getByRole('button', { name: 'Try 7 days without' }).click(); await pg.waitForTimeout(300);
+  await card.screenshot({ path: OUT + 'settle.png' }).catch(() => {});
+  await card.getByRole('button', { name: 'Try it · 7 days' }).click(); await pg.waitForTimeout(300);
   const xs = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments, KEY);
   check(`"Try": the experiment starts — 7 days, measured on mood (${JSON.stringify(xs.map((x) => [x.name, x.days, x.measure]))})`, xs.length === 1 && xs[0].name === 'No saffron for 7 days' && xs[0].days === 7 && xs[0].measure === 'mood');
-  check('…and the ask goes', await pg.locator('.settle').count() === 0);
+  check('…and the card goes', await pg.locator('.brf-card', { hasText: 'Nearly sure?' }).count() === 0);
   console.log('errors: ' + JSON.stringify(errs)); check('no page errors', errs.length === 0);
   await ctx.close();
+  // "Got it" (was OK, owner 3 Dec: "so i can just skip and it disappears"): put away for good, no experiment, gone after a reload
   ({ ctx, pg, errs } = await open(b, saffronWorld));
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await forYou(pg, 'settle');
-  await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'Not now' }).click(); await pg.waitForTimeout(300);
-  const rest = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.settleRest, KEY);
-  check(`control: "Not now" rests it two weeks, no experiment (${JSON.stringify(rest)})`, rest['supp-saf:mood'] === '2026-11-17' && await pg.locator('.settle').count() === 0 && (await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments.length, KEY)) === 0);
-  await ctx.close();
-  // PLAN 250 (owner, 3 Dec: "why dont i have an ok button so i can just skip and it disappears?"): OK puts it away for good
-  ({ ctx, pg, errs } = await open(b, saffronWorld));
-  await pg.goto(APP + '#today'); await pg.waitForSelector('#feel'); await forYou(pg, 'settle');
-  const nn = await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'Not now' }).evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, getComputedStyle(e.closest('.settle')).backgroundColor]; });
-  check(`"Not now" stands out from the card (${nn.join(' / ')})`, nn[0] !== nn[2] && nn[0] !== 'rgba(0, 0, 0, 0)');
-  await pg.locator('.fy-item[data-current] .settle').getByRole('button', { name: 'OK', exact: true }).click(); await pg.waitForTimeout(300);
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.brf-card', { timeout: 10000 }).catch(() => {});
+  await pg.locator('.brf-card', { hasText: 'Nearly sure?' }).getByRole('button', { name: 'Got it' }).click(); await pg.waitForTimeout(300);
   const gone = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.settleRest, KEY);
-  check(`OK: put away for good, no experiment (${JSON.stringify(gone)})`, gone['supp-saf:mood'] === '9999-12-31' && await pg.locator('.settle').count() === 0 && (await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments.length, KEY)) === 0);
+  await pg.reload(); await pg.waitForTimeout(800);
+  check(`Got it: put away for good, no experiment (${JSON.stringify(gone)})`, gone['supp-saf:mood'] === '9999-12-31' && await pg.locator('.brf-card', { hasText: 'Nearly sure?' }).count() === 0 && (await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).ai.experiments.length, KEY)) === 0);
   await ctx.close();
 
   // 2. the weather

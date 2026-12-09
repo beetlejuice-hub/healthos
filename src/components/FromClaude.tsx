@@ -26,14 +26,14 @@ import { askClaude, claudeLinked, useClaudePosts } from "../lib/claude-client";
 import { localDay } from "../lib/time";
 import { Md } from "./Md";
 
-const KIND: Record<string, string> = { morning: "Morning read", evening: "Evening read", week: "The week", research: "Research", answer: "Answer", checkup: "Checkup" };
+export const KIND: Record<string, string> = { morning: "Morning read", evening: "Evening read", week: "The week", research: "Research", answer: "Answer", checkup: "Checkup" };
 /** each kind its colour: the label, the row's square */
-const KC: Record<string, string> = { morning: "var(--gym)", evening: "var(--supp)", week: "var(--ok)", research: "var(--cat-work)", answer: "var(--mood)", checkup: "#8fb3ff" };
+export const KC: Record<string, string> = { morning: "var(--gym)", evening: "var(--supp)", week: "var(--ok)", research: "var(--cat-work)", answer: "var(--mood)", checkup: "#8fb3ff" };
 /** the reads about the body get the sleep and HRV charts */
 const CHARTED = new Set(["morning", "week", "checkup"]);
 const hmin = (m: number) => `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, "0")}`;
 const mid = (xs: number[]) => { const a = [...xs].sort((p, q) => p - q); return a.length ? a[Math.floor(a.length / 2)] : 0; };
-type Pt = { day: string; asleep: number; hrv: number | null };
+export type Pt = { day: string; asleep: number; hrv: number | null };
 
 const when = (at: number, now: number) => {
   const t = new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -84,7 +84,7 @@ function NoteCard({ x, now, pts = null }: { x: Post; now: number; pts?: Pt[] | n
   );
 }
 
-function NoteBody({ x, pts }: { x: Post; pts: Pt[] | null }) {
+export function NoteBody({ x, pts }: { x: Post; pts: Pt[] | null }) {
   // research is read in full (its links are the point); the reads fold at three lines
   const [open, setOpen] = useState(false), long = x.kind !== "research" && x.text.length > 170;
   return (<>
@@ -110,7 +110,7 @@ function NoteRow({ x, now }: { x: Post; now: number }) {
 }
 
 /** Last week's sleep as bars (last night lit, a dashed line at the week's middle) and HRV as a line. */
-function Charts({ pts }: { pts: Pt[] }) {
+export function Charts({ pts }: { pts: Pt[] }) {
   const W = 140, H = 44, last = pts[pts.length - 1], hs = pts.map((p) => p.asleep), top = Math.max(...hs, 9 * 60), u = mid(hs);
   const bw = W / pts.length, y = (m: number) => H - (m / top) * H;
   const hv = pts.filter((p): p is Pt & { hrv: number } => p.hrv != null), hu = mid(hv.map((p) => p.hrv));

@@ -508,7 +508,8 @@ function NightReadApp() {
 
 /* ------------------------------------------------------------------ Today: quick questions */
 
-export function AiQuestions() {
+/** The quick questions open now, first one first (none answered, stopped or skipped today; none before its time). */
+export function useQuestions(): Question[] {
   const ai = useStore((s) => s.ai);
   const entries = useStore((s) => s.entries);
   const today = localDay(Date.now());
@@ -520,9 +521,12 @@ export function AiQuestions() {
   const stopped = new Set(ai.stopped ?? []), skipped = new Set(ai.skipped?.day === today ? ai.skipped.keys : []);
   // one that names a time later today waits until then (PLAN 201: "before 13:00 today?" was asked at 08:09)
   const m = minuteOfDay(now);
-  const list: Question[] = (live ? q0!.list : []).filter((q) => !answeredToday.has(q.key) && !stopped.has(q.key) && !skipped.has(q.key) && askableFrom(q.text) <= m);
-  const [q] = list;
-  return q ? <QuestionCard key={q.key} q={q} count={list.length} today={today} /> : null;
+  return (live ? q0!.list : []).filter((q) => !answeredToday.has(q.key) && !stopped.has(q.key) && !skipped.has(q.key) && askableFrom(q.text) <= m);
+}
+
+export function AiQuestions() {
+  const list = useQuestions(), [q] = list;
+  return q ? <QuestionCard key={q.key} q={q} count={list.length} today={localDay(Date.now())} /> : null;
 }
 
 /** One question: pick one or more (owner, 20 Oct: "i should be able to choose multiple answers for a question"), or say it in your own words (15 Oct). */
@@ -631,7 +635,7 @@ export function AiScreen() {
   const nEarlier = earlier.reduce((a, g) => a + g.items.length, 0);
   return (
     <div className="calm ai-screen">
-      <div className="head"><span>Your AI</span><a href="#settings">Settings</a></div>
+      <div className="head"><a href="#insights" className="ai-back">‹ Insights</a><span>Your AI</span><a href="#settings">Settings</a></div>
       <Learned />
       {earlier.length > 0 && <div className="chat chat-earlier">
         <details className="ai-earlier">

@@ -38,17 +38,7 @@ const KEY = 'healthos.v1:u-test';
   check(`…the caffeine in you through the day, drawn (${await curve.getAttribute('aria-label').catch(() => '')})`, await curve.count() === 1 && (await curve.boundingBox()).height > 30);
   await pg.locator('.fy').screenshot({ path: OUT + 'calm-foryou.png' });
 
-  // the day's bar opens the calendar, and stays open after a reload
-  const bar = pg.locator('.t3-calbar');
-  // (no Tempo and nothing planned on this account: the calendar says how to fill it; "+ What I did" sits under the add box since PLAN 252)
-  const body = pg.locator('.t3-calbody');
-  check('the day: a bar, folded', await bar.getAttribute('aria-expanded') === 'false' && await body.count() === 0);
-  await bar.click(); await pg.waitForTimeout(250);
-  check(`…a tap opens the calendar (${(await body.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60)})`, await bar.getAttribute('aria-expanded') === 'true' && await body.count() === 1 && /Nothing on the calendar yet/.test(await body.innerText()));
-  await pg.reload(); await pg.waitForSelector('.t3-calbar'); await pg.waitForTimeout(300);
-  check('…and it stays open after a reload', await pg.locator('.t3-calbar').getAttribute('aria-expanded') === 'true' && await body.count() === 1);
-  await pg.locator('.t3-calbar').click(); await pg.waitForTimeout(250);
-  check('…a tap folds it again', await pg.locator('.t3-calbar').getAttribute('aria-expanded') === 'false' && await body.count() === 0);
+  // (the day's calendar bar left Today for the Plan tab in PLAN 258: e2e/blocks.cjs)
   await pg.screenshot({ path: OUT + 'calm-today.png', fullPage: true });
 
   // AI: what it has learned

@@ -786,7 +786,7 @@ describe("reads on his Claude plan (PLAN 234)", () => {
 });
 
 describe("checkups through the day (PLAN 245)", () => {
-  it("an important post and an answer ping the phone, a plain checkup or read doesn't (PLAN 250); healthos_today lists what was already posted today", async () => {
+  it("an important post, an answer and a read ping the phone, a plain checkup doesn't (PLAN 250, 259); healthos_today lists what was already posted today", async () => {
     const st = fakeStorage(), pushed: { title: string; body: string; tag: string }[] = []; const now = Date.UTC(2026, 11, 2, 14, 17); await st.put("sleep", lastNight(now));
     const PUSH = { idFromName: (n: string) => n, get: () => ({ fetch: async (r: Request) => { pushed.push(await r.json()); return Response.json({ devices: 1 }); } }) };
     const h = new BandHub({ storage: st }, { ...env, PUSH }, { fetch: (async () => new Response("{}")) as typeof fetch, now: () => now });
@@ -797,7 +797,7 @@ describe("checkups through the day (PLAN 245)", () => {
     await say(1, "morning", "Morning", "Slept 7:32.");
     await say(4, "checkup", "All on track", "Steps fine.");
     await say(2, "checkup", "Thesis is on — protein's behind", "**40 g** of 140 by 15:00. A shake with the next break gets you back on the line; the thesis block runs till 16:00.", true);
-    expect(pushed).toEqual([{ title: "Thesis is on — protein's behind", body: "40 g of 140 by 15:00. A shake with the next break gets you back on the line; the thesis block runs till 16:00.", url: "/#today", tag: "claude-checkup" }]);
+    expect(pushed).toEqual([{ title: "Morning", body: "Slept 7:32.", url: "/#today", tag: "claude-morning" }, { title: "Thesis is on — protein's behind", body: "40 g of 140 by 15:00. A shake with the next break gets you back on the line; the thesis block runs till 16:00.", url: "/#today", tag: "claude-checkup" }]);
     const today = await p("claude-mcp", { hash: "kh", msg: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "healthos_today", arguments: {} } } }) as { result: { content: { text: string }[] } };
     expect(today.result.content[0].text).toContain("## Claude's posts today (don't repeat them)\n- 14:17 UTC morning: Morning\n- 14:17 UTC checkup: All on track\n- 14:17 UTC checkup: Thesis is on — protein's behind");
   });

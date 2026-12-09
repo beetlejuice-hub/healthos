@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandSince, lastNightIn, mcpAnswer, mcpPost, plainLine, pushes, type McpSnap } from "./mcp";
+import { bandSince, lastNightIn, mcpAnswer, mcpPost, plainLine, pushes, type McpSnap, postItems, pushBody } from "./mcp";
 
 const snap: McpSnap = { at: 1000, context: "Today is Tue 1 Dec.\n## About me\nlikes gym\n## Last 14 days\n- Mon: slept 7 h\n## Today so far\ncoffee 08:00", notes: [{ at: Date.UTC(2026, 10, 3), text: "showering makes me refresh mentally" }, { at: Date.UTC(2026, 10, 2), text: "knee hurts after squats" }] };
 const res = (a: unknown) => (a as { result: { content: { text: string }[]; tools?: { name: string }[]; isError?: boolean } }).result;
@@ -79,8 +79,11 @@ describe("important posts (PLAN 250)", () => {
     expect(post({ important: true })).toMatchObject({ important: true });
     expect(post({ important: "yes" })).not.toHaveProperty("important");
   });
-  it("only an answer or an important one pings the phone", () => {
+  it("an answer, a read or an important one pings the phone (PLAN 259: the reads too)", () => {
     expect(pushes({ kind: "answer" })).toBe(true);
+    expect(pushes({ kind: "morning" })).toBe(true);
+    expect(pushes({ kind: "evening" })).toBe(true);
+    expect(pushes({ kind: "research" })).toBe(false);
     expect(pushes({ kind: "checkup" })).toBe(false);
     expect(pushes({ kind: "research", important: true })).toBe(true);
   });
@@ -115,5 +118,27 @@ describe("morning read waits for last night (5 Dec)", () => {
     const post = (kind: string) => mcpAnswer({ id: 2, method: "tools/call", params: { name: "healthos_post", arguments: { kind, title: "T", text: "x" } } }, s, now) as { result: { isError?: boolean } };
     expect(post("morning").result.isError).toBe(true);
     expect(post("checkup").result.isError).toBeUndefined();
+  });
+});
+
+describe("what's new on a post (PLAN 259)", () => {
+  const post = (items: unknown) => mcpPost({ method: "tools/call", params: { name: "healthos_post", arguments: { kind: "morning", title: "T", text: "Slept well.", items } } }, 5, "n1");
+  it("keeps up to 6 checked cards; a malformed one is left out, the post still goes", () => {
+    const p = post([
+      { type: "try", title: "Magnesium before bed", text: "200 mg glycinate for 10 nights; watch deep sleep.", link: "https://pubmed.ncbi.nlm.nih.gov/1", evidence: "some", metric: "sleep" },
+      { type: "nonsense", title: "x", text: "y" },
+      { type: "finding", title: "", text: "no title" },
+      { type: "research", title: "Bad link", text: "t", link: "javascript:alert(1)", metric: "mood" },
+    ]);
+    expect(p!.items).toEqual([
+      { type: "try", title: "Magnesium before bed", text: "200 mg glycinate for 10 nights; watch deep sleep.", link: "https://pubmed.ncbi.nlm.nih.gov/1", evidence: "some", metric: "sleep" },
+      { type: "research", title: "Bad link", text: "t" },
+    ]);
+    expect(postItems(Array.from({ length: 9 }, (_, k) => ({ type: "finding", title: `f${k}`, text: "t" })))).toHaveLength(6);
+    expect(post("not a list")).not.toHaveProperty("items");
+  });
+  it("the push says how many are new and the first one", () => {
+    expect(pushBody({ text: "Slept well.", items: [{ type: "try", title: "Magnesium before bed", text: "t" }, { type: "finding", title: "b", text: "t" }] })).toBe("Slept well. · 2 new: Magnesium before bed");
+    expect(pushBody({ text: "Slept well." })).toBe("Slept well.");
   });
 });
