@@ -36,7 +36,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`07:45: the sections, in order (${L})`, /^So far \/ How you are$/.test(L));
   // PLAN 259: the read leads, then soft cards (24 px) — So far, How you are, For you, notes (the day itself is the Plan tab's, PLAN 258)
   const cardsNow = await pg.locator('.t3 > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(brf|planline|t2-status|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
-  check(`the read, then soft cards (${cardsNow.join(' | ')})`, /^(planline:\S+ \| )?brf:\S+ \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
+  // PLAN 262: the Say box sits on top, above the read
+  check(`say it, the read, then soft cards (${cardsNow.join(' | ')})`, /^say:0px \| (planline:\S+ \| )?brf:\S+ \| t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
   check('the day is not drawn on Today (Plan has it)', await pg.locator('.t3-calbar, .t3-hero, .t3-rib, .t3-strip').count() === 0);
   check('no Brief feel row on Today: the check-in is in How you are', await pg.locator('.brief-row[data-row="feel"]').count() === 0);
   // the numbers in one row (PLAN 243 kept: "for coffe it should show how much mg is in me")

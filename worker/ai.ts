@@ -12,7 +12,7 @@ import { callGemini, forGemini, geminiOrder, geminiUsd, GeminiMiss, type GeminiE
 import Anthropic from "@anthropic-ai/sdk";
 import { CONTEXT_LIMIT, CONTEXT_LIMIT_LONG } from "../src/lib/ai/limits";
 import {
-  AI_ERRORS, type AiError, type Usage, DAILY_CAP, MODELS, MONTHLY_USD, RECENT_CALLS, SCHEMAS, logOf, SYSTEM, TIER, checkChat, modelFor, checkDescribe, checkDigest, checkNight, checkQuestions, checkReview, checkSupplement, costUsd, jsonFrom, DESCRIBE_SHAPE, CHAT_TOOLS, CHAT_ROUNDS, READ_ROUNDS, READ_TOOLS, checkReadCalls, checkDive, checkResearch, checkVerdict, type ChatTurn,
+  AI_ERRORS, type AiError, type Usage, DAILY_CAP, MODELS, MONTHLY_USD, RECENT_CALLS, SCHEMAS, logOf, SYSTEM, TIER, checkChat, modelFor, checkDescribe, checkDigest, checkNight, checkQuestions, checkReview, checkSupplement, costUsd, jsonFrom, DESCRIBE_SHAPE, CHAT_TOOLS, CHAT_ROUNDS, READ_ROUNDS, READ_TOOLS, checkReadCalls, checkDive, checkResearch, checkVerdict, checkSay, type ChatTurn,
   type AiRequest, type DigestAnswer, type DiveAnswer, type VerdictAnswer, type ModelChoice, type NightAnswer, type SupplementAnswer, type Task, type UsageDoc,
 } from "../src/lib/ai/tasks";
 import { checkFoundLinks, checkReadLinks, checkSupplementLinks } from "./links";
@@ -127,6 +127,7 @@ function validate(b: AiRequest): string | null {
     case "dive": return long(b.context, CONTEXT_LIMIT_LONG) ? "context too long" : badTurn(b.turn, READ_ROUNDS) ? "bad look-ups" : null;
     case "verdict": return long(b.context, CONTEXT_LIMIT) ? "context too long" : null;
     case "research": return long(b.context, 24000) ? "context too long" : badTurn(b.turn, READ_ROUNDS) ? "bad look-ups" : null;
+    case "say": return typeof b.text !== "string" || !b.text.trim() ? "say something" : long(b.text, 600) ? "text too long" : null;
     default: return "unknown task";
   }
 }
@@ -148,6 +149,7 @@ function messagesFor(b: AiRequest, today: string): Anthropic.Beta.BetaMessagePar
     case "night": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
     case "review": return [{ role: "user", content: readText(b, today) }];
     case "verdict": return [{ role: "user", content: readText(b, today) }];
+    case "say": return [{ role: "user", content: `What I said: ${b.text}` }];
     // PLAN 210: research looks up their days too (the reads' look-ups), its rounds after it as they came
     case "research": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
     case "dive": return [{ role: "user", content: [{ type: "text", text: readText(b, today), cache_control: { type: "ephemeral" } }] }, ...((b.turn ?? []) as Anthropic.Beta.BetaMessageParam[])];
@@ -260,7 +262,7 @@ export async function callModel(b: AiRequest, choice: ModelChoice, apiKey: strin
  *  else takes its item with it (PLAN 160). The API's answers and the Mac's (PLAN 237) both come through here. */
 export async function finishAnswer(task: Task, raw: unknown, f: Deps["fetch"]): Promise<unknown> {
   const r = raw as never;
-  const checked = task === "describe" ? checkDescribe(r) : task === "supplement" ? checkSupplement(r) : task === "chat" ? checkChat(r) : task === "questions" ? checkQuestions(r) : task === "night" ? checkNight(r) : task === "review" ? checkReview(r) : task === "dive" ? checkDive(r) : task === "verdict" ? checkVerdict(r) : task === "research" ? checkResearch(r) : checkDigest(r);
+  const checked = task === "describe" ? checkDescribe(r) : task === "supplement" ? checkSupplement(r) : task === "chat" ? checkChat(r) : task === "questions" ? checkQuestions(r) : task === "night" ? checkNight(r) : task === "review" ? checkReview(r) : task === "dive" ? checkDive(r) : task === "verdict" ? checkVerdict(r) : task === "research" ? checkResearch(r) : task === "say" ? checkSay(r) : checkDigest(r);
   return task === "digest" || task === "night" ? await checkReadLinks(checked as DigestAnswer | NightAnswer, f)
     : task === "supplement" ? await checkSupplementLinks(checked as SupplementAnswer, f)
     : task === "dive" || task === "verdict" || task === "research" ? await checkFoundLinks(checked as DiveAnswer | VerdictAnswer, f) : checked;
@@ -382,14 +384,14 @@ async function bridgeAlive(env: AiEnv, id: string): Promise<boolean> {
   try { return !!((await (await hubOf(env, id).fetch(new Request("https://band/bridge-status", { method: "POST", body: "{}" }))).json()) as { alive?: boolean }).alive; } catch { return false; }
 }
 /** The Mac's answer in the API's shape, or null (not a job it takes, the Mac not there, it failed or took too long). */
-export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: string, now: number, f: Deps["fetch"] = fetch): Promise<unknown | null> {
+export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: string, now: number, f: Deps["fetch"] = fetch, maxWaitMs?: number): Promise<unknown | null> {
   if (!env.BAND) return null;
   const round = bridgedRound(b);
   if (round) return round;
   const job = bridgeJob(b, today);
   if (!job) return null;
   try {
-    const waitMs = job.waitS ? job.waitS * 1000 + 10_000 : job.deep ? BRIDGE.deepWaitMs : BRIDGE.waitMs;
+    const waitMs = Math.min(maxWaitMs ?? Infinity, job.waitS ? job.waitS * 1000 + 10_000 : job.deep ? BRIDGE.deepWaitMs : BRIDGE.waitMs);
     const r = (await (await hubOf(env, id).fetch(new Request("https://band/bridge-ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ job, waitMs }) }))).json()) as { text?: string };
     if (typeof r.text !== "string") return null;
     if (job.task === "describe" || job.task === "chat") return bridgeAnswer(job, r.text, now);
@@ -398,6 +400,34 @@ export async function viaBridge(b: AiRequest, env: AiEnv, id: string, today: str
     const pins = b.task === "digest" || b.task === "night" ? pinOf(b, a) : [];
     return pins.length ? { ...(a as object), unpinned: pins } : a;
   } catch { return null; } // its answer in the wrong shape: the API tries
+}
+
+/**
+ * The AI for Siri (PLAN 262): the Worker's own ask, with no one signed in — the Shortcut's key said whose it is. Gemini's free
+ * tier first (it's quick, and he's waiting on Siri), then his Mac, then Gemini on his credits; never the Claude API (that's
+ * paid per call and needs the account's sign-in for its spend doc). Each call counts in the server's ledger, and the
+ * account's cap and the ceiling for every account hold here too. null when none answers in time: the app works it out.
+ */
+export async function serverAsk(b: AiRequest, env: AiEnv, id: string, deps: Deps, o: { tz?: string; bridgeMs?: number } = {}): Promise<unknown | null> {
+  if (validate(b)) return null;
+  const allow = (env.AI_ALLOW ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (allow.length && !allow.includes(id.toLowerCase())) return null;
+  const today = dayIn(deps.now(), o.tz || "Europe/Budapest");
+  const led = await ledger(env, today);
+  const budget = Number(env.AI_MONTHLY_USD) || MONTHLY_USD, total = Number(env.AI_TOTAL_USD) || 2 * budget;
+  const over = !!led && (led.total >= total || mineIn(led, id, today).calls >= (Number(env.AI_DAILY_CAP) || DAILY_CAP));
+  const gemini = async (via: "gemini-free" | "gemini") => {
+    if (over || !forGemini(b)) return null;
+    for (const g of geminiOrder(env).filter((x) => x.via === via)) {
+      try {
+        const { answer, usage } = await callGemini(b, g, deps.fetch, today);
+        await ledger(env, today, { user: id, usd: geminiUsd(g.via, g.model, usage), call: true });
+        return answer;
+      } catch (e) { const usd = e instanceof GeminiMiss && g.via === "gemini" ? geminiUsd(g.via, g.model, e.usage) : 0; if (usd > 0) await ledger(env, today, { user: id, usd, call: false }); }
+    }
+    return null;
+  };
+  return (await gemini("gemini-free")) ?? (await viaBridge(b, env, id, today, deps.now(), deps.fetch, o.bridgeMs ?? 20_000)) ?? (await gemini("gemini"));
 }
 
 /**

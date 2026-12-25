@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { SayBox } from "../components/SayBox";
 import { dayScore, weakest, type DayScore } from "../lib/dayscore";
 import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
 import { CheckInCard } from "../components/CheckIn";
@@ -245,6 +246,8 @@ export function Today() {
       </div>
       {/* PLAN 258: the day lives on Plan now; here one line says what's on */}
       {/* PLAN 259: the read — last night, Claude's or the app's read, what's new, the day — then what's on now */}
+      {/* PLAN 262: say it — one sentence, logged at once */}
+      <SayBox />
       <TheRead now={now} moment={moment} />
       <PlanLine now={now} />
       <>

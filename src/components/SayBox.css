@@ -1,0 +1,30 @@
+/* Say it (PLAN 262): one box at the top of Today, and what it understood under it */
+.say { margin: 12px 0 4px; display: grid; gap: 8px; }
+.say-box { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 6px 4px 16px; border-radius: 18px; background: var(--c-card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-ink) 10%, transparent); }
+.say-box:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-ink) 35%, transparent); }
+.say-box[data-listening] { box-shadow: inset 0 0 0 2px var(--hr); }
+.say-in { flex: 1; min-width: 0; border: 0; background: none; color: var(--c-ink); font: 500 16px var(--f-sans); padding: 12px 0; outline: none; }
+.say-in::placeholder { color: var(--c-dim); }
+.say-go, .say-mic { all: unset; cursor: pointer; flex: none; display: grid; place-items: center; box-sizing: border-box; min-width: 44px; height: 44px; border-radius: 14px; }
+.say-go { padding: 0 18px; background: var(--c-ink); color: var(--c-bg); font: 700 15px var(--f-sans); }
+.say-mic { color: var(--c-ink-2); background: color-mix(in srgb, var(--c-ink) 7%, transparent); }
+.say-mic[aria-pressed="true"] { color: #fff; background: var(--hr); animation: say-pulse 1.2s ease-in-out infinite; }
+@keyframes say-pulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .say-mic[aria-pressed="true"] { animation: none; } }
+.say-got { list-style: none; margin: 0; padding: 4px 4px 2px 14px; display: grid; gap: 2px; }
+.say-got li { display: flex; align-items: baseline; gap: 10px; min-height: 26px; font-size: 14px; color: var(--c-ink); }
+.say-got li b { flex: none; width: 76px; font: 700 11.5px var(--f-sans); letter-spacing: .02em; color: var(--c); }
+.say-got li b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: 1px; }
+.say-got li span { min-width: 0; overflow-wrap: anywhere; }
+.say-got li[data-busy] span { color: var(--c-dim); }
+.say-got .say-end { justify-content: flex-end; min-height: 0; }
+.say-got li.say-head { min-height: 0; font: 700 11px var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }
+.say-got .say-end { gap: 16px; }
+.say-got li.say-meal { min-height: 0; font-size: 13.5px; color: var(--c-dim); }
+.say-meal form { display: flex; gap: 8px; width: 100%; }
+/* 16px: smaller and the iPhone zooms in on tap */
+.say-meal input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--c-track); border-radius: 12px; background: var(--c-bg); color: var(--c-ink); font: 16px var(--f-sans); outline: none; }
+.say-meal input:focus { border-color: var(--c-dim); }
+.say-meal .say-go { height: 40px; border-radius: 12px; }
+.say-meal .say-go:disabled { opacity: .4; cursor: default; }

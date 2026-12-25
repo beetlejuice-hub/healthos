@@ -82,6 +82,9 @@ export function typicalGap(ts: number[]): number | null {
 export const PULL_EVERY_MS = 15 * 60_000;
 export const PULL_GAP_MS = 20_000;
 const DAY = 86_400_000;
+/** One thing said by Siri (PLAN 262), waiting for the app. */
+/** What Siri was told (PLAN 262): the text, and what the server worked out from it (the sentences to log, the foods found). */
+type Said = { id: string; at: number; text: string; texts?: string[]; found?: unknown[] };
 const KEEP_DAYS = 120;
 /** PLAN 218: the 5-minute windows (lib/cadence) outlive the minutes they come from; spans asked for recovery at most. */
 export const CAD_KEEP_DAYS = 730, CAD_SPANS = 80;
@@ -445,6 +448,33 @@ export class BandHub {
       if (!j && Number(body.wait ?? 0) > 0) { await new Promise<void>((res) => { const t = setTimeout(res, BRIDGE.pollMs); this.bridgeWaiters.push(() => { clearTimeout(t); res(); }); }); j = take(); }
       const hot = this.bridgeHot > this.now();
       return json(j ? { id: j.id, job: j.job, hot } : { none: true, hot });
+    }
+    // Say it by Siri (PLAN 262): what was said waits here, the app takes it once (50 kept, 14 days)
+    // what the app leaves here for Siri to be read with: your foods, drinks and stack (lib/said ctxOf)
+    if (path === "say-ctx") { await this.storage.put("say:ctx", { ctx: body.ctx ?? null, tz: typeof body.tz === "string" ? body.tz : undefined }); return json({ ok: true }); }
+    // the key checked before anything's worked out (nothing's spent on a wrong key), and what to read it with
+    if (path === "say-check") {
+      const hash = await this.storage.get<string>("health:key"), given = String(body.hash ?? "");
+      if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ error: "wrong key — make a new one in HealthOS → Settings → Apple Health" }, 401);
+      const c = await this.storage.get<{ ctx: unknown; tz?: string }>("say:ctx");
+      return json({ ok: true, ctx: c?.ctx ?? null, tz: c?.tz });
+    }
+    if (path === "say-in") {
+      const hash = await this.storage.get<string>("health:key"), given = String(body.hash ?? "");
+      if (!hash || hash.length !== given.length || [...hash].reduce((d, c, i) => d | (c.charCodeAt(0) ^ given.charCodeAt(i)), 0) !== 0) return json({ error: "wrong key — make a new one in HealthOS → Settings → Apple Health" }, 401);
+      const text = String(body.text ?? "").slice(0, 400), now = this.now();
+      if (!text.trim()) return json({ error: "nothing said" }, 400);
+      const texts = Array.isArray(body.texts) ? body.texts.filter((t): t is string => typeof t === "string").map((t) => t.slice(0, 400)).slice(0, 12) : [];
+      const found = Array.isArray(body.found) ? body.found.slice(0, 12) : [];
+      const q = ((await this.storage.get<Said[]>("say:queue")) ?? []).filter((x) => now - x.at < 14 * DAY);
+      q.push({ id: `siri-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`, at: now, text, ...(texts.length ? { texts } : {}), ...(found.length ? { found } : {}) });
+      await this.storage.put("say:queue", q.slice(-50));
+      return json({ ok: true, reply: typeof body.reply === "string" && body.reply ? body.reply.slice(0, 600) : "Got it. It's logged when HealthOS opens." });
+    }
+    if (path === "said") {
+      const q = ((await this.storage.get<Said[]>("say:queue")) ?? []).filter((x) => this.now() - x.at < 14 * DAY);
+      await this.storage.delete("say:queue");
+      return json({ said: q });
     }
     if (path === "health-in") {
       const hash = await this.storage.get<string>("health:key"), given = String(body.hash ?? "");

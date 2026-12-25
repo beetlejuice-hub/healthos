@@ -134,7 +134,7 @@ export function Log() {
  * (marked "AI estimate"), so typing the same words next time is free. One item → it also
  * remembers exactly what you typed.
  */
-async function aiDescribe(text: string | undefined, image?: File, lookup = false): Promise<{ items: Item[]; drinks: Drink[]; message?: string }> {
+export async function aiDescribe(text: string | undefined, image?: File, lookup = false): Promise<{ items: Item[]; drinks: Drink[]; message?: string }> {
   const img = image ? await shrinkImage(image) : undefined;
   const r = await askAi({ task: "describe", ...(text ? { text } : {}), ...(img ? { image: img } : {}), ...(lookup ? { lookup } : {}) });
   if (!r.ok) return { items: [], drinks: [], message: r.message };

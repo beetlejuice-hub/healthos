@@ -57,3 +57,12 @@ describe("the reads on the Mac too (PLAN 237)", () => {
     expect(bridgeJob({ task: "review", kind: "week", from: "2026-11-23", to: "2026-11-29", context: "x" }, "2026-12-02")!.prompt).toMatch(/Write my week read: 2026-11-23 to 2026-11-29/);
   });
 });
+
+describe("the Say box's split on the Mac (PLAN 262)", () => {
+  it("a quick job on the small model, with the schema; its answer checked like the API's", async () => {
+    const j = bridgeJob({ task: "say", text: "wiped, grabbed a burrito" }, "2026-12-17")!;
+    expect([j.task, j.model, j.web, j.waitS]).toEqual(["say", "haiku", false, 60]);
+    expect(j.prompt).toMatch(/^What I said: wiped, grabbed a burrito/);
+    expect(j.prompt).toContain('"pieces"');
+  });
+});

@@ -58,6 +58,10 @@ export function bridgeJob(b: AiRequest, today: string): BridgeJob | null {
       system: `${SYSTEM.chat.replace(/^Tools \(owner[^\n]*\n/m, "")}\n\nHere you have no look-up tools: answer from the context below (it has the last 14 days and today), and search the web when the question needs outside facts. Changes and logging: put each one in "proposals" (the propose tool's fields: change, why, and that change's fields) — the app shows each as a card with Apply.`,
       prompt: `Today is ${today}.\n\nContext — my data right now:\n${b.context}\n\nOur conversation (answer my last message):\n${talk}\n\nAnswer with ONLY a JSON object, no prose around it, in this shape (proposals and remember may be empty lists):\n${CHAT_SHAPE}` };
   }
+  if (b.task === "say") {
+    return { task: "say", system: SYSTEM.say, web: false, waitS: 60, model: "haiku",
+      prompt: `What I said: ${b.text}\n\nAnswer with ONLY a JSON object, no prose, matching this JSON schema:\n${JSON.stringify(SCHEMAS.say)}` };
+  }
   if ((BRIDGE_READS as readonly string[]).includes(b.task)) {
     if ("turn" in b && b.turn?.length) return null; // a look-up round: the API's (the Mac never asks for one)
     const schema = (SCHEMAS as Record<string, unknown>)[b.task];

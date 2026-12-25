@@ -10,6 +10,12 @@ import { feelWorld } from "../bench";
 import { EMPTY_AI, type State } from "../store";
 import { DEFAULT_GOALS } from "../types";
 import { addDays } from "../time";
+/** Every task that reads his data or says anything to him; the Say box's split (PLAN 262) only cuts a sentence into pieces. */
+const ADVISING = Object.entries(SYSTEM).filter(([task]) => task !== "say");
+it("the Say box's split is the only task without the voice and its rules, and gives no advice", () => {
+  expect(Object.keys(SYSTEM).filter((t) => !SYSTEM[t as keyof typeof SYSTEM].includes("Hard rules: you are not a doctor"))).toEqual(["say"]);
+  expect(SYSTEM.say).toMatch(/Never add what wasn't said/);
+});
 
 describe("AI answers become your own data", () => {
   it("a described long coffee becomes your drink, found by what you typed next time — no AI", () => {
@@ -204,14 +210,14 @@ describe("the AI knows everything about mood (owner, 2 Oct)", () => {
 describe("the AI's timing rule (PLAN 75)", () => {
   it("every task is told a supplement can't change a check-in minutes later, and which days are days without (PLAN 124)", () => {
     // owner, 13 Oct: "if i take X and after 2 minutes i log very bad mood, you shouldnt connect X and low mood"
-    for (const [task, text] of Object.entries(SYSTEM)) {
+    for (const [task, text] of ADVISING) {
       expect(text, task).toMatch(/Never link a check-in to something logged less than 30 minutes before it, and for supplements not less than an hour/);
       expect(text, task).toMatch(/not logged = not taken\); a day with nothing logged at all, and today until it's over, are unknown/);
       expect(text, task).not.toMatch(/an unticked day is unknown/); // the 13 Oct rule, replaced on 20 Oct
     }
   });
   it("every task ties its suggestions to his goals when he named some (PLAN 131)", () => {
-    for (const [task, text] of Object.entries(SYSTEM)) expect(text, task).toMatch(/when About me lists "My goals", tie every suggestion/);
+    for (const [task, text] of ADVISING) expect(text, task).toMatch(/when About me lists "My goals", tie every suggestion/);
   });
 });
 
@@ -295,7 +301,7 @@ describe("the AI knows what today is (owner, 16 Oct: the morning read took yeste
     expect(buildContext({ state: st, now, days, findings: [], patterns: [], slim: true })).toMatch(/^Now: .*"Last 7 days" ends yesterday/);
   });
   it("every task is told: the listed days end yesterday, never call them today", () => {
-    for (const text of Object.values(SYSTEM)) expect(text).toMatch(/"Last 14 days" ends yesterday — call those days yesterday or by their date, never "today"/);
+    for (const [, text] of ADVISING) expect(text).toMatch(/"Last 14 days" ends yesterday — call those days yesterday or by their date, never "today"/);
   });
 });
 

@@ -11,7 +11,7 @@
 import { topicKey } from "./said";
 import { checkDiscovery, type Discovery } from "./discover";
 
-export type Task = "describe" | "supplement" | "chat" | "questions" | "digest" | "night" | "review" | "dive" | "verdict" | "research";
+export type Task = "describe" | "supplement" | "chat" | "questions" | "digest" | "night" | "review" | "dive" | "verdict" | "research" | "say";
 export type ModelChoice = "opus" | "sonnet" | "haiku";
 /**
  * Light = food, photos and quick questions (many small calls); everyday = the chat; reads = the morning and night reads
@@ -29,7 +29,7 @@ export const MODELS: Record<ModelChoice, { id: string; label: string; inUsd: num
 /** Web search is billed per search on top of tokens. */
 export const WEB_SEARCH_USD = 0.01;
 
-export const TIER: Record<Task, Tier> = { describe: "light", chat: "everyday", questions: "light", supplement: "research", digest: "reads", night: "reads", review: "reads", dive: "research", verdict: "research", research: "reads" };
+export const TIER: Record<Task, Tier> = { describe: "light", chat: "everyday", questions: "light", supplement: "research", digest: "reads", night: "reads", review: "reads", dive: "research", verdict: "research", research: "reads", say: "light" };
 export type Models = Record<Tier, ModelChoice>;
 /**
  * Haiku where it's simple, Sonnet where it thinks. Owner, 27 Oct: the reads and the chat on Sonnet, Opus for the research.
@@ -312,6 +312,7 @@ export const SCHEMAS: Record<Exclude<Task, "supplement" | "digest" | "chat" | "n
     }, ["kind", "name", "amount", "confidence", "note"])),
   }),
   questions: obj({ questions: arr(obj({ id: str, text: str, why: str, options: arr(str), key: str, repeat: { type: "string", enum: ["daily", "once"] }, kind: { type: "string", enum: [...Q_KINDS] } })) }),
+  say: obj({ pieces: arr(obj({ kind: { type: "string", enum: ["food", "feel", "sleep", "weight", "supp", "skip", "note"] }, text: str })) }),
   review: obj({ title: str, summary: str, notices: arr(obj({ title: str, text: str, measure: str })), next: arr(obj({ what: str, why: str })), remember: arr(str),
     checks: arr(obj({ id: str, verdict: { type: "string", enum: ["noise", "obvious"] }, why: str })) }, ["title", "summary", "notices", "next", "remember"]),
 };
@@ -431,6 +432,16 @@ Task: the user's week read or month read — the step back from the days (owner:
 - remember: 0–2 lasting patterns, only when the data shows them over several weeks and they aren't in "What you remember about me". Empty otherwise.
 - checks (month reads only — owner: "an overall check … catch things like findings that are irrelevant, nonsense, or its just simply clear that they are not affecting eachother - and just name these, not delete"): when "## Findings on show — the overall check" is in the context, name 0–5 of them that look like noise (thin evidence, one odd stretch of days, an effect the size chance gives) or plain sense (two measures of the same thing, e.g. coffee and caffeine; something true by definition). Each: its [id] exactly as given, verdict "noise" or "obvious", and why in one line with the numbers. Leave out the ones that look fine, and never call one noise just because it's surprising. Leave the field out when there's no such section.
 Use "goes with", never "causes". No medical advice; anything health-worrying → "worth asking a doctor".`,
+  // no VOICE: nothing here is read by him, and the shorter the cheaper (it runs on most things said to the Say box)
+  say: `You split what someone said to their health tracker into short plain pieces the app's parser reads. Pieces, in the order said:
+- food: what they ate or drank, with the amount if they said one, in the words they used ("2 eggs and toast", "a big bowl of pityókaleves", "burrito", "3 beers"). Nothing about how it was ("decent", "healthy") — that's a note.
+- feel: a score 1–10 in exactly this form: "mood 7", "energy 3", "focus 4", "stress 8", "anxiety 6" — several joined by ", " ("energy 2, stress 8"). 10 is the most: great mood, lots of energy, very stressed. Only what they said or clearly meant ("wiped" = energy 2; "anxious about the call" = anxiety 7).
+- sleep: "slept well", "slept badly", "slept ok", "woke up twice", "took ages to fall asleep".
+- weight: "weight 82.4 kg".
+- supp: "took magnesium", "took my vitamins".
+- skip: "skipped breakfast", "no coffee", "didn't go to the gym".
+- note: anything else worth keeping, in their own words, short.
+Keep a time or day they said inside the piece it belongs to ("ate eggs at 8", "yesterday slept badly"). Never add what wasn't said. Names may be Hungarian, Romanian or misspelled — keep them as said. Answer with the pieces only.`,
   describe: `${VOICE}
 Task: turn a description and/or photo of food or drink into items with nutrition values. Rules:
 - Split a meal into its parts when they're logged separately (toast and butter), keep a dish whole when it's one thing (lasagne).
@@ -645,6 +656,15 @@ export function checkQuestions(a: QuestionsAnswer): QuestionsAnswer {
   return { questions: checkAsk(a?.questions).filter((q) => q.kind !== "study") };
 }
 
+export type SayKind = "food" | "feel" | "sleep" | "weight" | "supp" | "skip" | "note";
+export type SayAnswer = { pieces: { kind: SayKind; text: string }[] };
+const SAY_KINDS = new Set<string>(["food", "feel", "sleep", "weight", "supp", "skip", "note"]);
+/** Pieces of a known kind with a short text, 12 at most. */
+export function checkSay(a: SayAnswer): SayAnswer {
+  return { pieces: (Array.isArray(a?.pieces) ? a.pieces : []).filter((p) => p && SAY_KINDS.has(p.kind) && typeof p.text === "string" && p.text.trim().length > 0 && p.text.length <= 200)
+    .slice(0, 12).map((p) => ({ kind: p.kind, text: p.text.trim() })) };
+}
+
 export function checkChat(a: ChatAnswer): ChatAnswer {
   const names = new Set<string>(CHAT_TOOLS.map((t) => t.name));
   const calls = (a.calls ?? []).filter((c) => c && typeof c.id === "string" && names.has(c.name) && c.input && typeof c.input === "object");
@@ -674,9 +694,11 @@ export type AiRequest =
   /** An experiment that ended (PLAN 160): the app's own numbers in the context; the AI adds what studies say and what next. */
   | { task: "verdict"; context: string }
   /** The app's own research on one topic from his data (PLAN 192): no look-up rounds, 3 searches at most. */
-  | { task: "research"; context: string; turn?: ChatTurn[]; final?: boolean };
+  | { task: "research"; context: string; turn?: ChatTurn[]; final?: boolean }
+  /** A sentence the Say box couldn't split on its own (PLAN 262): back as pieces it can. */
+  | { task: "say"; text: string };
 
-export type AiAnswer<T extends Task> = T extends "describe" ? { items: DescribedItem[]; dropped: string[] } : T extends "supplement" ? SupplementAnswer : T extends "chat" ? ChatAnswer : T extends "questions" ? QuestionsAnswer : T extends "night" ? NightAnswer : T extends "review" ? ReviewAnswer : T extends "dive" ? DiveAnswer : T extends "research" ? ResearchAnswer : T extends "verdict" ? VerdictAnswer : DigestAnswer;
+export type AiAnswer<T extends Task> = T extends "describe" ? { items: DescribedItem[]; dropped: string[] } : T extends "supplement" ? SupplementAnswer : T extends "chat" ? ChatAnswer : T extends "questions" ? QuestionsAnswer : T extends "night" ? NightAnswer : T extends "review" ? ReviewAnswer : T extends "dive" ? DiveAnswer : T extends "research" ? ResearchAnswer : T extends "verdict" ? VerdictAnswer : T extends "say" ? SayAnswer : DigestAnswer;
 
 /**
  * Why an AI call failed, in plain words, each with its code (owner, 27 Oct: "we need error codes for stuff, like if ai cant
@@ -744,6 +766,8 @@ export const TYPICAL: Record<Task, { perDay: number; in: number; out: number; se
   supplement: { perDay: 0.2, in: 9000, out: 2000, searches: 3 },
   // the app's own research (PLAN 192): 4 a week at most, a small context, 3 searches
   research: { perDay: 4 / 7, in: 6000, out: 1200, searches: 3 },
+  // the Say box's sentences it couldn't split (PLAN 262): a short prompt, a few pieces back
+  say: { perDay: 2, in: 700, out: 150, searches: 0 },
 };
 const TASKS = Object.keys(TYPICAL) as Task[];
 

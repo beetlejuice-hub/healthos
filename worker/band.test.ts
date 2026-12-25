@@ -649,6 +649,73 @@ describe("/api/health — Apple Health in (PLAN 184)", () => {
     expect(d.samples).toEqual([{ type: "walk", at: Date.parse("2026-10-28T19:00:00Z"), value: 4.9 }, { type: "weight", at: Date.parse("2026-10-29T06:31:00Z"), value: 82.4 }, { type: "fat", at: Date.parse("2026-10-29T06:31:00Z"), value: 18.6 }]);
     expect([d.last.at, d.key]).toEqual([NOW, true]);
   });
+  it("Siri (PLAN 262): what's said with the same key waits until the app takes it, once; JSON, Form or plain text", async () => {
+    const { e, f } = world();
+    const { key } = (await (await handleHealth(call("/api/health/key", "POST", "good"), e as never, f)).json()) as { key: string };
+    expect(await (await handleHealth(call("/api/health/say", "POST", key, { text: "  had 2 eggs,\n tired " }), e as never, f)).json()).toEqual({ ok: true, reply: "Logged 2 eggs, 140 kcal; and energy 3." });
+    const form = new Request("https://healthos.example/api/health/say", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/x-www-form-urlencoded" }, body: "text=slept+badly" });
+    expect((await handleHealth(form, e as never, f)).status).toBe(200);
+    const plain = new Request("https://healthos.example/api/health/say", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "text/plain" }, body: "weighed 81.9" });
+    expect((await handleHealth(plain, e as never, f)).status).toBe(200);
+    const took = (await (await handleHealth(call("/api/health/said", "POST", "good"), e as never, f)).json()) as { said: { id: string; at: number; text: string }[] };
+    expect(took.said.map((x) => [x.text, x.at])).toEqual([["had 2 eggs, tired", NOW], ["slept badly", NOW], ["weighed 81.9", NOW]]);
+    expect(new Set(took.said.map((x) => x.id)).size).toBe(3);
+    expect(((await (await handleHealth(call("/api/health/said", "POST", "good"), e as never, f)).json()) as { said: unknown[] }).said).toEqual([]); // once
+  });
+  it("Siri works it out when it's said: a food it doesn't know goes to the AI, Siri says the calories, the app gets what was found", async () => {
+    const { e, f: base } = world();
+    const gem: string[] = [];
+    const burger = { kind: "food", name: "Burger (Ler)", amount: "1 burger", per100: { kcal: 250, p: 13, c: 22, f: 12 }, unit: { name: "burger", g: 300 }, count: 1, confidence: "medium", note: "a typical smash burger" };
+    const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = new Request(input, init);
+      if (new URL(req.url).hostname === "generativelanguage.googleapis.com") {
+        gem.push(JSON.stringify(await req.json()));
+        return Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify({ items: [burger], dropped: [] }) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 800, candidatesTokenCount: 200 } });
+      }
+      return base(input, init);
+    }) as typeof fetch;
+    const ge = { ...e, GEMINI_FREE_KEY: "free-key" };
+    // a wrong key spends nothing
+    expect((await handleHealth(call("/api/health/say", "POST", `u1.${"0".repeat(48)}`, { text: "I ate a burger from Ler" }), ge as never, f)).status).toBe(401);
+    expect(gem).toEqual([]);
+    const { key } = (await (await handleHealth(call("/api/health/key", "POST", "good"), ge as never, f)).json()) as { key: string };
+    // the app leaves its own foods: "protein breakfast" is read with them, no lookup
+    const own = { id: "custom:pb", name: "Protein breakfast", per100: { kcal: 180, p: 20, c: 10, f: 6 }, source: "custom", units: [{ name: "plate", g: 350 }], servingG: 350 };
+    expect((await handleHealth(call("/api/health/sayctx", "POST", "bad", { ctx: { foods: [], drinks: [], supps: [] } }), ge as never, f)).status).toBe(401);
+    expect((await handleHealth(call("/api/health/sayctx", "POST", "good", { foods: [] }), ge as never, f)).status).toBe(400);
+    expect((await handleHealth(call("/api/health/sayctx", "POST", "good", { ctx: { foods: [own], drinks: [], supps: [] }, tz: "Europe/Budapest" }), ge as never, f)).status).toBe(200);
+    expect(await (await handleHealth(call("/api/health/say", "POST", key, { text: "had protein breakfast" }), ge as never, f)).json()).toEqual({ ok: true, reply: "Logged 1 plate Protein breakfast, 630 kcal." });
+    expect(gem).toEqual([]);
+    expect(await (await handleHealth(call("/api/health/say", "POST", key, { text: "I ate a burger from Ler" }), ge as never, f)).json()).toEqual({ ok: true, reply: "Logged a burger from Ler, about 750 kcal." });
+    expect(gem).toHaveLength(1);
+    expect(gem[0]).toContain("a burger from Ler");
+    const took = (await (await handleHealth(call("/api/health/said", "POST", "good"), ge as never, f)).json()) as { said: { text: string; texts?: string[]; found?: { piece: string; via: string; lines: { food: { name: string; per100: { kcal: number } }; count: number }[] }[] }[] };
+    expect(took.said.map((x) => x.texts)).toEqual([["had protein breakfast"], ["I ate a burger from Ler"]]);
+    expect(took.said[0].found).toBeUndefined();
+    const fd = took.said[1].found!;
+    expect(fd.map((x) => [x.piece, x.via])).toEqual([["a burger from Ler", "ai"]]);
+    expect([fd[0].lines[0].food.name, fd[0].lines[0].food.per100.kcal, fd[0].lines[0].count]).toEqual(["Burger (Ler)", 250, 1]);
+    // the call is in the server's ledger
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Budapest", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
+    const led = (await (await e.BAND.get("_ai").fetch(new Request(`https://band/ai-ledger?day=${day}`))).json()) as { users: Record<string, { calls: number }> };
+    expect(led.users.u1.calls).toBe(1);
+  });
+  it("Siri with no AI and no database: the text waits for the app, and Siri says so", async () => {
+    const { e, f } = world();
+    const { key } = (await (await handleHealth(call("/api/health/key", "POST", "good"), e as never, f)).json()) as { key: string };
+    expect(await (await handleHealth(call("/api/health/say", "POST", key, { text: "ate a burger from Ler, mood 7" }), e as never, f)).json()).toEqual({ ok: true, reply: "Logged mood 7. I'll work out a burger from Ler when HealthOS opens." });
+  });
+  it("Siri controls: wrong key, someone else's account, nothing said, too long, not signed in to take it", async () => {
+    const { e, f } = world();
+    const { key } = (await (await handleHealth(call("/api/health/key", "POST", "good"), e as never, f)).json()) as { key: string };
+    for (const k of [`u1.${"0".repeat(48)}`, "u1", "", `u2.${key.split(".")[1]}`]) expect((await handleHealth(call("/api/health/say", "POST", k, { text: "hi" }), e as never, f)).status).toBe(401);
+    expect((await handleHealth(call("/api/health/say", "POST", key, { text: "   " }), e as never, f)).status).toBe(400);
+    expect((await handleHealth(call("/api/health/say", "POST", key, { text: "x".repeat(5000) }), e as never, f)).status).toBe(413);
+    expect((await handleHealth(call("/api/health/say", "GET", key), e as never, f)).status).toBe(405);
+    expect((await handleHealth(call("/api/health/said", "POST", "bad"), e as never, f)).status).toBe(401);
+    expect((await handleHealth(call("/api/health/said", "GET", "good"), e as never, f)).status).toBe(405);
+    expect(((await (await handleHealth(call("/api/health/said", "POST", "good"), e as never, f)).json()) as { said: unknown[] }).said).toEqual([]);
+  });
   it("controls: a wrong key, no key, a key from before a new one, someone else's account → nothing kept", async () => {
     const { e, f } = world();
     const { key: old } = (await (await handleHealth(call("/api/health/key", "POST", "good"), e as never, f)).json()) as { key: string };

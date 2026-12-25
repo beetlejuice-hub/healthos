@@ -11,7 +11,7 @@ export const JOBS: { name: string; tasks: Task[] }[] = [
   { name: "chat", tasks: ["chat"] },
   { name: "deep dive & experiments", tasks: ["dive", "verdict"] },
   { name: "research", tasks: ["research", "supplement"] },
-  { name: "food & drink", tasks: ["describe"] },
+  { name: "food & drink", tasks: ["describe", "say"] },
   { name: "questions", tasks: ["questions"] },
 ];
 

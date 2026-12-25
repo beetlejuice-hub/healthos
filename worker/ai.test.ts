@@ -1,7 +1,7 @@
 import { CONTEXT_LIMIT } from "../src/lib/ai/limits";
 import { describe, expect, it } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
-import { handleAi, whyFailed } from "./ai";
+import { handleAi, serverAsk, whyFailed } from "./ai";
 import { SCHEMAS, SYSTEM } from "../src/lib/ai/tasks";
 
 /** A fake Supabase (one user, the docs table) and a fake Anthropic API, behind one fetch. */
@@ -512,7 +512,7 @@ describe("strict schemas stay inside the API's limits", () => {
   const bodies: Record<string, object> = {
     chat: { task: "chat", messages: [{ role: "user", text: "hi" }], context: "c" },
     digest: { task: "digest", context: "c", shown: [] }, night: { task: "night", day: "2026-10-28", context: "c" }, dive: { task: "dive", context: "c" },
-    questions: { task: "questions", context: "c", asked: [] }, describe: { task: "describe", text: "2 eggs" },
+    questions: { task: "questions", context: "c", asked: [] }, describe: { task: "describe", text: "2 eggs" }, say: { task: "say", text: "wiped, had a burrito" },
     supplement: { task: "supplement", name: "Creatine", context: "c" }, verdict: { task: "verdict", context: "c" }, research: { task: "research", context: "c" },
   };
   for (const [task, body] of Object.entries(bodies)) it(task, async () => {
@@ -551,6 +551,22 @@ describe("the light jobs on Gemini first", () => {
     expect([gc.responseMimeType, gc.responseJsonSchema]).toEqual(["application/json", SCHEMAS.describe]);
     expect((g.body.contents as { parts: { text: string }[] }[])[0].parts).toEqual([{ text: "What I had: my usual long coffee, big cup" }]);
   });
+  it("Siri's ask (PLAN 262): free tier, then his credits; never Claude; nothing for a task Gemini doesn't take or a wrong account", async () => {
+    let w = world([], { gemini: [{ text: JSON.stringify(coffee) }] });
+    expect(((await serverAsk({ task: "describe", text: "long coffee" }, gEnv, "u1", w.deps)) as { items: { name: string }[] }).items[0].name).toBe("Long coffee, large");
+    expect([w.gemSent.map((g) => g.headers["x-goog-api-key"]), w.sent.length]).toEqual([["free-key"], 0]);
+    w = world([], { gemini: [{ status: 429 }, { text: JSON.stringify(coffee) }] });
+    expect(await serverAsk({ task: "describe", text: "long coffee" }, gEnv, "u1", w.deps)).toBeTruthy();
+    expect([w.gemSent.map((g) => g.headers["x-goog-api-key"]), w.sent.length]).toEqual([["free-key", "paid-key"], 0]);
+    w = world([], { gemini: [{ status: 500 }, { status: 500 }] });
+    expect(await serverAsk({ task: "describe", text: "long coffee" }, { ...gEnv, ANTHROPIC_API_KEY: "sk" }, "u1", w.deps)).toBeNull();
+    expect(w.sent.length).toBe(0);
+    w = world([], {});
+    expect(await serverAsk({ task: "describe", text: "x", lookup: true }, gEnv, "u1", w.deps)).toBeNull(); // a look-up isn't Gemini's
+    expect(await serverAsk({ task: "describe", text: "long coffee" }, { ...gEnv, AI_ALLOW: "someone-else" }, "u1", w.deps)).toBeNull();
+    expect(await serverAsk({ task: "describe", text: "" }, gEnv, "u1", w.deps)).toBeNull();
+    expect(w.gemSent.length).toBe(0);
+  });
   it("a photo goes as the picture itself", async () => {
     const w = world([], { gemini: [{ text: JSON.stringify(coffee) }] });
     await handleAi(post({ task: "describe", image: { mediaType: "image/jpeg", data: "AAAA" } }), gEnv, w.deps);
@@ -585,6 +601,26 @@ describe("the light jobs on Gemini first", () => {
     await handleAi(post({ task: "chat", context: "x", messages: [{ role: "user", text: "hi" }] }), gEnv, w.deps);
     await handleAi(post({ task: "describe", text: "coffee" }), env, w.deps);
     expect([w.gemSent.length, w.sent.length]).toEqual([0, 3]);
+  });
+  it("the Say box's split goes too (PLAN 262): pieces back, checked", async () => {
+    const pieces = { pieces: [{ kind: "feel", text: "energy 2" }, { kind: "food", text: "burrito" }, { kind: "made-up", text: "x" }, { kind: "note", text: "" }] };
+    const w = world([], { gemini: [{ text: JSON.stringify(pieces) }] });
+    const res = await handleAi(post({ task: "say", text: "wiped after that meeting, grabbed a burrito" }), gEnv, w.deps);
+    const body = (await res.json()) as { answer: { pieces: unknown[] } };
+    expect([res.status, w.gemSent.length, w.sent.length]).toEqual([200, 1, 0]);
+    expect(body.answer.pieces).toEqual([{ kind: "feel", text: "energy 2" }, { kind: "food", text: "burrito" }]);
+    expect(JSON.stringify(w.gemSent[0].body)).toContain("What I said: wiped after that meeting, grabbed a burrito");
+  });
+  it("say: on Claude it's the light tier (Haiku), structured; blank or long text is refused before spending", async () => {
+    const w = world([{ text: JSON.stringify({ pieces: [{ kind: "skip", text: "gym" }] }) }]);
+    const res = await handleAi(post({ task: "say", text: "no gym today, too sore" }), env, w.deps);
+    expect(res.status).toBe(200);
+    expect([w.sent[0].body.model, !!(w.sent[0].body.output_config as { format?: object })?.format]).toEqual(["claude-haiku-5-5", true]);
+    const w2 = world([]);
+    expect((await handleAi(post({ task: "say", text: "  " }), env, w2.deps)).status).toBe(400);
+    expect((await handleAi(post({ task: "say", text: "x".repeat(601) }), env, w2.deps)).status).toBe(400);
+    expect((await handleAi(post({ task: "say" }), env, w2.deps)).status).toBe(400);
+    expect(w2.sent.length).toBe(0);
   });
   it("Settings can say which keys are set", async () => {
     const w = world([]);

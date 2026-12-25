@@ -9,6 +9,7 @@ import { supabase } from "./supabase";
 import { act, getState } from "./store";
 import { onSyncSettled, syncSettled } from "./session";
 import { weighInsToAdd, type HealthSample } from "./healthimport";
+import { ctxOf, type Found } from "./said";
 
 export type HealthLast = { at: number; types: string[]; /** a field that came but was left out, and why */ skipped?: Record<string, string> } | null;
 /** "off": the server can't take it (503). null: not asked yet. */
@@ -26,6 +27,33 @@ async function api<T>(op: string, post = false): Promise<T> {
   if (r.status === 503) { set({ off: true }); throw new Error(j.error ?? "Apple Health isn't set up on the server"); }
   if (!r.ok) throw new Error(j.error ?? `server answered ${r.status}`);
   return j;
+}
+
+/** What was said by Siri (PLAN 262) since the app last looked: handed over once. [] when there's nothing, or no server. */
+export type SaidItem = { id: string; at: number; text: string; /** What the server worked out (lib/said): the sentences to log, the foods found. */ texts?: string[]; found?: Found[] };
+export async function takeSaid(): Promise<SaidItem[]> {
+  try { return (await api<{ said?: SaidItem[] }>("said", true)).said ?? []; } catch { return []; }
+}
+
+/**
+ * Your foods, drinks and stack, left at the server so what you tell Siri is read with them there (PLAN 262): sent when
+ * they've changed since the last time this phone sent them, and not before this phone has synced (an empty list would
+ * replace the real one).
+ */
+export async function pushSayCtx(keepalive = false): Promise<void> {
+  if (!syncSettled()) return;
+  const s = getState(), ctx = ctxOf(s);
+  const body = JSON.stringify({ ctx, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  let h = 5381;
+  for (let i = 0; i < body.length; i++) h = ((h << 5) + h + body.charCodeAt(i)) | 0;
+  const mark = `${body.length}.${h >>> 0}`;
+  try { if (localStorage.getItem("healthos:sayctx") === mark) return; } catch { /* private mode: send */ }
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return;
+  try {
+    const r = await fetch("/api/health/sayctx", { method: "POST", keepalive: keepalive && body.length < 60_000, headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` }, body });
+    if (r.ok) localStorage.setItem("healthos:sayctx", mark);
+  } catch { /* next time */ }
 }
 
 /** What came, made into weigh-ins: once this phone has synced (else when it has). */

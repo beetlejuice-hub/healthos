@@ -44,6 +44,19 @@ export function AppleHealth() {
         {h.key && <button type="button" className="pill-btn" onClick={() => void refreshHealth()}>Check now</button>}
       </div>
       {err && <p className="note err">Couldn't make a key: {err}</p>}
+      {/* PLAN 262 (owner, 17 Dec: "I can just talk to it"): the same key lets a Siri Shortcut post what he says */}
+      {(h.key || made) && <details className="ah-siri">
+        <summary>Say it by Siri or the Action button</summary>
+        <div className="cu-btns"><button type="button" className="pill-btn" onClick={() => void copy("say", `${location.origin}/api/health/say`)}>{copied === "say" ? "Copied" : "Copy the Siri URL"}</button></div>
+        <ol className="ah-steps">
+          <li>Shortcuts → <b>+</b> → name it <b>Log it</b> (that's what you'll say: “Hey Siri, log it”).</li>
+          <li><b>Dictate Text</b>.</li>
+          <li><b>Get Contents of URL</b>: the Siri URL · Method POST · Header <b>Authorization</b> = the same as in your HealthOS Shortcut · Request Body JSON: <code>text</code> = Dictated Text.</li>
+          <li><b>Get Dictionary Value</b> <code>reply</code> → <b>Speak Text</b>.</li>
+          <li>Settings → Action Button → Shortcut → Log it, if you want it on the button.</li>
+        </ol>
+        <p className="note">Say it like you'd type it: “I ate a burger from Ler, mood 7”. It's worked out the moment you say it — a food it doesn't know is looked up, by the AI if need be — and Siri says back what it logged, calories included. It shows in HealthOS when you next open it, at the time you said it, with one Undo.</p>
+      </details>}
       {made && <div className="ah-setup">
         <p className="note">Your key — like a password, only for this. It's shown once; a new key replaces it.</p>
         <code className="ah-key">{made.key}</code>

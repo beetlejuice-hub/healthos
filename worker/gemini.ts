@@ -12,7 +12,7 @@
  * and GEMINI_PAID_MODEL override them.
  */
 
-import { SCHEMAS, SYSTEM, checkDescribe, checkQuestions, type AiRequest, type Task } from "../src/lib/ai/tasks";
+import { SCHEMAS, SYSTEM, checkDescribe, checkQuestions, checkSay, type AiRequest, type Task } from "../src/lib/ai/tasks";
 
 export type Via = "gemini-free" | "gemini";
 export type GeminiEnv = { GEMINI_FREE_KEY?: string; GEMINI_API_KEY?: string; GEMINI_MODEL?: string; GEMINI_PAID_MODEL?: string };
@@ -25,7 +25,7 @@ export const GEMINI = {
 } as const;
 
 /** Which requests may go to Gemini: food estimates without a web look-up, and the questions. Nothing with his whole day. */
-export const forGemini = (b: AiRequest): boolean => (b.task === "describe" && !b.lookup) || b.task === "questions";
+export const forGemini = (b: AiRequest): boolean => (b.task === "describe" && !b.lookup) || b.task === "questions" || b.task === "say";
 
 /** The providers to try, in order, with what's set: the free tier, then the credits. */
 export function geminiOrder(env: GeminiEnv): { via: Via; key: string; model: string }[] {
@@ -56,6 +56,7 @@ function partsFor(b: AiRequest, today: string): Part[] {
   if (b.task === "describe") {
     return [...(b.image ? [{ inlineData: { mimeType: b.image.mediaType, data: b.image.data } }] : []), { text: b.text ? `What I had: ${b.text}` : "What's in this photo? Log it." }];
   }
+  if (b.task === "say") return [{ text: `What I said: ${b.text}` }];
   if (b.task === "questions") return [{ text: `Today is ${today}.\n\nMy data:\n${b.context}\n\nAlready asked: ${b.asked.join(" | ") || "nothing yet"}` }];
   throw new GeminiMiss("refused", `not a Gemini task: ${b.task}`);
 }
@@ -82,5 +83,5 @@ export async function callGemini(b: AiRequest, p: { key: string; model: string }
   if (!text) throw new GeminiMiss("refused", `no answer (${c?.finishReason ?? "none"})`, usage);
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new GeminiMiss("bad-answer", `not JSON: ${text.slice(0, 80)}`, usage); }
-  try { return { answer: task === "describe" ? checkDescribe(raw as never) : checkQuestions(raw as never), usage }; } catch (e) { throw new GeminiMiss("bad-answer", (e as Error).message, usage); }
+  try { return { answer: task === "describe" ? checkDescribe(raw as never) : task === "say" ? checkSay(raw as never) : checkQuestions(raw as never), usage }; } catch (e) { throw new GeminiMiss("bad-answer", (e as Error).message, usage); }
 }

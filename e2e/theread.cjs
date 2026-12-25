@@ -49,7 +49,8 @@ const T = (h, m = 0, day = DAY) => new Date(`${day}T${String(h).padStart(2, '0')
   const rd = pg.locator('.brf'), cards = rd.locator('.brf-card');
   const titles = async () => cards.locator('h5').allTextContents();
   check(`morning: the read leads Today (${await rd.getAttribute('data-mode')})`, await rd.getAttribute('data-mode') === 'morning'
-    && await pg.evaluate(() => document.querySelector('.brf').getBoundingClientRect().top < 160));
+    // since PLAN 262 the Say box sits above it: the read is the first thing under the box
+    && await pg.evaluate(() => { const say = document.querySelector('.say'), brf = document.querySelector('.brf'); return !!say && say.nextElementSibling === brf && brf.getBoundingClientRect().top < 280; }));
   check(`…the app's own read inside it (${(await rd.innerText()).slice(0, 90).replace(/\n/g, ' | ')})`, /slept a little under your usual/.test(await rd.innerText()));
   check(`new for you: 4, newest first (${JSON.stringify(await titles())})`, JSON.stringify(await titles()) === JSON.stringify(['Coffee after 2 pm and your deep sleep', 'No screens after 22:00: It helped', 'Protein spread over the day', 'A walk goes with a better mood']));
   const card = (t) => cards.filter({ has: pg.locator('h5', { hasText: t }) });

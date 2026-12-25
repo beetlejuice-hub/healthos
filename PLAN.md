@@ -4924,3 +4924,67 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    and one quick AI question at a time sit under the read. The morning read keeps its timing — it stays till noon (or 2 h
    after a late one), then a line "Read today: morning read ›" brings it back — and last night's read shows again under
    the next morning's until it's been seen. e2e: theread (the old today/day/spot/suspect/patternask suites retired).
+
+## 17 Dec — "resistance free" (his words, a Siri note)
+
+> "the goal is to have it as a personal assistant basically that you can just talk and learn about your habits what you
+> do what you don't do what you avoid what you eat what you don't eat … the biggest issue right now is that I have to
+> type a lot of things and I have to edit and a lot of resistance … I can just either talk to it … or I can just type in
+> like a sentence that I eat decent and it will log it will understand what I'm talking about food"
+
+262. [x] **Say it: one box, logged at once** — branch `feat/say-box` (phases 1–2 built 17 Dec).
+   - **Why**: every log today is a form (pick the food, fix the amount, tap Log). The data and engines are fine; the
+     friction is the confirm step. Save first, fix later.
+   - **What**: one "Say it" box at the top of Today (type, keyboard dictation, or the mic). A sentence is split into
+     clauses and each is read (lib/say, pure, offline): food & drinks (the quick-add parser), how you feel (mood, energy,
+     focus, stress, anxiety from words like "tired", "foggy", "great"; "mood 7"), last night's sleep ("slept badly",
+     "slept 6h"), weight ("82.4 kg"), supplements from your stack ("took magnesium"), what you skipped or avoided
+     ("skipped gym", "no coffee today", "didn't eat breakfast" → a note tagged skipped), and anything else → a note (the
+     AI reads notes already). "yesterday" and a clock time move it. Nothing is asked: it's logged at once, the box shows
+     what it understood (one line per thing) and Undo takes it all back. Food the parser doesn't know goes the usual way
+     in the background — the food database, then the AI ("ate decent" → the AI's estimate, marked) — and lands logged.
+   - **Voice**: a mic button where the browser can listen (Web Speech); it sends when you stop talking. iPhone keyboard
+     dictation works everywhere anyway.
+   - **Siri** (phase 2, built): POST /api/health/say with the Apple Health key (JSON `{text}`, Form or plain text), a
+     Shortcut "Log it": Dictate Text → Get Contents of URL → Speak the `reply`. The BandHub keeps it (`say:queue`, 50, 14
+     days); POST /api/health/said hands it over once; the box takes it when Today opens or the app comes back (after sync),
+     each at the time it was said, under "Said to Siri", one Undo. Steps in Settings → Apple Health → "Say it by Siri".
+   - **Tests**: lib/say (21: each kind, mixed sentences, near-misses that must stay notes or food), worker/band.test
+     (Siri in, taken once, controls), e2e saybox (19 checks: mixed sentence, Undo, note, AI lookup, AI-off note, Siri).
+   - Gotchas found: "for lunch" was sent to the AI and saved as the food's alias, so a later "a decent lunch" matched it —
+     meal words are now dropped from the food piece. A lookup that finishes after Undo drops what it found.
+   - **Phase 3 (17 Dec, owner: "siri log stress at 5, or mood at 8" / "2 ok" / "if i add more food at once … make a meal
+     and name it")**:
+     - Siri phrasing: "log stress at 5", "mood at 8", "energy of 3/10", "stress level 6", "mood at eight", "stress five
+       out of ten" read as scores now (`plainScores`); a leading "log/track/add/note (that)" is dropped. "mood 7 at 5pm"
+       still means 17:00. A one-shot "Hey Siri, log stress 5" needs a native app; the Shortcut way is "Hey Siri, log it" →
+       say it.
+     - AI reader (task `say`, light tier → Mac bridge on Haiku, then Gemini, then Haiku API; no voice, ~700 in/150 out):
+       when the AI is on and a sentence of 3+ words reads as one plain note, the box shows "Reading …" and asks for pieces
+       (food/feel/sleep/weight/supp/skip/note, "never add what wasn't said"); each piece goes back through lib/say, so the
+       numbers stay ours. 20 s limit, then the note as before. Checked like every task (`checkSay`).
+     - Named meals: 2+ foods in one go → "Save these N as a meal" → name it → one custom food in plates with its parts
+       (`mealFood`, same as Log's "save as one food"; the same name again updates it). Next time "had protein breakfast"
+       logs the plate.
+     - Tests: lib/say 29, worker/ai + lib/ai (the say task on Gemini, Claude, bridge, bad input), e2e saybox (+AI split,
+       +named meal at 390 px).
+   - **Phase 4 (17 Dec, owner: "i just say like i ate a burger from ler, log it — and it logs at right time right
+     calories, fires ai if it doesnt know answer")**: Siri's sentence is worked out on the Worker the moment it's said.
+     - `lib/said` (pure, tested with fakes): the same reader as the box, with your foods/drinks/stack that the app leaves
+       at the server (`/api/health/sayctx`, sent when they change and when the app goes to the background); a sentence it
+       can only keep as a note → the AI split; each food it doesn't know → the food database median, then the AI estimate.
+       Siri says back what it logged: "Logged a burger from Ler, about 750 kcal." What it can't work out in 25 s: "I'll
+       work out X when HealthOS opens."
+     - Server AI (`serverAsk`): Gemini free tier first (quick: he's waiting on Siri), then his Mac (20 s cap), then Gemini
+       on credits; never the Claude API (paid, and no sign-in to charge it to). The key is checked before anything is
+       spent; every call counts in the server ledger, the account cap and the total ceiling hold. (Not in the Settings
+       usage doc, which needs the sign-in.)
+     - The queue keeps what was worked out (`texts`, `found`); the app saves it as found (same foods, same calories, the
+       AI foods kept as yours) and asks the AI nothing again. Still saved by the app when it opens: the entries live in
+       the synced state, which the Worker can't write.
+     - `fromDescribed` moved to `lib/ai/described` (no app state, so the Worker can use it).
+     - Tests: lib/said 10, worker/band (Siri works it out, no AI → waits, wrong key spends nothing, sayctx controls),
+       worker/ai (serverAsk order and refusals), e2e saybox (+found from the server: 750 kcal at the time said, no AI
+       call, ctx sent once).
+   - Open: "half a protein breakfast" reads as ½ apple (parser, P3).
+   - Later: learned "the usual"; one-tap asks; Today as a feed.

@@ -15,7 +15,10 @@
 import { fromOverland } from "../src/lib/placepoints";
 import { searchAll } from "../src/lib/foodsearch";
 import { lookupBarcode, normalizeGtin } from "../src/lib/barcode";
-import { handleAi, whoIs, type AiEnv } from "./ai";
+import { handleAi, serverAsk, whoIs, type AiEnv } from "./ai";
+import { chewSaid, type Chewed, type SaidCtx } from "../src/lib/said";
+import type { Food } from "../src/lib/types";
+import { checkDescribe, checkSay, type DescribeAnswer, type SayAnswer } from "../src/lib/ai/tasks";
 import { PushHub } from "./push";
 import { BandHub, type BandEnv } from "./band";
 import { authUrl, readState, signState } from "../src/lib/band";
@@ -32,7 +35,7 @@ declare const caches: { default: { match: (r: Request) => Promise<Response | und
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...extra } });
 
-export async function handleFood(req: Request, env: Env, ctx?: Ctx): Promise<Response> {
+export async function handleFood(req: Request, env: Env, ctx?: Ctx, f: typeof fetch = fetch): Promise<Response> {
   const params = new URL(req.url).searchParams;
   if (params.has("barcode")) return handleBarcode(params.get("barcode") ?? "", ctx);
   const q = (params.get("q") ?? "").trim();
@@ -41,7 +44,7 @@ export async function handleFood(req: Request, env: Env, ctx?: Ctx): Promise<Res
   const key = new Request(`https://cache.healthos/food/v3?q=${encodeURIComponent(q.toLowerCase())}`);
   const hit = await cache?.match(key);
   if (hit) return hit;
-  const result = await searchAll(q, env.USDA_KEY);
+  const result = await searchAll(q, env.USDA_KEY, f);
   const res = json(result, 200, { "cache-control": "public, max-age=86400" });
   // Only cache complete answers, so a hiccup upstream isn't remembered for a day.
   if (cache && result.sources.off === "ok" && result.sources.usda === "ok") ctx?.waitUntil(cache.put(key, res.clone()));
@@ -139,6 +142,8 @@ export async function handleBand(req: Request, env: Env, f: typeof fetch = fetch
  *   POST /api/health/key → { key, url } (signed in; a new key replaces the old — only its hash is kept)
  *   POST /api/health/in  (Authorization: Bearer <account>.<secret>) ← { weight, weightUnit, weightAt, fat, fatAt, walk, walkUnit, walkAt }
  *   GET  /api/health/data → { samples, last, key } (signed in)
+ *   POST /api/health/say (Authorization: Bearer <account>.<secret>) ← { text } (Siri, PLAN 262) → { ok, reply }
+ *   POST /api/health/said → { said: [{ id, at, text }] } (signed in; handed over once)
  */
 const sha256 = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -146,6 +151,31 @@ export async function handleHealth(req: Request, env: Env, f: typeof fetch = fet
   if (!env.BAND) return json({ error: "Apple Health isn't set up on this server" }, 503);
   const url = new URL(req.url), op = url.pathname.replace(/^\/api\/health\/?/, "");
   const hub = (id: string) => env.BAND!.get(env.BAND!.idFromName(id));
+  // Say it by Siri (PLAN 262; owner, 17 Dec: "I can just talk to it"): a Shortcut — Dictate Text, then Get Contents of URL
+  // with the same key — posts what was said; it waits here until the app opens and reads it like the box on Today.
+  if (op === "say") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    const [id, secret] = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim().split(".");
+    if (!id || !secret || !/^[\w-]{2,64}$/.test(id) || !/^[0-9a-f]{48}$/.test(secret)) return json({ error: "wrong key — make a new one in HealthOS → Settings → Apple Health" }, 401);
+    const raw = await req.text(), type = req.headers.get("content-type") ?? "";
+    if (raw.length > 4096) return json({ error: "too long" }, 413);
+    let text = "";
+    try { const j = JSON.parse(raw) as unknown; text = typeof j === "string" ? j : j && typeof j === "object" ? String((j as { text?: unknown }).text ?? "") : ""; } catch {
+      // a Shortcut body left on Form, or plain text
+      if (/form/i.test(type)) { try { text = String((await new Response(raw, { headers: { "content-type": type } }).formData()).get("text") ?? ""); } catch { text = ""; } }
+      else text = raw;
+    }
+    text = text.replace(/\s+/g, " ").trim().slice(0, 400);
+    if (!text) return json({ error: "nothing said — the Shortcut's Request Body should be JSON with a text field" }, 400);
+    const hash = await sha256(secret);
+    // the key first (a wrong one spends nothing), then worked out here, the moment it's said (owner, 17 Dec: "it logs at right
+    // time right calories, fires ai if it doesnt know"): Siri says back what it logged; the app saves it with what was found
+    const check = await hub(id).fetch(new Request("https://band/say-check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hash }) }));
+    if (!check.ok) return check;
+    const { ctx, tz } = (await check.json()) as { ctx?: SaidCtx | null; tz?: string };
+    const chewed = await chewSiri(text, ctx ?? { foods: [], drinks: [], supps: [] }, id, env, f, url.origin, tz);
+    return hub(id).fetch(new Request("https://band/say-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hash, text, ...(chewed ? { texts: chewed.texts, found: chewed.found, reply: chewed.reply } : {}) }) }));
+  }
   if (op === "in") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     const [id, secret] = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim().split(".");
@@ -162,16 +192,48 @@ export async function handleHealth(req: Request, env: Env, f: typeof fetch = fet
     const fail = post == null || typeof post !== "object" ? `nothing readable came (${type || "no content type"}, ${raw.length} bytes${raw ? `: ${raw.slice(0, 160)}` : ""}) — Get Contents of URL → Request Body should be JSON with the 7 fields` : null;
     return hub(id).fetch(new Request("https://band/health-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hash: await sha256(secret), post: fail ? null : post, fail }) }));
   }
-  if (op !== "key" && op !== "data") return json({ error: "not found" }, 404);
+  if (op !== "key" && op !== "data" && op !== "said" && op !== "sayctx") return json({ error: "not found" }, 404);
   const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
   if (!user) return json({ error: "sign in first" }, 401);
+  // your foods, drinks and stack, left here so what Siri's told is read with them (lib/said ctxOf; sent when they change)
+  if (op === "sayctx") {
+    if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    const raw = await req.text();
+    if (raw.length > 1_500_000) return json({ error: "too big" }, 413);
+    let b: { ctx?: SaidCtx; tz?: unknown };
+    try { b = JSON.parse(raw) as typeof b; } catch { return json({ error: "bad json" }, 400); }
+    const c = b.ctx;
+    if (!c || !Array.isArray(c.foods) || !Array.isArray(c.drinks) || !Array.isArray(c.supps)) return json({ error: "ctx: foods, drinks and supps" }, 400);
+    const tz = typeof b.tz === "string" && /^[\w+/-]{2,40}$/.test(b.tz) ? b.tz : undefined;
+    return hub(user.id).fetch(new Request("https://band/say-ctx", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ctx: { foods: c.foods.slice(0, 400), drinks: c.drinks.slice(0, 200), supps: c.supps.slice(0, 60) }, tz }) }));
+  }
   if (op === "key") {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
     const secret = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
     await hub(user.id).fetch(new Request("https://band/health-key", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hash: await sha256(secret) }) }));
     return json({ key: `${user.id}.${secret}`, url: `${url.origin}/api/health/in` });
   }
+  // what was said by Siri since the app last looked: handed over once, then gone from here (the app saves it as entries)
+  if (op === "said") return req.method === "POST" ? hub(user.id).fetch(new Request("https://band/said", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })) : json({ error: "POST only" }, 405);
   return hub(user.id).fetch(new Request("https://band/health-data"));
+}
+
+/** How long Siri's answer may take to work out: past it, the plain text goes in the queue and the app works it out. */
+export const SIRI_MS = 25_000;
+/**
+ * What Siri was told, worked out (lib/said): the food database through /api/food, the AI through serverAsk. null when it
+ * can't be in time or fails — the text alone is kept then, as before.
+ */
+async function chewSiri(text: string, ctx: SaidCtx, id: string, env: Env, f: typeof fetch, origin: string, tz?: string, ms = SIRI_MS): Promise<Chewed | null> {
+  const deps = { fetch: (u: RequestInfo | URL, i?: RequestInit) => f(u, i), now: Date.now };
+  const work = chewSaid(text, ctx, {
+    now: Date.now(),
+    search: async (q) => ((await (await handleFood(new Request(`${origin}/api/food?q=${encodeURIComponent(q)}`), env, undefined, f)).json()) as { foods?: Food[] }).foods ?? [],
+    split: async (t) => { const a = await serverAsk({ task: "say", text: t }, env, id, deps, { tz, bridgeMs: 12_000 }); return a ? checkSay(a as SayAnswer).pieces : null; },
+    describe: async (piece) => { const a = await serverAsk({ task: "describe", text: piece }, env, id, deps, { tz }); return a ? checkDescribe(a as DescribeAnswer).items : null; },
+  });
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([work, new Promise<null>((res) => { t = setTimeout(() => res(null), ms); })]); } catch { return null; } finally { clearTimeout(t); }
 }
 
 /**
@@ -293,7 +355,7 @@ export async function handlePlaces(req: Request, env: Env, f: typeof fetch = fet
     if (error) return json({ error }, 400);
     return hub(id).fetch(new Request("https://band/places-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hash: await sha256(secret), pts }) }));
   }
-  if (op !== "key" && op !== "data") return json({ error: "not found" }, 404);
+  if (op !== "key" && op !== "data" && op !== "said") return json({ error: "not found" }, 404);
   const user = await whoIs(req, env, { fetch: (u, i) => f(u, i), now: Date.now });
   if (!user) return json({ error: "sign in first" }, 401);
   if (op === "key") {
