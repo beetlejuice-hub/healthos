@@ -9,6 +9,7 @@ import { morningPlace } from "../lib/startnext";
 import { setAhead } from "../lib/push/behind";
 import { syncPlan } from "../lib/push/client";
 import { setRemind } from "../lib/push/remind";
+import { setMeals } from "../lib/push/meals";
 import { setTimer } from "../lib/push/timer";
 import { reminderPushes } from "../lib/reminders";
 import { onBreak, timerOf } from "../lib/tasklog";
@@ -52,6 +53,14 @@ export function useDayKeeper(now: number) {
       .sort((a, b) => a.start! - b.start!).map((i) => ({ id: i.id, title: i.title, at: dayStart + i.start! * MIN }));
     if (setAhead(list)) void syncPlan(true).catch(() => undefined);
   }, [aheadKey, t.status, Math.floor(nowMin / 10)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // today's blocks, so the stack's reminder comes in the lunch break (PLAN 261)
+  const mealKey = t.items.filter((i) => i.start != null && i.kind !== "buffer").map((i) => `${i.title}@${i.start}+${i.dur}`).join();
+  useEffect(() => {
+    if (t.status !== "ok") return;
+    const blocks = t.items.filter((i) => i.start != null && i.kind !== "buffer").map((i) => ({ title: i.title, start: i.start!, dur: i.dur, kind: i.kind }));
+    if (setMeals({ day, blocks })) void syncPlan(true).catch(() => undefined);
+  }, [mealKey, t.status, day]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // reminders, today's and tomorrow's
   const remKey = (t.reminders ?? []).map((r) => `${r.id}${r.day}${r.timeMin}${r.doneAt ? 1 : 0}`).join();

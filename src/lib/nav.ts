@@ -19,3 +19,7 @@ export function openCard(id: string) {
 
 /** A day and time for Log to open on, set by Today's catch-up ("No dinner logged yesterday → Log it") and read once by Log. */
 export const LOG_FOR_KEY = "healthos.logFor";
+
+/** "Took which?" for a slot's stack (components/SuppSheet; PLAN 261): the reminder opens it by hash, Today by this. */
+export const SUPP_SHEET = "healthos:supp-sheet";
+export const openSuppSheet = (slot: "morning" | "midday" | "evening") => window.dispatchEvent(new CustomEvent(SUPP_SHEET, { detail: slot }));

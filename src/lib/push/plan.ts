@@ -8,12 +8,12 @@
  */
 
 import type { Entry, Supplement } from "../types";
-import { SLOTS, answerSlot, slotsOf } from "../types";
+import { SLOTS } from "../types";
 import { atMinute, localDay, addDays } from "../time";
-import { dueOn } from "../schedule";
 import { slumpOf } from "../bodyclock";
 import { caffeineAt } from "../caffeine";
 import { caffeineDoses } from "../insights";
+import { openInSlot, suppTime, suppWhy, type MealBlock } from "../supptiming";
 
 export type Reminder = { at: number; title: string; body: string; url: string; tag: string };
 /** `slump` (PLAN 177): 15 minutes before your afternoon dip, once your check-ins show one — off unless you turn it on. */
@@ -43,7 +43,8 @@ export const PLAN = {
   perDay: 6,
 };
 
-type Ctx = { now: number; entries: Entry[]; supplements: Supplement[]; bedMinute: number; prefs: NotifyPrefs; halfLifeMin?: number };
+/** `meals`: today's Tempo blocks (PLAN 261), so the stack comes in the lunch break. */
+type Ctx = { now: number; entries: Entry[]; supplements: Supplement[]; bedMinute: number; prefs: NotifyPrefs; halfLifeMin?: number; meals?: { day: string; blocks: MealBlock[] } | null };
 
 export function plan(c: Ctx): Reminder[] {
   const out: Reminder[] = [];
@@ -66,8 +67,12 @@ export function plan(c: Ctx): Reminder[] {
     }
 
     if (c.prefs.supps) for (const slot of SLOTS) {
-      const open = c.supplements.filter((s) => s.active && dueOn(s, day) && slotsOf(s).includes(slot.id) && !todays.some((e) => e.kind === "supp" && e.suppId === s.id && answerSlot(e, s) === slot.id));
-      if (open.length) add(slot.at + PLAN.suppAfterMin, { title: `${slot.name} stack`, body: `${open.map((s) => `${s.name}${s.dose ? ` ${s.dose}` : ""}`).join(", ")}: tick it once you've had it.`, url: "/#today", tag: `supp-${slot.id}` });
+      const open = openInSlot(c.supplements, todays, slot.id, day);
+      // at the meal (PLAN 261): food logged in the slot, a lunch break in Tempo, your usual meal time, else slot + 30 min
+      if (open.length) {
+        const t = suppTime(slot.id, day, c.entries, c.meals?.day === day ? c.meals.blocks : []), why = suppWhy(t, slot.id);
+        add(t.min, { title: `${slot.name} stack${why ? ` · ${why}` : ""}`, body: `${open.map((s) => `${s.name}${s.dose ? ` ${s.dose}` : ""}`).join(", ")}: tap to tick the ones you took.`, url: `/#supps/${slot.id}`, tag: `supp-${slot.id}` });
+      }
     }
 
     if (c.prefs.weigh && !todays.some((e) => e.kind === "weight")) add(PLAN.weighAt, { title: "Morning weigh-in", body: "Before food, after the toilet, same as always.", url: "/#today", tag: "weigh" });

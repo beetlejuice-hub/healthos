@@ -93,4 +93,16 @@ describe("reminder plan", () => {
     expect(at(rated, 27)).not.toContain("14:45 Slump in 15 min");
     expect(at(rated, 28)).toContain("14:45 Slump in 15 min");
   });
+  it("the stack at the meal (PLAN 261): a Tempo lunch today, food logged, and it opens the tick sheet", () => {
+    const quiet = { ...DEFAULT_NOTIFY, checkins: false, weigh: false, winddown: false };
+    const mid = (rs: Reminder[]) => rs.filter((r) => r.tag.includes("supp-midday") && new Date(r.at).getDate() === 2).map((r) => `${String(new Date(r.at).getHours()).padStart(2, "0")}:${String(new Date(r.at).getMinutes()).padStart(2, "0")} ${r.title} ${r.url}`);
+    expect(mid(plan(ctx(T(2, 7), [], quiet)))).toEqual(["13:30 Midday stack /#supps/midday"]);
+    const meals = { day: "2026-10-02", blocks: [{ title: "Lunch", start: 12 * 60 + 15, dur: 45, kind: "task" }] };
+    expect(mid(plan({ ...ctx(T(2, 7), [], quiet), meals }))).toEqual(["12:25 Midday stack · Lunch now /#supps/midday"]);
+    const ate: Entry[] = [{ id: "f", kind: "food", at: T(2, 11, 50), name: "Soup", grams: 300, macros: { kcal: 200, p: 8, c: 20, f: 6 } } as Entry];
+    expect(mid(plan({ ...ctx(T(2, 11, 51), ate, quiet), meals }))).toEqual(["12:05 Midday stack · You just ate /#supps/midday"]);
+    // ticked: no reminder at all
+    const took: Entry[] = [...ate, { id: "t", kind: "supp", at: T(2, 12), suppId: "lth", status: "taken", slot: "midday" } as Entry];
+    expect(mid(plan({ ...ctx(T(2, 12, 1), took, quiet), meals }))).toEqual([]);
+  });
 });
