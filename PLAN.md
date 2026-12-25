@@ -4925,6 +4925,31 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    after a late one), then a line "Read today: morning read ›" brings it back — and last night's read shows again under
    the next morning's until it's been seen. e2e: theread (the old today/day/spot/suspect/patternask suites retired).
 
+260. [ ] **The Loop: HealthOS improves itself** (owner, 15 Dec: "a feedback loop mechanism … an autonomous agent that
+   runs … multiple times a day and checks the app … looks at what part i am not using … if not often, it thinks and
+   changes things to make it easier … only rarely asks me for permission … it should run on this subsc"). Brainstorm and
+   plan: `docs/autoloop.md`. Later 15 Dec: "make it smart … come up w ideas and fixes on its own … like a human developer
+   and im a tester" → the Loop is the app's developer (roadmap, own ideas, web research, release notes + test asks),
+   he is the tester (✅ / 🐞 / 👎 / 💡 per build, long-press "this bugs me"); runs on spare plan room (accounts are Pro). Headless `claude -p` on the Mac on the plan (launchd, account pick, usage gate), 4 runs a
+   day (Scan / Build / Look / Build) + Sunday week; sees logging cadence, a new private usage counter, "this bugs me",
+   screenshots, checks, inspo; ships small changes with Undo + auto-revert, hides before deleting, asks rarely; every
+   change is a bet with a metric and a check date, kept or undone, lessons kept. Phase 1 ships from the first run.
+
+261. [x] **Vitamins at lunch, ticked in one go** (owner, 15 Dec: "add smart timing, like after break lunch or during, remind
+   me to take vitamins, and connect it so i can just choose whic ones i took and it checks them done"). Before, the stack
+   push came at a fixed slot time + 30 min and opened /#today.
+   - **When** (pure, lib/supptiming.ts `suppTime`): each slot's push goes to the meal. Best evidence first: (1) food logged
+     in that slot today → 15 min after (the push moves rather than being dropped, so a meal logged early still gets one);
+     (2) a Tempo block today in the slot named as a meal (lunch/breakfast/dinner/ebéd/reggeli/vacsora…) or a break of 20+
+     min → 10 min in ("during"); (3) his usual = median first food log in that slot over the last 21 days (5+ days) +15;
+     (4) else the old slot + 30. Title says why ("Midday stack · Lunch now", "· You just ate", "· Lunch time"). Tempo's
+     blocks reach the push via localStorage `healthos.meals` (useDayKeeper → syncPlan), today only; tomorrow uses 3/4.
+   - **Ticking**: the push opens `/#supps/<slot>` → "Took which?" sheet (components/SuppSheet, on every screen): that
+     slot's open supplements (`openInSlot`), all ticked; untick what was skipped, "Took N"/"Took all" logs them taken for
+     that slot with Undo; unticked stay open (nothing marked "didn't"). For 30 min after a food log, For you shows
+     "Vitamins with this?" (urgent, `ateNow`) → the same sheet. The Stack card keeps its own ✓/✗ and "Took all".
+   - Tests: supptiming (timing order, meal words, 21-day window, open/ate helpers), push plan ("the stack at the meal");
+     e2e suppsheet (push link, untick one, open app + hash, Not now, the after-meal ask, nothing-open slot).
 ## 17 Dec — "resistance free" (his words, a Siri note)
 
 > "the goal is to have it as a personal assistant basically that you can just talk and learn about your habits what you
@@ -4988,3 +5013,33 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
        call, ctx sent once).
    - Open: "half a protein breakfast" reads as ½ apple (parser, P3).
    - Later: learned "the usual"; one-tap asks; Today as a feed.
+263. [ ] **The day score, always visible** (owner, 25 Dec: "i want it to have a overall day-score thats always visible. today so
+     far, if im behind or ahead, and also show prev days (like 7) - the goal is for me to be able to follow my day") — branch
+     `feat/day-score`, claimed 25 Dec.
+   - **Why**: he stopped opening the app ("started slipping, sttopped tracking, got sick"), and loses the day right after the
+     morning to the phone. Success, his words: opens it "every or almost every day and actually follow the plan". By 24 Jan.
+   - **What he sees**: one number out of 100, ahead/behind his usual by now and today's plan, 7 bars, tap a day for why.
+     A thin bar with it on every page, and on the lock screen. One main thing starred the night before, with a deadline.
+     No points, levels, badges or streaks (203–205 went after a day). Unopened day: blank. Day off, one tap: no score.
+   - **Designs**: canvas "HealthOS day score". He picked **B Day line** (25 Dec: "oooo day line is awesome also u should have a
+     note if im behind like what am i missing, what should i do etc … if something is very good subtly mention that too. but
+     these are just subtle small things").
+   - **The number** (`lib/daymark`, pure; `lib/dayscore` is the FOOD score): starts 15–30 from last night's sleep; main thing
+     20; the rest of the plan 30, full at 70 % of its earning minutes (40 % at weekends; lunch, breaks and planned scrolling
+     earn nothing); moving 12; check-ins 5; routine 3; slips he logged himself, at most −10. A missing log never costs. No
+     band or sick: moving is left out and the rest scaled. Usual = the middle of past days of the same kind, from 4 days on.
+   - **Tests**: his real 16 Dec is 61 (81 with a main thing), 13 Dec 37, the day he'd call 90 and the one he'd call 30 land
+     near those; planted usual found, a normal day reads "on track" every hour. e2e suite with the screens.
+   - **Phases**: 1 score, bar, 7 days, why sheet · 2 planning (add, move, swap, start anything untimed, star the main thing at
+     night) · 3 lock screen fresh from the server, and 3 pushes a day at most in place of today's (6 a day plus one per late
+     block) · 4 simpler Insights, then the points adjusted after two weeks of real days.
+   - **Phase 1 built, 25 Dec** (not merged): on top of Today the number, the two gaps, up to three small notes (what's missing
+     and the one step that fixes it, or what's going well), the day as a line against his usual with where the next thing takes
+     it, the thing to do now (Start, Done, pick another), what follows, 7 bars. A bar on every other page and the number in the
+     Today tab. Why sheet per day, sick, day off, the main thing with a deadline, tomorrow's from 20:00. It replaces PlanLine.
+     `lib/dayfacts` (real logs → facts), `daynotes`, `daywhy`, `daymarks`; `useDayMark`, `DayLine`, `DaySheets`; `e2e/daymark.cjs`.
+     "Your plan" is the time he set by hand (`planStart`), so a block pushed later by a late start still reads as behind. The
+     score day runs to 04:00; past midnight nothing new is offered to start.
+   - **Next**: phase 2.
+   - **Open**: how the points feel after two weeks of real days. Phone tracking stays out (246), so scrolling only counts
+     when he times or logs it.

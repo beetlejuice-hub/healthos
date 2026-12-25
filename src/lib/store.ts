@@ -13,6 +13,7 @@ import type { Saved } from "./ai/saved";
 import type { Cited, Never, Said, Thread } from "./ai/said";
 import type { Watch } from "./watch";
 import type { KeptDiscovery } from "./ai/discover";
+import { withMark, type DayMark } from "./daymarks";
 import type { Drink, Entry, Food, Goals, Supplement, Template, Workout } from "./types";
 import { DEFAULT_GOALS, slotOf, slotsOf, slotTime } from "./types";
 import { tidyWorkouts } from "./training";
@@ -152,6 +153,8 @@ export type Settings = {
   checkins?: { at: number; lossPerWeek: number; kcalBefore: number; kcalAfter: number }[];
   /** The calorie goal set by hand, or from what you burn at a pace (lib/energy). Unset: by hand. */
   energy?: Energy;
+  /** The day score's own marks (PLAN 263), by day: a day off, a sick day, the main thing he starred and its deadline. */
+  dayMarks?: Record<string, DayMark>;
 };
 
 export type State = {
@@ -383,6 +386,8 @@ export const act = {
   setImports(p: Partial<Imports>) { commit({ ...state, imports: { ...state.imports, ...p } }); },
   setAi(patch: Partial<AiState> | ((ai: AiState) => Partial<AiState>)) { const p = typeof patch === "function" ? patch(state.ai) : patch; commit({ ...state, ai: { ...state.ai, ...p } }); },
   setSettings(patch: Partial<Settings>) { commit({ ...state, settings: { ...state.settings, ...patch } }); },
+  /** Mark a day (off, sick, its main thing); the last 30 days are kept. */
+  markDay(day: string, patch: Partial<DayMark>) { commit({ ...state, settings: { ...state.settings, dayMarks: withMark(state.settings.dayMarks, day, patch) } }); },
   /** Close forgotten workouts (lib/training tidyWorkouts). `force` closes any open one now; `starting`: because another starts (PLAN 216 says so on it). */
   tidyWorkouts(now = Date.now(), force = false, starting = false) {
     const t = tidyWorkouts(state.workouts, state.entries.filter((e) => e.kind === "set").map((e) => ({ workoutId: (e as Extract<Entry, { kind: "set" }>).workoutId, at: e.at })), now, force);

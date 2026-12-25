@@ -1,0 +1,189 @@
+// The Day line (PLAN 263; owner, 25 Dec: "overall day-score thats always visible. today so far, if im behind or ahead, and
+// also show prev days (like 7)" and "a note if im behind like what am i missing, what should i do"). A fake Tempo with two
+// weeks behind it, Wed 2 Dec: the score, its gap to the usual and the plan, small notes, the line, the one thing to do next
+// (Start, Done, "+n"), why sheets, day off, sick, the starred main thing, tomorrow's from 20:00, past midnight, no plan
+// linked, a plan that fails. The bar on every other page and the number in the tabs. 390 px and 1280 px.
+const { chromium, APP, OUT } = require('./harness.cjs');
+// scenes run side by side: each gets its own fake account, or one's star shows up in another
+const fresh = () => { delete require.cache[require.resolve('./harness.cjs')]; return require('./harness.cjs').handle; };
+const D = '2026-12-02';
+const plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const at = (day, min) => new Date(`${day}T00:00:00`).getTime() + min * 60_000;
+const iso = (day, min) => new Date(at(day, min)).toISOString();
+const row = (id, day, title, start, dur, extra = {}) => ({ id, user_id: 't-1', day, title, category: 'work', kind: 'task', start_min: start, dur_min: dur, plan_start_min: start, plan_dur_min: dur, state: 'planned', alongside: false, open_ended: false, locked: false, actual_start: null, actual_end: null, recurrence_id: null, parent_id: null, notes: null, steps: null, ...extra });
+const done = (id, day, title, start, dur, extra = {}) => row(id, day, title, start, dur, { state: 'done', actual_start: iso(day, start), actual_end: iso(day, start + dur), ...extra });
+
+// two weeks: weekdays he gets the edit and half the rest done, one blank day (-3), weekends one thing
+function past() {
+  const items = [], entries = [];
+  for (let k = -14; k < 0; k++) {
+    const day = plus(D, k), wd = new Date(day + 'T12:00:00Z').getUTCDay();
+    if (k === -3) continue;
+    if (wd === 0 || wd === 6) items.push(done('w' + k, day, 'Tidy the flat', 660, 60, { category: 'home' }));
+    else items.push(done('a' + k, day, 'Client edit', 570, 120), done('b' + k, day, 'Write a script', 720, 60), row('c' + k, day, 'Film the intro', 840, 60), k % 2 ? done('d' + k, day, 'Send invoices', 960, 30) : row('d' + k, day, 'Send invoices', 960, 30));
+    entries.push({ id: 'f' + k, kind: 'feel', at: at(day, 600), energy: 6, mood: 6 });
+  }
+  return { items, entries };
+}
+const TODAY = () => [
+  done('mail', D, 'Inbox to zero', 540, 30), row('edit', D, 'Client edit for the shoe brand', 600, 120), row('script', D, 'Write the personal brand script', 780, 60),
+  row('lunch', D, 'Lunch', 740, 40, { category: 'food' }), row('film', D, 'Film the intro', 900, 60), row('read', D, 'Read 20 pages', null, 30, { plan_start_min: null, category: 'health' }),
+];
+const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120), row('t2', plus(D, 1), 'Gym', 1020, 60, { category: 'health' })];
+
+(async () => {
+  const b = await chromium.launch({ args: ['--mute-audio'] }), errs = [];
+  const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
+  async function open(time, { today = TODAY(), day = D, w = 390, plan = 'ok', entries = [], route = 'today', history = true } = {}) {
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, deviceScaleFactor: w < 500 ? 2 : 1, isMobile: w < 500, hasTouch: w < 500 });
+    const p = history ? past() : { items: [], entries: [] }, items = [...p.items, ...today, ...TOMORROW()], intervals = [];
+    let broken = plan === 'broken' ? false : null;
+    await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', fresh());
+    await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
+    await ctx.route('**/api/ai?**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not in this test"}' }));
+    const match = (u, r) => [...u.searchParams.entries()].every(([k, v]) => ['select', 'columns', 'order', 'or', 'limit'].includes(k) ? true
+      : v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('gte.') ? String(r[k]) >= v.slice(4) : v.startsWith('gt.') ? String(r[k]) > v.slice(3) : v.startsWith('lte.') ? String(r[k]) <= v.slice(4) : v.startsWith('lt.') ? String(r[k]) < v.slice(3)
+      : v.startsWith('in.(') ? v.slice(4, -1).split(',').map((x) => x.replace(/"/g, '')).includes(String(r[k])) : v === 'is.null' ? r[k] == null : true);
+    await ctx.route('https://kimgduafvfmyrgxskqiu.supabase.co/**', async (r) => {
+      const req = r.request(), u = new URL(req.url()), m = req.method(), one = /object/.test(req.headers()['accept'] || '');
+      const json = (s, o) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
+      const user = { id: 't-1', email: 'me@tempo.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-01T00:00:00Z' };
+      if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 864000, expires_at: Math.floor(Date.now() / 1000) + 86400 * 400, refresh_token: 'tr', user });
+      if (u.pathname === '/auth/v1/user') return json(200, user);
+      if (broken) return json(500, { message: 'down' });
+      if (u.pathname === '/rest/v1/rpc/apply_reflow') { (req.postDataJSON().moves || []).forEach((x) => { const i = items.find((y) => y.id === x.id); if (i) i.start_min = x.start; }); return json(200, null); }
+      const table = { items, intervals, reminders: [], recurrences: [], recurrence_exceptions: [] }[u.pathname.split('/').pop()];
+      if (!table) return json(404, {});
+      if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
+      if (m === 'PATCH') { const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, req.postDataJSON())); return json(200, hit); }
+      if (m === 'POST') { const add = { id: 'n' + (table.length + 1), ended_at: null, ...req.postDataJSON() }; table.push(add); return json(201, one ? add : [add]); }
+      return json(405, {});
+    });
+    const pg = await ctx.newPage();
+    pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+    pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|500/.test(m.text())) errs.push(m.text()); });
+    await pg.clock.install({ time: at(day, time) });
+    await pg.goto(APP);
+    await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
+    await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
+    await pg.evaluate((add) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = add; s.settings = { ...s.settings, dayMarks: undefined }; localStorage.setItem(k, JSON.stringify(s)); }, [...p.entries, ...entries]);
+    if (plan !== 'none') {
+      await pg.goto(APP + '#settings'); await pg.reload(); await pg.waitForSelector('#tempo');
+      await pg.locator('#tempo').getByLabel('Tempo email').fill('me@tempo.test'); await pg.locator('#tempo').getByLabel('Tempo password').fill('x');
+      await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
+      if (plan === 'broken') { broken = true; await pg.evaluate(() => Object.keys(localStorage).filter((k) => /tempo/i.test(k) && !/auth|token|sb-/i.test(k)).forEach((k) => localStorage.removeItem(k))); }
+    }
+    await pg.goto(APP + '#' + route); await pg.reload(); await pg.waitForSelector(route === 'today' ? '.dl' : '.daybar'); await pg.waitForTimeout(900);
+    return { ctx, pg, items, num: async () => parseInt(await pg.locator('.dl-num').innerText(), 10), txt: async (s) => (await pg.locator(s).first().innerText()).replace(/\s*\n\s*/g, ' | ') };
+  }
+  const shot = (pg, name, full = true) => pg.screenshot({ path: `${OUT}daymark-${name}.png`, fullPage: full });
+  const fits = (pg, w) => pg.evaluate((w) => document.documentElement.scrollWidth <= w, w);
+  const scenes = {};
+
+  scenes.midday = async () => {
+    const { ctx, pg, items, num, txt } = await open(790), s0 = await num();
+    check(`13:10: a score (${s0}) and it's behind the usual (${await txt('.dl-gaps')})`, s0 > 0 && s0 < 60 && /behind your usual/.test(await txt('.dl-gaps')) && /your plan/.test(await txt('.dl-gaps')));
+    check('no "+n" for data that just loaded', await pg.locator('.dl-num em').count() === 0);
+    const n = await pg.locator('.dl-notes li').allInnerTexts();
+    check(`one or two small notes, each with what to do (${n.join(' / ')})`, n.length >= 1 && n.length <= 3 && /isn't started/.test(n.join()) && /10 minutes on it now counts/.test(n.join()));
+    check(`the main thing is next (${await txt('#dl-focus')})`, /Client edit for the shoe brand/.test(await txt('#dl-focus')) && /Main thing/.test(await txt('#dl-focus')));
+    check(`the goal is on the line (${await pg.locator('.dl-chart svg').getAttribute('aria-label')})`, /with Client edit for the shoe brand done/.test(await pg.locator('.dl-chart svg').getAttribute('aria-label')));
+    check(`what follows, one without a time among it (${await txt('.dl-next')})`, /any/.test(await txt('.dl-next')));
+    const bars = await pg.locator('.dl-bars button').evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
+    check(`7 days, the unopened one blank (${bars.join(', ')})`, bars.length === 7 && bars.filter((x) => /not opened/.test(x)).length === 1 && /^Today/.test(bars[6]));
+    check(`the number is in the tabs too (${await pg.locator('.daytab').innerText()})`, +(await pg.locator('.daytab').innerText()) === s0);
+    check('nothing scrolls sideways', await fits(pg, 390));
+    await shot(pg, 'midday');
+    // Start, 40 minutes, Done: the score goes up on its own, then at once
+    await pg.locator('#dl-focus').getByRole('button', { name: 'Start' }).click(); await pg.waitForSelector('#dl-focus[data-on]', { timeout: 8000 }).catch(() => {});
+    check(`Start: it runs (${items.find((x) => x.id === 'edit').state}; ${await txt('#dl-focus')})`, items.find((x) => x.id === 'edit').state === 'running' && /On now/.test(await txt('#dl-focus')));
+    await pg.clock.fastForward(40 * 60_000); await pg.waitForTimeout(500);
+    const s1 = await num();
+    check(`40 minutes on it: the score went up while it ran (${s0} to ${s1})`, s1 > s0);
+    check(`…and starting late isn't "ahead of plan" (${await txt('.dl-gaps')})`, /behind your plan/.test(await txt('.dl-gaps')));
+    await shot(pg, 'running', false);
+    await pg.locator('#dl-focus').getByRole('button', { name: 'Done' }).click(); await pg.waitForTimeout(600);
+    const s2 = await num();
+    check(`Done: ${s1} to ${s2}, and it says so (${await pg.locator('.dl-num em').allInnerTexts()})`, s2 > s1 && await pg.locator('.dl-num em').count() === 1);
+    check(`…and the note turns good (${await txt('.dl-notes')})`, /is done/.test(await txt('.dl-notes')));
+    await shot(pg, 'done', false);
+    await ctx.close();
+  };
+  scenes.sheets = async () => {
+    const { ctx, pg, num, txt } = await open(790);
+    await pg.locator('.dl-top').click(); await pg.waitForSelector('.sheet.ds'); await pg.waitForTimeout(300);
+    const pts = (await pg.locator('.ds-why .pts').allInnerTexts()).map((x) => parseInt(x, 10));
+    check(`why: the parts add up to the score (${pts.join('+')} = ${await num()})`, pts.reduce((a, x) => a + x, 0) === await num());
+    await shot(pg, 'why', false);
+    await pg.keyboard.press('Escape'); check('Esc closes it', await pg.locator('.sheet.ds').count() === 0);
+    await pg.locator('.dl-bars button').nth(3).click(); await pg.waitForTimeout(200);
+    check(`the blank day says why it's blank (${await txt('.sheet.ds')})`, /Nothing opened or logged/.test(await txt('.sheet.ds')));
+    await pg.locator('.sheet.ds').getByRole('button', { name: 'Day off' }).click(); await pg.getByRole('button', { name: 'Close' }).click();
+    check('…and can be called a day off afterwards', /day off/.test(await pg.locator('.dl-bars button').nth(3).getAttribute('aria-label')));
+    // another main thing, with a deadline
+    await pg.locator('#dl-focus').getByRole('button', { name: 'Pick another' }).click(); await pg.waitForTimeout(200);
+    check('lunch is no main thing', await pg.locator('.sheet.ds').getByRole('radio', { name: /Lunch/ }).count() === 0 && await pg.locator('.sheet.ds').getByRole('radio').count() === 4);
+    await pg.locator('.sheet.ds').getByRole('radio', { name: /personal brand/ }).click();
+    await pg.locator('.sheet.ds input[type=time]').fill('13:05'); await shot(pg, 'pick', false);
+    await pg.locator('.sheet.ds').getByRole('button', { name: 'Set it' }).click(); await pg.waitForTimeout(200);
+    check(`the star moves, its deadline shows (${await txt('#dl-focus')})`, /personal brand/.test(await txt('#dl-focus')) && /due 13:05/.test(await txt('#dl-focus')));
+    check(`…and late is said plainly (${await txt('.dl-notes')})`, /was due 13:05/.test(await txt('.dl-notes')));
+    await pg.reload(); await pg.waitForSelector('#dl-focus h2'); await pg.waitForTimeout(500);
+    check('…and is still there after a reload', /personal brand/.test(await txt('#dl-focus')));
+    const before = await num();
+    await pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).click(); await pg.waitForTimeout(200);
+    check(`sick: still scored, moving left out (${before} to ${await num()})`, await num() >= 0 && await pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).getAttribute('aria-pressed') === 'true');
+    await pg.locator('.dl-week').getByRole('button', { name: 'Day off', exact: true }).click(); await pg.waitForTimeout(200);
+    check(`day off: no score at all (${await txt('.dl-off')})`, await pg.locator('.dl-num').count() === 0 && await pg.locator('.daytab').count() === 0);
+    await shot(pg, 'off');
+    await pg.getByRole('button', { name: 'Score it after all' }).click(); check('…one tap back', await pg.locator('.dl-num').count() === 1);
+    await ctx.close();
+  };
+  scenes.evening = async () => {
+    const t = TODAY().map((i) => (['edit', 'script', 'film'].includes(i.id) ? { ...i, state: 'done', actual_start: iso(D, i.start_min), actual_end: iso(D, i.start_min + i.dur_min) } : i));
+    const { ctx, pg, num, txt } = await open(1270, { today: t });
+    check(`21:10 after a full day: ahead (${await num()}, ${await txt('.dl-gaps')})`, await num() > 55 && /ahead of your usual/.test(await txt('.dl-gaps')));
+    check(`from 20:00 tomorrow's one thing (${await txt('.dl-tm')})`, /Pick tomorrow's main thing/.test(await txt('.dl-tm')));
+    await pg.locator('.dl-tm').getByRole('button', { name: 'Pick' }).click(); await pg.waitForTimeout(200);
+    check(`…the longest work block first, done by its end (${await pg.locator('.sheet.ds input').inputValue()})`, await pg.locator('.sheet.ds input').inputValue() === '11:00');
+    await pg.locator('.sheet.ds').getByRole('button', { name: 'Set it' }).click(); await pg.waitForTimeout(200);
+    check(`…set (${await txt('.dl-tm')})`, /Cut the launch video/.test(await txt('.dl-tm')) && /due 11:00/.test(await txt('.dl-tm')));
+    await shot(pg, 'evening'); await ctx.close();
+  };
+  scenes.edges = async () => {
+    let o = await open(465); // 07:45, just up
+    check(`07:45: no nagging (${await o.pg.locator('.dl-notes .good, .dl-notes li').allInnerTexts()})`, await o.pg.locator('.dl-notes li:not(.good)').count() === 0);
+    await shot(o.pg, 'morning'); await o.ctx.close();
+    o = await open(40, { day: plus(D, 1) }); // 00:40 is still yesterday evening
+    check(`00:40: still Wednesday's score (${await o.num()})`, await o.num() > 0 && /^Today/.test(await o.pg.locator('.dl-bars button').nth(6).getAttribute('aria-label')));
+    check('…nothing new to start, no "+n" for the plan coming in', await o.pg.locator('.dl-go, .dl-next, .dl-num em').count() === 0 && /That's the day/.test(await o.pg.locator('.dl').innerText()));
+    await shot(o.pg, 'midnight'); await o.ctx.close();
+  };
+  scenes.empty = async () => {
+    let o = await open(790, { plan: 'none', history: false });
+    check(`nothing at all: it asks for the plan, no gap made up (${await o.txt('.dl')})`, /Link your plan/.test(await o.txt('.dl')) && !/behind|ahead/.test(await o.txt('.dl')));
+    await shot(o.pg, 'empty'); await o.ctx.close();
+    o = await open(790, { plan: 'broken' });
+    check(`the plan is down: said, not scored as zero (${await o.txt('.dl')})`, !/isn't started|behind your/.test(await o.txt('.dl')) && /didn't load/.test(await o.txt('.dl')) && (await o.pg.locator('.dl-bars button').first().getAttribute('aria-label')) === 'Thu: not loaded');
+    await shot(o.pg, 'broken'); await o.ctx.close();
+  };
+  scenes.bar = async () => {
+    const o = await open(790, { route: 'log' });
+    for (const r of ['log', 'plan', 'workout', 'insights/sleep', 'ai', 'journal']) {
+      await o.pg.goto(APP + '#' + r); await o.pg.waitForTimeout(500);
+      check(`${r}: the score bar (${(await o.pg.locator('.daybar').allInnerTexts()).join().replace(/\n/g, ' ')})`, await o.pg.locator('.daybar').count() === 1 && await fits(o.pg, 390));
+      await shot(o.pg, 'bar-' + r.replace('/', '-'), false);
+    }
+    await o.pg.goto(APP + '#log'); await o.pg.locator('.daybar').click(); await o.pg.waitForSelector('.dl');
+    check('…a tap opens Today, which has no bar of its own', await o.pg.locator('.daybar').count() === 0);
+    await o.ctx.close();
+  };
+  scenes.wide = async () => {
+    const o = await open(790, { w: 1280 });
+    check('1280 px: fits', await fits(o.pg, 1280));
+    await shot(o.pg, 'wide'); await o.ctx.close();
+  };
+  await Promise.all(Object.entries(scenes).map(([k, f]) => f().catch((e) => { console.log(`CRASH ${k}: ${e.message}`); process.exitCode = 1; })));
+  console.log('errors:', JSON.stringify(errs));
+  await b.close();
+})().catch((e) => { console.log('CRASH', e.message); process.exit(1); });

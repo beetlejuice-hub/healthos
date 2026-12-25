@@ -4436,3 +4436,17 @@ button.yd-big span::after { content: " · focus ›"; color: var(--c-dim); font-
 /* the app's own read sits inside the read card: no second frame, no second "Morning read" (the card's head says it) */
 .brf > .card.morning, .brf > .card.night { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .brf > .card.morning .mr-head .k, .brf > .card.night .mr-head .k { display: none; }
+
+/* "Took which?" (PLAN 261): the stack reminder's sheet */
+.sheet.tk { gap: 12px; padding-top: 14px; }
+.tk-list { display: grid; gap: 6px; }
+.tk-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 14px; background: var(--c-card-2); color: var(--c-ink); text-align: left; font-size: 15px; }
+.tk-row i { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--supp); display: grid; place-items: center; }
+.tk-row[aria-pressed="true"] i { background: var(--supp); }
+.tk-row[aria-pressed="true"] i::after { content: ""; width: 10px; height: 5px; border: solid #1b1530; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.tk-row b { font-weight: 600; }
+.tk-row small { margin-left: auto; color: var(--c-ink-2); font-size: 12.5px; }
+.tk-row[aria-pressed="false"] b, .tk-row[aria-pressed="false"] small { color: var(--c-dim); text-decoration: line-through; }
+.tk-foot { display: flex; justify-content: space-between; gap: 8px; }
+.tk-foot .pill-btn { padding: 10px 18px; font-size: 14px; }
+.sheet.tk .ss-head .x { background: none; border: 0; color: var(--c-ink-2); font-size: 20px; min-width: 40px; min-height: 40px; }

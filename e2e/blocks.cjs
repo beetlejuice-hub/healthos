@@ -56,12 +56,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
   const it = (id) => items.find((x) => x.id === id);
 
-  // Today's one line: what's on, a tap opens Plan
-  await pg.goto(APP + '#today'); await pg.waitForSelector('.planline'); await pg.waitForTimeout(300);
-  check(`Today: one line says what's on (${(await pg.locator('.planline').innerText()).replace(/\n/g, ' ')})`, /Deep work/.test(await pg.locator('.planline').innerText()));
+  // Today's Day line (PLAN 263): what's on, and the way to Plan
+  await pg.goto(APP + '#today'); await pg.waitForSelector('.dl-focus:has-text("Deep work")'); await pg.waitForTimeout(300);
+  check(`Today: the Day line says what's on (${(await pg.locator('.dl-focus').innerText()).replace(/\n/g, ' ')})`, /Deep work/.test(await pg.locator('.dl-focus').innerText()));
   const tabs = await pg.locator('nav').last().locator('a, button').allTextContents();
-  check(`Plan is the first tab (${JSON.stringify(tabs.map((x) => x.trim()))})`, /^Plan/.test(tabs[0].trim()) && /^Today/.test(tabs[1].trim()));
-  await pg.locator('.planline').click(); await pg.waitForSelector('.bp-now');
+  check(`Plan is the first tab (${JSON.stringify(tabs.map((x) => x.trim()))})`, /^Plan/.test(tabs[0].trim()) && /Today$/.test(tabs[1].trim()));
+  await pg.locator('.dl a[href="#plan"]').first().click(); await pg.waitForSelector('.bp-now');
   check(`…and opens Plan (${await pg.evaluate(() => location.hash)})`, await pg.evaluate(() => location.hash) === '#plan');
   await pg.waitForTimeout(400);
   await pg.screenshot({ path: OUT + 'blocks-now.png' });

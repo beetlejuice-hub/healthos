@@ -8,6 +8,7 @@ import { readRoute, type Route } from "./lib/nav";
 import { Auth, NewPassword } from "./components/Auth";
 import { useAuth } from "./lib/session";
 import { UndoToast } from "./components/UndoToast";
+import { SuppSheet } from "./components/SuppSheet";
 import { act } from "./lib/store";
 import { useScoutUnseen } from "./components/Scout";
 import { AiScreen, useAiAuto, useAiUnread } from "./components/Ai";
@@ -15,6 +16,8 @@ import { useInbox } from "./components/useInbox";
 import { useEnergyGoal } from "./components/useEnergy";
 import { useDayKeeper } from "./components/useDayKeeper";
 import { useNow } from "./screens/Today";
+import { DayBar, DayTab } from "./components/DayLine";
+import { DayMarkProvider } from "./components/useDayMark";
 import { startBand } from "./lib/band-client";
 import { startUsage } from "./lib/usage-client";
 import { startHealth } from "./lib/health-client";
@@ -117,8 +120,11 @@ export function App() {
   if (location.pathname.replace(/\/$/, "") === "/now") return <NowScreen />;
 
   return (
+    <DayMarkProvider>
     <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route === "plan" ? "today r-plan" : route}`}>
       <main className="screen">
+        {/* PLAN 263: the day score, on every page (Today has the whole of it) */}
+        {route !== "today" && route !== "day" && route !== "settings" && route !== "dev" && <DayBar />}
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
         {route === "plan" && <PlanScreen />}
         {(route === "today" || route === "day") && <Today />}
@@ -132,12 +138,14 @@ export function App() {
         </Suspense></ScreenFailed>
       </main>
       <UndoToast />
+      {/* PLAN 261: the stack reminder opens #supps/<slot> — tick the ones you took */}
+      <SuppSheet />
       <nav className="tabs" aria-label="Screens">
         {/* PLAN 258 (owner, 9 Dec: "add a page before today … merge the ai tab to insigths, add a button"): Plan first; AI is a
             button in Insights' header, its unread count on the Insights tab */}
         {(["plan", "today", "log", "workout", "insights"] as const).map((r) => (
           <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") || (r === "insights" && route === "ai") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
-            <i />
+            {r === "today" ? <DayTab /> : <i />}
             {r[0].toUpperCase() + r.slice(1)}
             {r === "insights" && aiUnread > 0 && route !== "ai" && <b className="tabbadge" aria-label={`${aiUnread} new from AI`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
             {r === "insights" && !aiUnread && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
@@ -145,5 +153,6 @@ export function App() {
         ))}
       </nav>
     </div>
+    </DayMarkProvider>
   );
 }

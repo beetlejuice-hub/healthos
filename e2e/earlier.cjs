@@ -19,9 +19,9 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   await pg.goto(APP + '#log/food');
   await pg.getByLabel('Type what you ate').fill('1 cooked salmon, 2 slices of bread'); await pg.getByRole('button', { name: 'Add', exact: true }).click();
-  check('today is the default (Now chip, no day shown)', await pg.getByRole('button', { name: 'Earlier day…' }).count() === 1 && await pg.getByLabel('Day').count() === 0);
+  check('today is the default (Now chip, no day shown)', await pg.getByRole('button', { name: 'Earlier day…' }).count() === 1 && await pg.getByLabel('Day', { exact: true }).count() === 0);
   await pg.getByRole('button', { name: 'Earlier day…' }).click();
-  check('Earlier day… → Yesterday, lunch time, date can\'t be today or later', /Yesterday/.test(await pg.locator('.when.earlier').innerText()) && await pg.getByLabel('Day').getAttribute('max') === '2026-10-01');
+  check('Earlier day… → Yesterday, lunch time, date can\'t be today or later', /Yesterday/.test(await pg.locator('.when.earlier').innerText()) && await pg.getByLabel('Day', { exact: true }).getAttribute('max') === '2026-10-01');
   await pg.getByRole('button', { name: 'Dinner' }).click();
   await pg.screenshot({ path: OUT + 'earlier-food.png' });
   await pg.getByRole('button', { name: /^Log 2 foods for yesterday$/ }).click(); await pg.waitForTimeout(250);
@@ -33,7 +33,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   // Three days back, a drink.
   await pg.goto(APP + '#log/drink'); await pg.waitForTimeout(150);
   await pg.getByRole('button', { name: 'Earlier day…' }).click();
-  await pg.getByLabel('Day').fill('2026-09-29'); await pg.getByLabel('Time').fill('09:15');
+  await pg.getByLabel('Day', { exact: true }).fill('2026-09-29'); await pg.getByLabel('Time').fill('09:15');
   await pg.fill('input[aria-label="Find a drink"]', 'espresso'); await pg.waitForTimeout(250);
   await pg.getByRole('button', { name: /^Espresso 63 mg/ }).click(); await pg.waitForTimeout(250);
   const drink = (await entries()).filter((e) => e.kind === 'drink');

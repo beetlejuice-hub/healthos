@@ -1,0 +1,130 @@
+/* The Day line, its bar and its sheets (PLAN 263, canvas B). Its own colours, so the bar looks the same on every page. */
+.dl, .daybar, .sheet.ds { --y: #ffd166; --amber: #f0b27a; --d1: #1a1c20; --d2: #23262b; --d3: #2d3036; --dim: #a9abb0; --i: #f3f3f1; color: var(--i); font-family: var(--f-bar), var(--f-sans); font-variant-numeric: tabular-nums; }
+.dl { display: grid; gap: 12px; min-width: 0; }
+.dl .card { border-radius: 22px; padding: 16px; margin: 0; background: var(--d1); min-width: 0; }
+.dl h2 { margin: 0; font: 700 26px/1.08 var(--f-cond); overflow-wrap: anywhere; }
+.dl button, .sheet.ds button { font-family: inherit; cursor: pointer; }
+:is(.dl, .sheet.ds) button:focus-visible, .dl a:focus-visible, .daybar:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+
+.dl-top { all: unset; box-sizing: border-box; display: flex; align-items: flex-end; gap: 16px; padding: 6px 4px 4px; }
+.dl-num { position: relative; font: 700 116px/.78 var(--f-cond); color: var(--y); }
+.dl-num.wait { color: var(--d3); }
+.dl-num em { position: absolute; left: calc(100% + 8px); top: 0; font: 700 22px/1 var(--f-cond); color: var(--ok, #a8dcc0); animation: dl-plus 3.5s ease-out both; }
+@keyframes dl-plus { 0% { opacity: 0; transform: translateY(10px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.dl-gaps { display: grid; gap: 3px; min-width: 0; }
+.dl-gaps b { font: 700 28px/1 var(--f-cond); }
+.dl-gaps b[data-state="behind"], .daybar [data-state="behind"] { color: var(--amber); }
+.dl-gaps b[data-state="ahead"], .daybar [data-state="ahead"] { color: var(--ok, #a8dcc0); }
+.dl-gaps span { font-size: 15px; color: var(--dim); }
+.dl-gaps small { font-size: 13px; color: var(--dim); }
+
+.dl-notes { list-style: none; margin: 0; padding: 0 4px; display: grid; }
+.dl-notes li { font-size: 14px; line-height: 1.35; color: var(--dim); }
+.dl-notes li > * { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 5px 0; }
+.dl-notes button { cursor: pointer; }
+.dl-notes b { font-weight: 600; color: var(--i); }
+.dl-notes .good { color: var(--ok, #a8dcc0); }
+
+.dl .dl-chart { padding: 14px 16px 10px; }
+.dl-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dl-chart path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dl-chart .ax { stroke: var(--d3); stroke-width: 1.5; }
+.dl-chart .fill { fill: var(--y); fill-opacity: .14; }
+.dl-chart .usual { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 2 5; }
+.dl-chart .jump { stroke: var(--y); stroke-width: 3; stroke-dasharray: 6 5; }
+.dl-chart .me { stroke: var(--y); stroke-width: 4; }
+.dl-chart .ring { fill: var(--d1); stroke: var(--y); stroke-width: 3; }
+.dl-chart .dot { fill: var(--y); stroke: var(--d1); stroke-width: 3; }
+.dl-chart text { font: 500 13px var(--f-bar), var(--f-sans); fill: var(--dim); paint-order: stroke; stroke: var(--d1); stroke-width: 4px; stroke-linejoin: round; }
+.dl-chart .t-me { fill: var(--y); font-weight: 600; }
+.dl-chart .t-now { fill: var(--i); }
+
+.dl-focus { display: grid; gap: 4px; }
+.dl-focus p { margin: 0; font-size: 14px; color: var(--dim); }
+.dl-focus p[data-late] { color: var(--amber); }
+.dl-focus > small, .dl-next > small { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
+.dl-btns { display: flex; gap: 8px; margin-top: 10px; }
+.dl-go, .dl-alt { border: 0; min-height: 48px; border-radius: 24px; font-size: 16px; font-weight: 700; }
+.dl-go { flex: 1.6; padding: 0 22px; background: var(--y); color: #17140a; }
+.dl-alt { flex: 1; padding: 0 16px; background: var(--d2); color: var(--i); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.dl-go:disabled { opacity: .55; }
+.dl-go:active, .dl-alt:active { transform: scale(.98); }
+.dl-track { display: block; height: 6px; border-radius: 3px; background: var(--d3); overflow: hidden; }
+.dl-focus .dl-track { margin-top: 8px; }
+.dl-track i { display: block; height: 100%; border-radius: 3px; background: var(--y); }
+
+.dl .dl-next { padding: 8px 8px 8px 16px; }
+.dl-next ul { list-style: none; margin: 0; padding: 0; }
+.dl-next li { display: grid; grid-template-columns: 42px minmax(0, 1fr) 44px; gap: 8px; align-items: center; min-height: 48px; }
+.dl-next .tm { font-size: 14px; font-weight: 600; color: var(--dim); }
+.dl-next .ti { all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 8px; min-width: 0; min-height: 44px; line-height: 44px; }
+.dl-next .ti b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-next .ti small { flex: none; font-size: 13.5px; color: var(--dim); }
+.dl-next .play { width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; color: var(--y); display: grid; place-items: center; }
+.dl-next .play:hover { background: var(--d2); }
+.dl-next .play:disabled { opacity: .4; }
+.dl-next > a { display: block; padding: 10px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--dim); text-decoration: none; }
+
+.dl-tm { display: flex; align-items: center; gap: 12px; }
+.dl-tm > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dl-tm b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; } .dl-tm small { font-size: 13.5px; color: var(--dim); }
+.dl-tm .dl-alt { flex: none; min-height: 44px; }
+
+.dl-week { display: grid; gap: 12px; }
+.dl-week-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dl-week-head h2 { font-size: 20px; }
+.dl-week-head span { display: flex; gap: 6px; }
+:is(.dl, .sheet.ds) .chip { border: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--d2); color: var(--i); font-size: 14px; font-weight: 600; }
+:is(.dl, .sheet.ds) .chip[aria-pressed="true"] { background: var(--i); color: #0f1012; }
+.dl-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.dl-bars button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 6px; justify-items: center; }
+.dl-bars .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 100%; height: 106px; }
+.dl-bars .col b { font: 700 19px/1 var(--f-cond); }
+.dl-bars .col em { font-style: normal; font-size: 12.5px; color: var(--dim); }
+.dl-bars .col i { width: 100%; box-sizing: border-box; border-radius: 6px; background: #565a63; }
+.dl-bars [data-today] .col i { background: var(--y); }
+.dl-bars [data-state="off"] .col i { height: 4px; border-radius: 2px; background: var(--d3); }
+.dl-bars [data-state="blank"] .col i { height: 43px; background: none; border: 1.5px dashed #3c4048; }
+.dl-bars [data-state="wait"] .col i { height: 43px; background: var(--d2); }
+.dl-bars small { font-size: 12.5px; color: var(--dim); } .dl-bars [data-today] small { color: var(--i); font-weight: 700; }
+
+.dl-off { display: grid; gap: 4px; justify-items: start; padding: 6px 4px; }
+.dl-off b { font: 700 52px/.9 var(--f-cond); } .dl-off p { margin: 4px 0 8px; font-size: 15px; color: var(--dim); }
+.dl-quiet { margin: 0; padding: 0 4px; font-size: 13.5px; color: var(--dim); }
+
+.daybar { box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: calc(100% - 28px); max-width: 492px; min-height: 52px; margin: 10px auto 0; padding: 8px 14px; border-radius: 16px; background: var(--d1); text-decoration: none; }
+.daybar > b { font: 700 32px/1 var(--f-cond); color: var(--y); min-width: 28px; }
+.daybar .db-mid { display: grid; gap: 6px; min-width: 0; font-size: 14px; font-weight: 600; }
+.daybar small { font-size: 12.5px; color: var(--dim); }
+.db-track { position: relative; display: block; height: 5px; border-radius: 3px; background: var(--d3); }
+.db-track i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--y); }
+.db-track u { position: absolute; top: -3px; width: 2px; height: 11px; border-radius: 1px; background: var(--i); }
+/* every tab the same height: the number stands where the others have their mark */
+.tabs { align-items: end; }
+.tabs a .daytab { font: 700 15px/1 var(--f-cond); color: #ffd166; font-variant-numeric: tabular-nums; margin: -3px 0; }
+
+.sheet.ds { background: #0f1012; gap: 12px; padding-top: 14px; }
+.sheet.ds .ss-head span { font-size: 14px; color: var(--dim); }
+.sheet.ds .ss-head .x { background: none; border: 0; color: var(--dim); font-size: 20px; min-width: 44px; min-height: 44px; }
+.ds-why { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ds-why li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: baseline; }
+.ds-why li > b { font-size: 16px; font-weight: 600; }
+.ds-why .pts { font: 700 20px/1 var(--f-cond); } .ds-why .pts small { font: 500 13px var(--f-bar), var(--f-sans); color: var(--dim); }
+.ds-why .say, .ds-why .dl-track { grid-column: 1 / -1; }
+.ds-why .say { font-size: 13.5px; color: var(--dim); overflow-wrap: anywhere; }
+.ds-why .dl-track { margin-top: 5px; }
+.ds-why [data-id="slips"] .pts { color: var(--amber); }
+.ds-note { margin: 0; font-size: 13.5px; color: var(--dim); }
+.ds-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ds-foot .dl-go { flex: none; min-width: 130px; }
+.ds-list { display: grid; gap: 6px; }
+.ds-list button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--d1); color: var(--i); text-align: left; }
+.ds-list button[aria-checked="true"] { background: var(--d2); }
+.ds-list i { width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #565a63; }
+.ds-list [aria-checked="true"] i { border: 6px solid var(--y); }
+.ds-list b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; } .ds-list small { font-size: 13.5px; color: var(--dim); }
+.ds-due { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 600; }
+.ds-due input { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--d2); color: var(--i); font: 600 17px var(--f-bar), var(--f-sans); color-scheme: dark; }
+@media (min-width: 900px) { .tabs a .daytab { margin: 0; align-self: center; } }
+@media (prefers-reduced-motion: reduce) { .dl-num em { animation: none; } }
+.r-insights .daybar { margin-bottom: 14px; }

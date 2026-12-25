@@ -5,7 +5,7 @@ import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
-import { PlanLine } from "../components/PlanLine";
+import { DayLine } from "../components/DayLine";
 import { TheRead } from "../components/TheRead";
 import { useJournalReader } from "./Journal";
 import { useAutoThreads } from "../components/useAutoThreads";
@@ -43,6 +43,7 @@ import { SuppQuick } from "../components/SuppQuick";
 import { Tonight } from "../components/Tonight";
 import { extrasOn } from "../lib/supplog";
 import { CatchUp } from "../components/CatchUp";
+import { MealStackAsk } from "../components/SuppSheet";
 import { UsualPicker, useStackCount } from "../components/TodayParts";
 import { BodyNow } from "../components/HomeParts";
 import { NeedRow, SoFar, type Tile } from "../components/TodayOne";
@@ -228,6 +229,8 @@ export function Today() {
   const stackOf = (recLines: RecLine[]): Ask[] => [
     { key: "band", name: "your band", node: <BandAlarm now={now} />, urgent: true },
     { key: "workout", name: "the workout running", node: <WorkoutRunning now={now} />, urgent: true },
+    // PLAN 261: for half an hour after you log food, that slot's open stack (one tap to "Took which?")
+    { key: "mealstack", name: "vitamins with the meal", node: <MealStackAsk now={now} />, urgent: true },
     { key: "brief", name: "now", node: <Brief quiet noFeel now={now} moment={moment} cafBed={cafBed} bed={bed} stack={briefStack} widget={widgetIn} onStory={story.length >= 2 ? () => setStoryOpen(true) : undefined} /> },
     ...recLines.map((r): Ask => ({ key: `rec:${r.id}`, name: r.id === "coffee" ? "coffee cut-off" : r.title.toLowerCase(), node: <>
       <NeedRow k={r.id} color={r.color} title={r.title} sub={r.sub}>{r.act && <button type="button" className="pill-btn" onClick={r.act.on}>{r.act.label}</button>}</NeedRow>
@@ -244,12 +247,13 @@ export function Today() {
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
         <span className="t2-links"><a href="#journal" className="t2-journal" aria-label="Journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6" /></svg>Journal</a><a href="#settings">Settings</a></span>
       </div>
-      {/* PLAN 258: the day lives on Plan now; here one line says what's on */}
-      {/* PLAN 259: the read — last night, Claude's or the app's read, what's new, the day — then what's on now */}
-      {/* PLAN 262: say it — one sentence, logged at once */}
-      <SayBox />
+      {/* PLAN 263: the day's score, its line, the one thing to do next and the last 7 days */}
+      <DayLine>
+        {/* PLAN 262: say it — one sentence, logged at once */}
+        <SayBox />
+      </DayLine>
+      {/* PLAN 259: the read — last night, Claude's or the app's read, what's new, the day */}
       <TheRead now={now} moment={moment} />
-      <PlanLine now={now} />
       <>
         <SoFar tiles={tiles} nowMin={nowMin} wakeMin={woke ? Math.round((woke.end - dayStart) / MIN) : undefined} bedMin={s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute} opened={opened} onTile={tile} />
         {pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}
