@@ -20,10 +20,11 @@ export type Draft = {
   dur: number | null;
 };
 
-/** What a typed line says. "now" is the next 5 minutes; a time past midnight stays on the day, at 23:55. */
-export function draftOf(text: string, now: number, dayEnd = 23 * 60): Draft {
+/** What a typed line says. "now" is the next 5 minutes; a time past midnight stays on the day, at 23:55.
+ *  `onToday` false: typed on another day's page, where "8:00" is the morning, not tonight. */
+export function draftOf(text: string, now: number, dayEnd = 23 * 60, onToday = true): Draft {
   const d = new Date(now), nowMin = d.getHours() * 60 + d.getMinutes(), today = localDay(now);
-  const p = parseLine(text, { nowMin, dayEnd, weekday: d.getDay(), today: true });
+  const p = parseLine(text, { nowMin, dayEnd, weekday: d.getDay(), today: onToday });
   const at = p.at === "now" ? Math.ceil(nowMin / 5) * 5 : p.at;
   return { title: p.title, day: addDays(today, p.dayOffset ?? 0), at: at == null ? null : Math.min(1435, Math.max(0, at)), dur: p.dur };
 }

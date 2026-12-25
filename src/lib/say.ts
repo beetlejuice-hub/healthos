@@ -8,6 +8,8 @@
  *   - last night: "slept badly", "slept 6h", "woke up 3 times", "couldn't fall asleep" → the morning's sleep rating;
  *   - weight: "82.4 kg", "weighed 82";
  *   - supplements in your stack: "took magnesium", "took my vitamins" (the slot's ones);
+ *   - what you did, with how long: "walked 30 min", "worked on the edit for 2h", "scrolled 40 min" → on the day as done,
+ *     ending now unless a time was said (PLAN 264);
  *   - what you skipped or avoided: "skipped gym", "no coffee today", "didn't eat breakfast" → a note, marked skipped;
  *   - anything else → a note, which the AI already reads.
  * "yesterday" / "tegnap" and a clock time ("at 9", "8:30") move it. Pure; the box (components/SayBox) does the saving.
@@ -18,6 +20,7 @@ import { slotOf, slotsOf } from "./types";
 import { extractTime, parseMeal, type DrinkLine } from "./quickadd";
 import { gramsOf, macrosOfLine, countText, amountText, type Line } from "./units";
 import { addDays, atMinute, localDay } from "./time";
+import { catOf } from "./dayline";
 
 export type FeelVals = { mood?: number; energy?: number; focus?: number; stress?: number; anxiety?: number };
 export type SayPart =
@@ -26,6 +29,7 @@ export type SayPart =
   | { kind: "sleep"; text: string; rating?: number; slow?: boolean; tags: string[] }
   | { kind: "weight"; text: string; kg: number }
   | { kind: "supp"; text: string; supps: Supplement[] }
+  | { kind: "did"; text: string; what: string; cat: string; min: number; from: number }
   | { kind: "skip"; text: string }
   | { kind: "note"; text: string };
 export type Saying = { text: string; at: number; parts: SayPart[] };
@@ -151,6 +155,42 @@ function readWeight(clause: string): number | null {
   return kg >= 30 && kg <= 250 ? kg : null;
 }
 
+/** What you did, by its verb: the block's name. */
+const DID: [RegExp, string][] = [
+  [/^(?:walk(?:ed|ing)?|went (?:for|on) an? (?:\w+ )?walk|went walking|setaltam)\b/, "Walk"],
+  [/^(?:ran|run|running|jogg?(?:ed|ing)?|went (?:for|on) an? (?:\w+ )?(?:run|jog)|went running|futottam)\b/, "Run"],
+  [/^(?:cycled|cycling|biked|biking|rode (?:my |the )?bike|bicikliztem|bringaztam)\b/, "Bike ride"],
+  [/^(?:swam|swim|swimming|went swimming|usztam)\b/, "Swim"],
+  [/^(?:stretch(?:ed|ing)?|nyujtottam)\b/, "Stretching"],
+  [/^(?:yoga)\b/, "Yoga"],
+  [/^(?:gym|worked out|workout|trained|lifted|went to the gym|edzettem)\b/, "Gym"],
+  [/^(?:meditat(?:ed|ing|ion|e)|meditaltam)\b/, "Meditation"],
+  [/^(?:read|reading|olvastam)\b/, "Reading"],
+  [/^(?:scroll(?:ed|ing)?|doom ?scroll(?:ed|ing)?|(?:was |been )?on (?:my |the )?(?:phone|tiktok|instagram|youtube|reels)|watched (?:youtube|tiktok|reels|shorts)|gorgettem)\b/, "Scrolling"],
+];
+const NOT_YET = /\b(will|should|need|needs|want|wanna|gonna|going to|have to|must|tomorrow|tonight|later|plan|planned|planning|remind|todo|kell|holnap)\b/;
+const LEN = /\s*\b(?:for |about |around |like |almost |~)*(?:(half an hour|half hour|fel ora)|(an hour|one hour|egy ora)|(\d+(?:[.,]\d+)?)\s*(?:h|hrs?|hours?|ora)(?:\s*(\d{1,2})\s*(?:m|mins?|minutes?|perc)?)?|(\d{1,3})\s*(?:m|mins?|minutes?|perc))(?![a-z0-9])/;
+/** Something done, with how long it took, or null. A length is a must: "walked home" stays a note. Exported for tests. */
+export function readDid(clause: string): { what: string; cat: string; min: number } | null {
+  const t = fold(clause).replace(/\s+/g, " ").trim().replace(/^i\s+/, "").replace(/^(?:just|did|had|then)\s+(?:an?\s+|some\s+)?/, "");
+  if (NOT_YET.test(t)) return null;
+  const m = LEN.exec(t); if (!m) return null;
+  const num = (s: string) => Number(s.replace(",", "."));
+  const min = Math.round(m[1] ? 30 : m[2] ? 60 : m[3] ? num(m[3]) * 60 + (m[4] ? +m[4] : 0) : +m[5]);
+  if (min < 1 || min > 12 * 60) return null;
+  // "30 min walk" as well as "walk 30 min"
+  const rest = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim().replace(/^of\s+/, "");
+  if (/^r[au]n(?:ning)? (?:late|out|into|over|behind)\b/.test(rest)) return null;
+  const known = DID.find(([re]) => re.test(rest));
+  if (known) return { what: known[1], cat: known[1] === "Scrolling" || known[1] === "Reading" ? "rest" : "health", min };
+  const on = /^(?:worked|working|spent(?: time)?|dolgoztam)(?:\s+on)?(?:\s+the|\s+my)?(?:\s+(.*))?$/.exec(rest);
+  if (!on) return null;
+  const what = (on[1] ?? "").trim() || "work";
+  if (SCROLLED.test(what)) return { what: "Scrolling", cat: "rest", min };
+  return { what: (what[0].toUpperCase() + what.slice(1)).slice(0, 60), cat: catOf(what), min };
+}
+const SCROLLED = /^(?:scrolling|tiktok|youtube|instagram|reels|phone)$/;
+
 const SKIP = /^(?:i\s+)?(?:skipped|skip|skipping|didn'?t|did not|didnt|haven'?t|have not|never|avoided|avoiding|missed|no|without|zero|nem|kihagytam)\b/;
 const EAT = /^(?:i\s+)?(?:just\s+)?(?:ate|eat|eaten|eating|had|have|having|drank|drink|drinking|snacked|grabbed|ettem|ittam|reggeliztem|ebedeltem|vacsoraztam)\b|\b(?:for|to)\s+(?:breakfast|lunch|dinner|a snack)\b|^(?:breakfast|lunch|dinner|snack|meal|reggeli|ebed|vacsora)\b/;
 /** "I had a decent lunch" → "a decent lunch": what's left for the parser and the AI. */
@@ -195,14 +235,14 @@ export function plainScores(text: string): string {
 }
 
 /** When it was: "yesterday" moves it a day back (same clock time, or the time said), a time said moves it today. */
-function when(text: string, now: number): { text: string; at: number } {
+function when(text: string, now: number): { text: string; at: number; said: boolean } {
   const y = /\b(yesterday|tegnap)\b/i;
   const back = y.test(text);
   const { text: rest, minute } = extractTime(text.replace(y, " ").replace(/\s{2,}/g, " ").trim());
   const today = localDay(now), day = back ? addDays(today, -1) : today;
-  if (minute != null) return { text: rest, at: atMinute(day, minute) };
-  if (back) return { text: rest, at: now - 24 * 3600_000 };
-  return { text: rest, at: now };
+  if (minute != null) return { text: rest, at: atMinute(day, minute), said: true };
+  if (back) return { text: rest, at: now - 24 * 3600_000, said: false };
+  return { text: rest, at: now, said: false };
 }
 
 type Kind = SayPart["kind"];
@@ -212,7 +252,7 @@ type Kind = SayPart["kind"];
  * chicken, some weird stew").
  */
 export function readSaying(raw: string, ctx: SayCtx): Saying {
-  const { text, at } = when(plainScores(raw.trim()), ctx.now);
+  const { text, at, said } = when(plainScores(raw.trim()).replace(/\b(?:an|one) hour and a half\b|\bone and a half hours?\b/gi, "90 min"), ctx.now);
   const foods = ctx.foods ?? [], drinks = ctx.drinks ?? [], supps = ctx.supps ?? [], entries = ctx.entries ?? [];
   const read: { kind: Kind; text: string; part?: SayPart }[] = [];
   for (const c of clauses(text)) {
@@ -221,6 +261,8 @@ export function readSaying(raw: string, ctx: SayCtx): Saying {
     const sl = readSleep(c);
     if (sl) { read.push({ kind: "sleep", text: c, part: sl }); continue; }
     const t = fold(c).trim();
+    const did = SKIP.test(t) ? null : readDid(c);
+    if (did) { read.push({ kind: "did", text: c, part: { kind: "did", text: c, ...did, from: at } }); continue; }
     // "had a good workout", "had a shower" aren't meals; "had a rough day" is a feeling
     const eats = EAT.test(t) && !NOT_FOOD.test(t);
     const fv = readFeel(c);
@@ -259,6 +301,10 @@ export function readSaying(raw: string, ctx: SayCtx): Saying {
       else p.missing.push(x.text);
     }
   }
+  // what was done sits one after the other: from the time said, else the last of it ends now
+  const did = parts.filter((p) => p.kind === "did");
+  let from = said ? Math.min(at, ctx.now - did.reduce((n, p) => n + p.min, 0) * 60_000) : at - did.reduce((n, p) => n + p.min, 0) * 60_000;
+  for (const p of did) { p.from = from; from += p.min * 60_000; }
   return { text: raw.trim(), at, parts };
 }
 
@@ -272,7 +318,7 @@ export const wantsAi = (s: Saying) => s.parts.length === 1 && s.parts[0].kind ==
  * Null when it found nothing but notes: the sentence then stays one note in its own words.
  */
 export function piecesSaid(pieces: { kind: SayPart["kind"]; text: string }[]): string[] | null {
-  if (!pieces.some((p) => p.kind !== "note")) return null;
+  if (!pieces.some((p) => p.kind !== "note" || readDid(p.text))) return null;
   return pieces.map(({ kind, text }) => {
     const t = fold(text).trim();
     if (kind === "food") return EAT.test(t) ? text : `ate ${text}`;
@@ -306,6 +352,7 @@ export function opsOf(p: SayPart, at: number, entries: Entry[] = []): Op[] {
     case "feel": return [{ add: { kind: "feel", at, ...p.values, note: p.text } as New }];
     case "weight": return [{ add: { kind: "weight", at, kg: p.kg } as New }];
     case "supp": return p.supps.map((s) => ({ add: { kind: "supp", at, suppId: s.id, status: "taken", slot: slotOf(Math.round((at - atMinute(localDay(at), 0)) / 60000)) } as New }));
+    case "did": return [{ add: { kind: "doing", at: p.from, what: p.what, cat: p.cat, end: p.from + p.min * 60_000 } as New }];
     case "skip": return [{ add: { kind: "notice", at, text: `Skipped: ${partText(p)}` } as New }];
     case "note": return [{ add: { kind: "notice", at, text: p.text } as New }];
     case "sleep": {
@@ -317,6 +364,7 @@ export function opsOf(p: SayPart, at: number, entries: Entry[] = []): Op[] {
   }
 }
 
+const lenText = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 /** One line per part for the box: what it understood. */
 export function partText(p: SayPart): string {
   switch (p.kind) {
@@ -325,6 +373,7 @@ export function partText(p: SayPart): string {
     case "sleep": return [p.rating != null ? `last night ${p.rating}/10` : "last night", p.slow ? "slow to fall asleep" : "", ...p.tags].filter(Boolean).join(" · ");
     case "weight": return `${p.kg} kg`;
     case "supp": return p.supps.map((s) => s.name).join(", ");
+    case "did": return `${p.what} · ${lenText(p.min)}`;
     // under the "Skipped" label: "skipped gym" says "gym"; "didn't drink", "no coffee" stay as said
     case "skip": return p.text.replace(/^(?:i\s+)?(?:skipped|skip|skipping|kihagytam)\s+/i, "") || p.text;
     case "note": return p.text;

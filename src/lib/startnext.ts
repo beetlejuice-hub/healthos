@@ -12,6 +12,7 @@
  * pace: a goal against the line of where you'd be by now, so a number reads as behind or over without doing the maths.
  */
 
+import { nowCard, type NowCard } from "./blocks";
 import { hm, type TempoItem } from "./tempoday";
 
 export const START = { lateMin: 30, soonMin: 5, missShare: 0.25, missMinPlanned: 4 } as const;
@@ -140,3 +141,23 @@ export function morningFirst(items: TempoItem[], item: TempoItem, at: number): {
 
 /** Steps a day, until there's a setting for it. */
 export const STEPS_GOAL = 9000;
+
+export type OneThing = NowCard | { k: "open"; item: TempoItem }; // could start now: it has no time, or its time went by
+
+/**
+ * The one thing to do now, the same on Today and on Plan (PLAN 264: they named different ones). What's running, then the
+ * main thing once its time has come (late, it still comes before the rest: one thing done is the day), then what the
+ * clock says is due, then a main thing with no time (a gap is the moment for it), then the next by the clock, then
+ * anything without a time.
+ */
+export function oneThing(items: TempoItem[], nowMin: number, mainId?: string | null): OneThing {
+  const c = nowCard(items, nowMin);
+  if (c.k === "running") return c;
+  const main = items.find((i) => i.id === mainId && i.state === "planned");
+  if (main?.start != null && main.start <= nowMin) return nowMin < main.start + Math.max(main.dur, 15) ? { k: "due", item: main, late: nowMin - main.start } : { k: "open", item: main };
+  if (c.k === "due") return c;
+  if (main && main.start == null) return { k: "open", item: main };
+  if (c.k === "next") return c;
+  const any = startNext(items, nowMin)[0]?.item;
+  return any ? { k: "open", item: any } : c;
+}

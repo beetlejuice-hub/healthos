@@ -49,6 +49,8 @@ export type Parsed = { text: string; line: Line | null; drink?: DrinkLine; unsur
 
 /** What people type for the built-in drinks, English and Hungarian (accents folded). */
 const DRINK_WORDS: Record<string, string[]> = {
+  // plain water used to land on "Tuna, canned in water" (PLAN 264)
+  water: ["water", "sparkling water", "still water", "mineral water", "tap water", "cold water", "hot water", "warm water", "viz", "asvanyviz", "csapviz", "szodaviz"],
   filter: ["coffee", "black coffee", "filter coffee", "kave", "fekete kave"], americano: ["americano"],
   long: ["long coffee", "hosszu kave", "hosszu", "lungo", "hosszu kavet"], instant: ["instant coffee", "instant kave", "nescafe"], "3in1": ["3in1", "3 in 1", "3in1 coffee", "harom az egyben"],
   decaf: ["decaf", "decaf coffee", "koffeinmentes kave"], "iced-coffee": ["iced coffee", "jeges kave"], matcha: ["matcha", "matcha latte"],
@@ -76,8 +78,17 @@ export function matchDrink(words: string[], own: Drink[] = []): Drink | null {
   return best?.d ?? null;
 }
 
+/** A drink in the size you said: "500 ml coke", "1.5 l water" → its caffeine, alcohol and kcal for that much. */
+export function sizedTo(d: Drink, ml: number): Drink {
+  if (!(d.ml > 0) || !(ml > 0) || d.ml === ml) return d;
+  const k = ml / d.ml, r = (x: number) => Math.round(x * k * 10) / 10;
+  return { ...d, name: `${d.name.replace(/\s*\(?\b\d+ ml\b\)?/i, "").trim()} ${ml} ml`, ml, caffeineMg: Math.round(d.caffeineMg * k), kcal: Math.round(d.kcal * k), alcoholG: r(d.alcoholG) };
+}
+/** Litres, dl and cl as ml: "1.5 l water", "2dl milk". */
+const inMl = (text: string) => text.replace(/(\d+(?:[.,]\d+)?)\s*(l|liters?|litres?|liter|dl|cl)(?=\s|$)/gi, (_, n: string, u: string) => `${Math.round(Number(n.replace(",", ".")) * (/^d/i.test(u) ? 100 : /^c/i.test(u) ? 10 : 1000))}ml`);
+
 /** Split on commas, "and", "és", "+", new lines ("with" is kept: it's read as a side, below). */
-export const splitMeal = (text: string) => text.split(/,|;|\n|\+|\s+(?:and|és|es|meg)\s+/i).map((s) => s.trim()).filter(Boolean);
+export const splitMeal = (text: string) => text.replace(/(\d),(\d)/g, "$1.$2").split(/,|;|\n|\+|\s+(?:and|és|es|meg)\s+/i).map((s) => s.trim()).filter(Boolean);
 /** "toast w butter", "coffee with milk", "pasta w/ mayo" → the main thing and its sides. */
 const splitWith = (text: string) => text.split(/\s+(?:with|w\/?|plus)\s+/i).map((s) => s.trim()).filter(Boolean);
 
@@ -174,7 +185,8 @@ export function readAmount(tokens: string[]): Amount {
 
 /** One piece of a meal: "2 slices of toast", "200g rice", "an apple". `skip`: foods you said it isn't ("Not this"). */
 export function parseItem(text: string, mine: Food[] = [], drinks: Drink[] = [], side = false, skip: string[] = []): Parsed {
-  let toks = fold(text).split(" ").filter(Boolean);
+  let toks = fold(inMl(text)).split(" ").filter(Boolean);
+  const inMls = toks.some((t) => /^(\d+(?:[.,]\d+)?)?ml$/.test(t));
   // A drink whose own name has a size word in it ("small beer", "kis sör", "big coke") wins first.
   const lead = toks.length ? readNumber(toks[0]) : null;
   const named = (lead != null ? toks.slice(1) : toks).filter((t) => !FILLER.has(t));
@@ -185,7 +197,8 @@ export function parseItem(text: string, mine: Food[] = [], drinks: Drink[] = [],
   let { count, grams } = a;
   toks = toks.filter((t) => !FILLER.has(t));
   if (!toks.length) return { text, line: null, unsure: true, alternatives: [] };
-  const drink = grams == null ? matchDrink(toks, drinks) : null;
+  const said = matchDrink(toks, drinks), drink = grams == null ? said : null;
+  if (said && grams != null && (inMls || said.id === "water")) return { text, line: null, drink: { drink: sizedTo(said, grams), count: 1 }, unsure: false, alternatives: [] };
   if (drink) return { text, line: null, drink: { drink, count: Math.round((count ?? 1) * size * 4) / 4 }, unsure: false, alternatives: [] };
   if (toks.every((t) => PREP.has(t))) return { text, line: null, unsure: true, alternatives: [] };
   let found = candidates(toks, mine, skip);

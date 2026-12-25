@@ -25,6 +25,19 @@ describe("draftOf", () => {
   });
 });
 
+describe("draftOf on another day's page", () => {
+  const evening = new Date(2026, 11, 1, 19, 30).getTime();
+  const there = (t: string) => draftOf(t, evening, undefined, false);
+  it("8:00 is the morning, 3:00 the afternoon, whatever the clock says now", () => {
+    expect(there("Client call 30m at 8:00")).toMatchObject({ title: "Client call", at: 480, dur: 30 });
+    expect(there("gym at 3")).toMatchObject({ at: 900 });
+    expect(there("call 10")).toMatchObject({ title: "call 10" });
+  });
+  it("today said there still means the next time it comes round", () => {
+    expect(there("Client call today 8:00").at).toBe(1200);
+  });
+});
+
 describe("likeOf", () => {
   const pool = [{ title: "Morning routine" }, { title: "Gym" }, { title: "Deep work" }, { title: "Gym legs" }, { title: "Groceries" }];
   it("same name first, then the ones it starts", () => {

@@ -68,7 +68,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
   // Now: the one thing, its notes, Start
   const now = pg.locator('.bp-now');
-  check(`Now: Deep work, due 10 min ago (${(await now.innerText()).replace(/\n/g, ' | ')})`, /Deep work/.test(await now.innerText()) && /Started 10 min ago/i.test(await now.innerText()));
+  check(`Now: Deep work, due 10 min ago (${(await now.innerText()).replace(/\n/g, ' | ')})`, /Deep work/.test(await now.innerText()) && /Not started · was 10:30/i.test(await now.innerText()));
   check('…with what goes in the block', /Chapter 3 outline/.test(await now.innerText()));
   await now.getByRole('button', { name: 'Start' }).click(); await pg.waitForTimeout(700);
   check(`Start: it runs (${it('deep').state}, from ${it('deep').start_min})`, it('deep').state === 'running' && it('deep').start_min === 640);

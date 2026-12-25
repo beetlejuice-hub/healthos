@@ -12,6 +12,7 @@ const d = (id: string, name: string, ml: number, caffeineMg: number, kcal: numbe
 });
 
 export const DRINKS: Drink[] = [
+  d("water", "Water", 300, 0, 0),
   d("filter", "Filter coffee", 250, 95, 2),
   d("espresso", "Espresso", 30, 63, 1),
   d("double", "Double espresso", 60, 126, 2),

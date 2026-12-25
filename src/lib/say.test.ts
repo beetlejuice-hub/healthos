@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clauses, opsOf, partText, piecesSaid, readFeel, readSaying, wantsAi, type SayCtx } from "./say";
+import { clauses, opsOf, partText, piecesSaid, readDid, readFeel, readSaying, wantsAi, type SayCtx } from "./say";
 import type { Entry, Supplement } from "./types";
 import { atMinute, localDay } from "./time";
 
@@ -164,4 +164,38 @@ describe("saving", () => {
   it("a feeling keeps its words", () => {
     expect(opsOf(readSaying("feeling great", ctx).parts[0], NOW)).toEqual([{ add: { kind: "feel", at: NOW, mood: 8, note: "feeling great" } }]);
   });
+});
+
+describe("what you did (PLAN 264)", () => {
+  const MINS = 60_000;
+  it("reads the verb and the length, either way round", () => {
+    expect(readDid("walked 30 min")).toEqual({ what: "Walk", cat: "health", min: 30 });
+    expect(readDid("30 min walk")).toEqual({ what: "Walk", cat: "health", min: 30 });
+    expect(readDid("I went for a walk for about an hour")).toMatchObject({ what: "Walk", min: 60 });
+    expect(readDid("ran 1h 15m")).toMatchObject({ what: "Run", min: 75 });
+    expect(readDid("read for half an hour")).toEqual({ what: "Reading", cat: "rest", min: 30 });
+    expect(readDid("meditated 10 minutes")).toMatchObject({ what: "Meditation", min: 10 });
+    expect(readDid("scrolled tiktok for 40 min")).toEqual({ what: "Scrolling", cat: "rest", min: 40 });
+    expect(readDid("worked on the client site for 2h")).toEqual({ what: "Client site", cat: "work", min: 120 });
+    expect(readDid("worked 3 hours")).toMatchObject({ what: "Work", min: 180 });
+    expect(readDid("sétáltam 20 perc")).toMatchObject({ what: "Walk", min: 20 });
+  });
+  it("no length, or not done yet: not this", () => {
+    for (const t of ["walked home", "need to walk 30 min", "read 20 min later", "will run 1h", "gym 1h tomorrow", "ready in 30 min", "running late 10 min", "client moved the call by 30 min", "ate 2 eggs"]) expect([t, readDid(t)]).toEqual([t, null]);
+  });
+  it("ends now, or starts when it was said to", () => {
+    expect(opsOf(readSaying("walked 30 min", ctx).parts[0], NOW)).toEqual([{ add: { kind: "doing", at: NOW - 30 * MINS, what: "Walk", cat: "health", end: NOW } }]);
+    expect(readSaying("walked 30 min at 9:15", ctx).parts[0]).toMatchObject({ kind: "did", from: atMinute("2026-12-17", 9 * 60 + 15) });
+    // a time still to come can't be when it started: it ends now
+    expect(readSaying("walked 30 min at 20:00", ctx).parts[0]).toMatchObject({ from: NOW - 30 * MINS });
+    expect(readSaying("yesterday ran 1h at 18:00", ctx).parts[0]).toMatchObject({ from: atMinute("2026-12-16", 18 * 60) });
+  });
+  it("two things sit one after the other; the rest of the sentence is still read", () => {
+    const s = readSaying("walked 30 min and read 20 min, had a coffee, feeling great", ctx);
+    expect(s.parts.map((p) => p.kind)).toEqual(["did", "did", "food", "feel"]);
+    expect(s.parts.slice(0, 2)).toMatchObject([{ from: NOW - 50 * MINS }, { from: NOW - 20 * MINS }]);
+    expect(say("worked on the edit for an hour and a half")).toEqual(["did: Edit · 1 h 30 min"]);
+  });
+  it("didn't do it is a skip", () => expect(kinds("skipped gym 1h")).toEqual(["skip"]));
+  it("a note the AI cut down to something done is that", () => expect(piecesSaid([{ kind: "note", text: "walked 40 min" }])).toEqual(["walked 40 min"]));
 });

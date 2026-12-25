@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { errText } from "../lib/errtext";
 import { breakNow, finishNow, startBlock, undoStart } from "../lib/dayactions";
 import { colorOf } from "../lib/dial";
 import { addHabit, changeHabit, endHabit, tempoFuture, type FutureEdit, tempoCategory, tempoDelete, tempoDone, tempoLength, tempoLock, tempoNoTime, tempoNote, tempoPlace, tempoRename, tempoSteps, tempoSkip, tempoToDay, tempoMove, tempoTomorrow, tempoUnskip, type TempoCat } from "../lib/tempo-client";
@@ -20,16 +21,19 @@ import { StepList } from "./Plan";
 import { stepsChanged, useScope } from "./Scope";
 
 type Run = (f: () => Promise<string | null>) => void;
-const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
+const wrap = (f: () => Promise<unknown>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${errText(e)}).`; } };
 const lenLabel = (l: number) => (l < 60 ? `${l}m` : l % 60 === 30 ? `${Math.floor(l / 60)}½h` : l % 60 ? `${Math.floor(l / 60)}h ${l % 60}m` : `${l / 60}h`);
 /** Tempo's own categories when it sent them; these otherwise. */
 const CATS: TempoCat[] = [["work", "work"], ["education", "education"], ["health", "health"], ["admin", "admin"], ["rest", "rest"], ["social", "social"]].map(([key, label]) => ({ key, label, color: "" }));
 
-export function EditSheet({ item, items, intervals, now, nowMin, today, busy, run, onClose, cats, habit, missed }: {
+export function EditSheet({ item, items, intervals, now, nowMin, today, busy, run, onClose, cats, habit, missed, moves }: {
   item: TempoItem; items: TempoItem[]; intervals: TempoInterval[]; now: number; nowMin: number; today: string; busy: boolean; run: Run; onClose: () => void;
   cats: TempoCat[]; habit?: Rec; /** missed: its time went by without a start */ missed?: boolean;
+  /** Moving it around by hand (PLAN 264): what it lands on moves after it, with an Undo. */
+  moves: { by: (min: number) => void; /** Off when there's no room that way. */ can: (min: number) => boolean; /** What it can trade places with. */ with: TempoItem[]; swap: (id: string) => void; starred: boolean; /** null: can't be the main thing. */ star: (() => void) | null };
 }) {
   const [title, setTitle] = useState(item.title), [at, setAt] = useState<string | null>(null), [more, setMore] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const [note, setNote] = useState(item.notes ?? "");
   useEffect(() => setTitle(item.title), [item.title]);
   useEffect(() => setNote(item.notes ?? ""), [item.notes]);
@@ -66,6 +70,7 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
         <div className="es-title">
           <i aria-hidden="true" />
           <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} aria-label="Title" maxLength={80} />
+          {moves.star && <button type="button" className="es-star" aria-pressed={moves.starred} aria-label={moves.starred ? "The day's main thing" : "Make it the day's main thing"} onClick={moves.star}>{moves.starred ? "★" : "☆"}</button>}
           <button type="button" className="es-x" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         <p className="es-sub" data-missed={missed || undefined}>{missed ? `Missed · was ${hm(item.start!)}–${hm(item.start! + item.dur)}${item.day && item.day !== today ? ` on ${item.day}` : ""}`
@@ -96,6 +101,17 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
             <input type="time" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Starts at" autoFocus />
             <button type="submit" className="pill-btn hi" disabled={busy || atMin == null}>Put it there</button>
           </form>}
+        </div>}
+
+        {planned && item.start != null && !missed && <div className="es-f" role="group" aria-label="Move it">
+          <span>Move</span>
+          <div className="es-opts">
+            {[-15, 15, 30].map((n) => <button key={n} type="button" disabled={!moves.can(n)} aria-label={`${Math.abs(n)} min ${n < 0 ? "earlier" : "later"}`} onClick={() => moves.by(n)}>{n < 0 ? "−" : "+"}{Math.abs(n)}</button>)}
+            {moves.with.length > 0 && <button type="button" aria-pressed={swapping} aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Swap with…</button>}
+          </div>
+          {swapping && <div className="es-swap" role="group" aria-label={`Swap ${item.title} with`}>
+            {moves.with.map((i) => <button key={i.id} type="button" style={{ "--c": colorOf({ cat: i.category, title: i.title, state: "plan" }) } as CSSProperties} onClick={() => { moves.swap(i.id); onClose(); }}><b>{i.title}</b><small>{hm(i.start!)}–{hm(i.start! + i.dur)}</small></button>)}
+          </div>}
         </div>}
 
         {/* which day (owner, 5 Dec: "clickable and addable to the day (either today or tomorrow or whatever day)") */}

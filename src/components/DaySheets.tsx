@@ -49,7 +49,12 @@ export function WhySheet({ d, day, onClose }: { d: DayView; day: string; onClose
 
 const toMin = (v: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(v); return m ? +m[1] * 60 + +m[2] : null; };
 export function MainSheet({ d, when, onClose }: { d: DayView; when: "today" | "tomorrow"; onClose: () => void }) {
-  const day = when === "today" ? d.day : d.tomorrow.day, now = when === "today" ? { items: d.items, main: d.main, due: d.due } : d.tomorrow;
+  return <PickMain day={when === "today" ? d.day : d.tomorrow.day} word={when === "today" ? "Today's" : "Tomorrow's"} onClose={onClose}
+    now={when === "today" ? { items: d.items, main: d.main, due: d.due } : d.tomorrow} onAdd={() => go("plan")} />;
+}
+/** Picking a day's one main thing (PLAN 263, from Plan too since 264). */
+export function PickMain({ day, word, now, onAdd, onClose }: { day: string; word: string; now: Pick<DayView["tomorrow"], "items" | "main" | "due">; /** Left out on Plan, where adding is right there. */ onAdd?: () => void; onClose: () => void }) {
+  const starredHere = !!useStore((st) => st.settings.dayMarks?.[day]?.main);
   // what could be the one thing: real blocks not done yet, the longest first, then the rest
   const list = now.items.filter((i) => i.kind === "task" && !i.alongside && (!isFree(i) || (now.main?.starred && i.id === now.main.item.id)) && (i.state === "planned" || i.state === "running"))
     .sort((a, b) => Number(b.category === "work") - Number(a.category === "work") || b.dur - a.dur);
@@ -62,7 +67,7 @@ export function MainSheet({ d, when, onClose }: { d: DayView; when: "today" | "t
     onClose();
   };
   return (
-    <Sheet label={when === "today" ? "Today's main thing" : "Tomorrow's main thing"} title={when === "today" ? "Today's main thing" : "Tomorrow's main thing"}
+    <Sheet label={`${word} main thing`} title={`${word} main thing`}
       sub={list.length ? "The one that makes the day good on its own. It counts the most." : "There's nothing on the plan to pick yet."} onClose={onClose}>
       {list.length > 0 ? <>
         <div className="ds-list" role="radiogroup" aria-label="Tasks">
@@ -73,8 +78,9 @@ export function MainSheet({ d, when, onClose }: { d: DayView; when: "today" | "t
           ))}
         </div>
         <label className="ds-due"><span>Done by</span><input type="time" value={due != null ? hm(due) : ""} onChange={(e) => { setOwn(true); setDue(toMin(e.target.value)); }} /></label>
-        <div className="ds-foot"><button type="button" className="chip" onClick={() => { onClose(); go("plan"); }}>Add another task</button><button type="button" className="dl-go" onClick={save}>Set it</button></div>
-      </> : <div className="ds-foot"><span /><button type="button" className="dl-go" onClick={() => { onClose(); go("plan"); }}>Open Plan</button></div>}
+        <div className="ds-foot">{onAdd ? <button type="button" className="chip" onClick={() => { onClose(); onAdd(); }}>Add another task</button>
+          : starredHere ? <button type="button" className="chip" onClick={() => { act.markDay(day, { main: undefined }); onClose(); }}>No main thing</button> : <span />}<button type="button" className="dl-go" onClick={save}>Set it</button></div>
+      </> : onAdd && <div className="ds-foot"><span /><button type="button" className="dl-go" onClick={() => { onClose(); onAdd(); }}>Open Plan</button></div>}
     </Sheet>
   );
 }

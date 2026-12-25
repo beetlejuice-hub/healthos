@@ -49,11 +49,18 @@ export function nowCard(items: TempoItem[], nowMin: number): NowCard {
   return next ? { k: "next", item: next, inMin: next.start! - nowMin } : { k: "free" };
 }
 
-export type Tray = { item: TempoItem; why: "no time" | "missed" | "earlier" | "habit" };
+export type Tray = { item: TempoItem; why: "no time" | "missed" | "earlier" | "habit" | "today" };
 /**
  * What's lined up without a time: today's tasks with no set time and earlier days' waiting ones, habits not yet placed,
  * today's blocks whose time went by without a start, and earlier days' leftovers. Each once; habits first.
  */
+/** Planning a day ahead (PLAN 264: "me at night"): what's lined up there, what waits with no time, and what today and the
+ *  days before left undone — habits stay out, they have their own copy each day. */
+export function trayAhead(there: TempoItem[], todays: TempoItem[], waiting: TempoItem[], left: TempoItem[], nowMin: number): Tray[] {
+  const has = new Set(there.map((i) => i.id)), not = (l: TempoItem[]) => l.filter((i) => !has.has(i.id) && !i.recurrenceId);
+  const over = trayOf(not(todays), [], [], nowMin).map((x): Tray => ({ item: x.item, why: "today" }));
+  return [...trayOf(there, not(waiting), [], -1), ...over, ...trayOf([], [], not(left), -1)];
+}
 export function trayOf(items: TempoItem[], waiting: TempoItem[], left: TempoItem[], nowMin: number): Tray[] {
   const out: Tray[] = [], seen = new Set<string>();
   const add = (item: TempoItem, why: Tray["why"]) => { if (!seen.has(item.id)) { seen.add(item.id); out.push({ item, why }); } };

@@ -13,7 +13,7 @@ import type { DayNote } from "../lib/daynotes";
 import { dayShort } from "../lib/daywhy";
 import { short } from "../lib/blocks";
 import { go, openCard } from "../lib/nav";
-import { startNext } from "../lib/startnext";
+import { oneThing, startNext } from "../lib/startnext";
 import { act } from "../lib/store";
 import { timerOf } from "../lib/tasklog";
 import { hm, type TempoItem } from "../lib/tempoday";
@@ -35,11 +35,12 @@ export function DayLine({ children }: { children?: ReactNode }) {
         : d.waiting ? <div className="dl-top" aria-busy="true"><span className="dl-num wait">–</span><div className="dl-gaps"><b>Reading your day…</b></div></div>
         : <Score d={d} onWhy={() => setWhy(d.day)} />}
       {!off && !d.waiting && <Notes d={d} />}
+      {/* Say it, high up: the quickest way in, on the first screen (PLAN 264) */}
+      {children}
       {!off && !d.waiting && <Chart d={d} />}
       {!off && <Focus d={d} onPick={() => setPick("today")} />}
       {!off && <Next d={d} />}
       <Tomorrow d={d} onPick={() => setPick("tomorrow")} />
-      {children}
       <Week d={d} onDay={setWhy} />
       {why && <WhySheet d={d} day={why} onClose={() => setWhy(null)} />}
       {pick && <MainSheet d={d} when={pick} onClose={() => setPick(null)} />}
@@ -150,8 +151,10 @@ function useRun() {
   const run = async (f: () => Promise<string | null>) => { if (busy) return; setBusy(true); setErr(null); try { setErr(await f()); await rereadLook(); } finally { setBusy(false); } };
   return { busy, err, run };
 }
-const running = (d: DayView) => d.items.find((i) => i.state === "running" && !i.alongside) ?? d.items.find((i) => i.state === "running") ?? null;
-const focusOf = (d: DayView): TempoItem | null => running(d) ?? (d.over ? null : d.main?.item.state === "planned" ? d.main.item : startNext(d.items, d.nowMin)[0]?.item ?? null);
+const focusOf = (d: DayView): TempoItem | null => {
+  const c = oneThing(d.items, d.nowMin, d.main?.item.id);
+  return c.k === "free" || (d.over && c.k !== "running") ? null : c.item;
+};
 
 function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
   const { busy, err, run } = useRun(), it = focusOf(d);

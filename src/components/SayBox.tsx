@@ -17,12 +17,13 @@ import { askAi, useAiStatus } from "../lib/ai/client";
 import { aiDescribe } from "../screens/Log";
 import { pushSayCtx, takeSaid } from "../lib/health-client";
 import type { Found } from "../lib/said";
+import { tempoAddDone, tempoConnected, tempoDelete } from "../lib/tempo-client";
 import { onSyncSettled, syncSettled } from "../lib/session";
 import type { Entry } from "../lib/types";
 import "./SayBox.css";
 
-const NAME: Record<SayPart["kind"], string> = { food: "Food", feel: "Feeling", sleep: "Sleep", weight: "Weight", supp: "Stack", skip: "Skipped", note: "Note" };
-const COLOR: Record<SayPart["kind"], string> = { food: "var(--kcal)", feel: "var(--mood)", sleep: "var(--wt)", weight: "var(--ok)", supp: "var(--supp)", skip: "var(--warn)", note: "var(--c-dim)" };
+const NAME: Record<SayPart["kind"], string> = { food: "Food", feel: "Feeling", sleep: "Sleep", weight: "Weight", supp: "Stack", did: "Done", skip: "Skipped", note: "Note" };
+const COLOR: Record<SayPart["kind"], string> = { food: "var(--kcal)", feel: "var(--mood)", sleep: "var(--wt)", weight: "var(--ok)", supp: "var(--supp)", did: "var(--ok)", skip: "var(--warn)", note: "var(--c-dim)" };
 type Row = { kind: SayPart["kind"]; text: string; busy?: boolean; est?: boolean };
 
 /** Saves one food piece nobody here knew: the food database's median, else the AI (saved as your food, free next time), else a note. */
@@ -117,6 +118,7 @@ export function SayBox() {
     const ids: string[] = [], put: Entry[] = [], out: Row[] = [];
     const pending: { piece: string; at: number }[] = [];
     const eaten: Line[] = [];
+    const onPlan: { id: string; what: string; cat: string; from: number; to: number }[] = [];
     for (const x of said) {
       const saying = readSaying(x.text, { now: x.at, foods: s.foods, drinks: s.drinks, supps: s.supplements, entries: getState().entries });
       for (const p of saying.parts) {
@@ -124,6 +126,7 @@ export function SayBox() {
           if ("add" in op) ids.push(act.addEntry(op.add as never).id);
           else { const old = getState().entries.find((e) => e.id === op.update); if (old && !put.some((e) => e.id === old.id)) put.push(old); act.updateEntry(op.update, op.patch); }
         }
+        if (p.kind === "did") onPlan.push({ id: ids[ids.length - 1], what: p.what, cat: p.cat, from: p.from, to: p.from + p.min * 60_000 });
         if (p.kind === "food") {
           for (const l of p.lines) { act.rememberFood(l.food); eaten.push(l); }
           if (p.lines.length || p.drinks.length) out.push({ kind: "food", text: partText({ ...p, missing: [] }) });
@@ -138,9 +141,14 @@ export function SayBox() {
     const label = (rs: Row[]) => `Logged ${rs.length === 1 ? `${NAME[rs[0].kind]}: ${rs[0].text}` : `${rs.length} things ${from ? `you said to ${from}` : "from what you said"}`}`;
     // Undo takes the lot back and clears what the box showed; a lookup still running then drops what it finds.
     let undone = false;
-    const back = () => { undone = true; setRows(null); };
+    // what was done goes on the plan too, as done; Undo takes it off again, also one still on its way there
+    const placed: string[] = [];
+    const back = () => { undone = true; setRows(null); for (const id of placed) void tempoDelete(id).catch(() => undefined); };
     offerUndo(ids, label(out), put, back);
     setRows(out); setHead(from ? `Said to ${from}` : null); setMeal({ lines: eaten, name: null });
+    if (tempoConnected()) for (const d of onPlan) {
+      void tempoAddDone(d.what, d.cat, d.from, d.to).then((id) => { if (undone) return tempoDelete(id); placed.push(id); act.updateEntry(d.id, { tempoId: id }); }).catch(() => undefined);
+    }
     if (!pending.length) return;
     const got = await Promise.all(pending.map((x) => lookUp(x.piece, x.at, !!aiOn)));
     if (undone) { for (const id of got.flatMap((g) => g.ids)) act.removeEntry(id); return; }

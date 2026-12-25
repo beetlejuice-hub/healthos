@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missCounts, morningFirst, morningOf, morningPlace, pace, startNext } from "./startnext";
+import { oneThing, missCounts, morningFirst, morningOf, morningPlace, pace, startNext } from "./startnext";
 import type { TempoItem } from "./tempoday";
 
 const b = (id: string, start: number | null, dur: number, x: Partial<TempoItem> = {}): TempoItem =>
@@ -113,5 +113,26 @@ describe("morningFirst (5 Dec: the routine is always first, the rest after it; f
     const items = [b("sup", H(6, 45), 5), b("walk", H(7), 20), b("call", H(7, 30), 30, { locked: true }), b("ran", H(7, 40), 10, { state: "running", actualStart: "x" }),
       b("rt", H(7, 30), 30, { recurrenceId: "m" }), b("lunch", H(13), 40)];
     expect(morningFirst(items, items[4], H(8, 10))).toEqual({ moves: [{ id: "rt", start: H(8, 10) }, { id: "sup", start: H(8, 40) }, { id: "walk", start: H(8, 45) }], moved: ["sup", "walk"], span: 55 });
+  });
+});
+
+describe("oneThing", () => {
+  const id = (r: ReturnType<typeof oneThing>) => `${r.k}:${"item" in r ? r.item.title : ""}`;
+  const main = b("Main", H(9), 90), lunch = b("Lunch", H(12), 30), call = b("Call", H(16), 30), loose = b("Loose", null, 20);
+  it("what runs first; then the main thing once its time came, late too; then what's due", () => {
+    expect(id(oneThing([main, { ...call, state: "running" }], H(12), main.id))).toBe("running:Call");
+    expect(id(oneThing([main, lunch, call], H(12, 5), main.id))).toBe("open:Main");
+    expect(id(oneThing([main, lunch], H(9, 20), main.id))).toBe("due:Main");
+    expect(id(oneThing([loose, lunch, call], H(12, 5), loose.id))).toBe("due:Lunch");
+  });
+  it("in a gap, a main thing that went by (or has no time) is the one; later today it waits its turn", () => {
+    expect(id(oneThing([main, call], H(14), main.id))).toBe("open:Main");
+    expect(id(oneThing([loose, call], H(14), loose.id))).toBe("open:Loose");
+    expect(id(oneThing([b("Early", H(15), 20), call], H(14), call.id))).toBe("next:Early");
+  });
+  it("done, it's no longer the one; no clock left, then what has no time; else free", () => {
+    expect(id(oneThing([{ ...main, state: "done" }, call], H(14), main.id))).toBe("next:Call");
+    expect(id(oneThing([loose], H(20)))).toBe("open:Loose");
+    expect(id(oneThing([main], H(20)))).toBe("free:");
   });
 });

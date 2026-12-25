@@ -254,3 +254,29 @@ describe("a unit the food doesn't have, and \"Not this\" (owner, 20 Oct)", () =>
     expect(none.line).toBeNull();
   });
 });
+
+describe("water and sizes (PLAN 264)", () => {
+  const one = (t: string) => { const [p] = parseMeal(t); return p.drink ? [p.drink.drink.name, p.drink.drink.ml, p.drink.count] : p.line?.food.name; };
+  it("water is water, never tuna", () => {
+    expect(one("water")).toEqual(["Water", 300, 1]);
+    expect(one("a glass of water")).toEqual(["Water", 300, 1]);
+    expect(one("2 glasses of water")).toEqual(["Water", 300, 2]);
+    expect(one("víz")).toEqual(["Water", 300, 1]);
+    expect(one("500ml water")).toEqual(["Water 500 ml", 500, 1]);
+    expect(one("1.5 l water")).toEqual(["Water 1500 ml", 1500, 1]);
+    expect(one("1,5 l water")).toEqual(["Water 1500 ml", 1500, 1]);
+    expect(one("water 3 dl")).toEqual(["Water", 300, 1]);
+  });
+  it("tuna is still tuna", () => {
+    expect(one("tuna in water")).toMatch(/^Tuna, canned in water/);
+    expect(one("tuna")).toMatch(/^Tuna/);
+  });
+  it("a drink in the size said has that much caffeine", () => {
+    const d = parseMeal("500 ml coke")[0].drink!.drink;
+    expect(d).toMatchObject({ name: "Coca-Cola 500 ml", ml: 500, caffeineMg: 48, kcal: 211 });
+    expect(parseMeal("0.33 l beer")[0].drink!.drink.alcoholG).toBeCloseTo(13, 0);
+  });
+  it("milk in dl is a food by the ml", () => {
+    expect(parseMeal("2 dl milk")[0].line).toMatchObject({ grams: 200 });
+  });
+});

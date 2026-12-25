@@ -62,7 +62,8 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
       dayOffset = (d - ctx.weekday + 7) % 7;
     }
   });
-  const sameDay = dayOffset === null || dayOffset === 0;
+  // no day said on another day's page is that day: "8:00" there is the morning
+  const sameDay = dayOffset === 0 || (dayOffset === null && ctx.today);
 
   // A length — "1h30m", "1.5h", "90 min", "half an hour", "an hour and a half". Before times, so
   // "1.5h" is never read as 01:05.

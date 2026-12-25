@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitCount, hoursOf, layOut, minAt, nowCard, PX, short, trayOf } from "./blocks";
+import { habitCount, hoursOf, layOut, minAt, nowCard, PX, short, trayAhead, trayOf } from "./blocks";
 import type { TempoItem } from "./tempoday";
 
 const T = (id: string, start: number | null, dur = 30, p: Partial<TempoItem> = {}): TempoItem => ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", ...p });
@@ -39,6 +39,14 @@ describe("trayOf", () => {
     const items = [T("h", null, 20, { recurrenceId: "r" }), T("n", null), T("m", 500, 30), T("later", 900), T("done", 400, 30, { state: "done" })];
     const tray = trayOf(items, [T("w", null), T("n", null)], [T("old", 600, 30, { day: "2026-12-08" })], 600);
     expect(tray.map((x) => `${x.item.id}:${x.why}`)).toEqual(["h:habit", "n:no time", "w:no time", "m:missed", "old:earlier"]);
+  });
+});
+
+describe("trayAhead", () => {
+  it("tomorrow's own first, then waiting, what today left undone, and older ones; no habits, nothing already moved there", () => {
+    const today = [T("missed", 500), T("notime", null), T("later", 900), T("done", 400, 30, { state: "done" }), T("habit", 500, 10, { recurrenceId: "r" }), T("moved", 500)];
+    const tray = trayAhead([T("there", null), T("moved", 480)], today, [T("w", null)], [T("old", 600, 30, { day: "2026-12-08" })], 600);
+    expect(tray.map((x) => `${x.item.id}:${x.why}`)).toEqual(["there:no time", "w:no time", "notime:today", "missed:today", "old:earlier"]);
   });
 });
 

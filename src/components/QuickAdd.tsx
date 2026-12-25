@@ -16,23 +16,24 @@ import { MinInput } from "./TaskSheet";
 const LENS = [15, 30, 45, 60, 90, 120];
 const clockMin = (t: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; };
 
-export function QuickAdd({ pool, now, today, nextFree, busy, onAdd, onPlace }: {
-  pool: Sugg[]; now: number; today: string; /** the first free minute today, for a task with no time said */ nextFree: number; busy: boolean;
+export function QuickAdd({ pool, now, today, view = today, nextFree, busy, onAdd, onPlace, onStart }: {
+  pool: Sugg[]; now: number; today: string; /** the day on screen: where a line that names no day goes */ view?: string; /** the first minute on that day free for `len` minutes, for a task with no time said */ nextFree: (len: number) => number; busy: boolean;
+  /** Start it this minute, planned or not (PLAN 264). */ onStart: (title: string, cat: string, durMin: number | undefined) => void;
   onAdd: (title: string, startMin: number | null, durMin: number, day: string, cat: string) => void;
   onPlace: (it: TempoItem, startMin: number | null) => void;
 }) {
   const [text, setText] = useState(""), [picked, setPicked] = useState<Sugg | null>(null);
   // what you changed by hand: kept while you go on typing
   const [own, setOwn] = useState<{ day?: string; at?: number | null; len?: number }>({});
-  const draft = useMemo(() => draftOf(text, now), [text, now]);
+  const draft = useMemo(() => draftOf(text, now, undefined, view === today), [text, now, view, today]);
   const title = picked && sameName(picked.title, draft.title) ? picked.title : draft.title;
   const like = useMemo(() => likeOf(pool, draft.title, 4), [pool, draft.title]);
   // the same name as a task you have counts as picking it
   const match = picked && sameName(picked.title, draft.title) ? picked : like.find((x) => sameName(x.title, draft.title)) ?? null;
-  const day = own.day ?? draft.day;
-  const at = own.at !== undefined ? own.at : draft.at ?? (match?.item?.start != null && match.item.day === day ? match.item.start : day === today ? nextFree : 9 * 60);
+  const named = draft.day !== today || /\b(today|tonight)\b/i.test(text), day = own.day ?? (named ? draft.day : view);
   const len = own.len ?? draft.dur ?? match?.dur ?? 30;
-  const moving = match?.item && match.item.state === "planned" && day === today && (match.item.day ?? today) === today ? match.item : null;
+  const at = own.at !== undefined ? own.at : draft.at ?? (match?.item?.start != null && match.item.day === day ? match.item.start : day === view ? nextFree(len) : 9 * 60);
+  const moving = match?.item && match.item.state === "planned" && day === view && (match.item.day ?? view) === view ? match.item : null;
   const tmr = addDays(today, 1);
   const dayWord = day === today ? "today" : day === tmr ? "tomorrow" : new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
   const ok = title.trim().length > 0 && day >= today && !busy;
@@ -69,6 +70,7 @@ export function QuickAdd({ pool, now, today, nextFree, busy, onAdd, onPlace }: {
         <div className="qa-draft" style={{ "--c": match?.color ?? "var(--ok)" } as React.CSSProperties}>
           <p className="qa-say"><b>{title || "…"}</b> · {at == null ? "no set time" : `${hm(at)}–${hm((at + len) % 1440)}`} · {dayWord}
             {moving ? <small> — already in your plan, it moves</small> : match ? <small> — like your {match.sub === "habit" ? "habit" : "last one"}</small> : null}</p>
+          {day === today && draft.at == null && own.at === undefined && <button type="button" className="qa-now" disabled={!ok} onClick={() => { onStart(title.trim(), match?.cat ?? catOf(title), own.len ?? draft.dur ?? match?.dur); reset(); }}>▶ Start it now</button>}
           <div className="qa-f" role="group" aria-label="Which day">
             <button type="button" aria-pressed={day === today} onClick={() => setOwn((o) => ({ ...o, day: today }))}>Today</button>
             <button type="button" aria-pressed={day === tmr} onClick={() => setOwn((o) => ({ ...o, day: tmr }))}>Tomorrow</button>
@@ -76,7 +78,7 @@ export function QuickAdd({ pool, now, today, nextFree, busy, onAdd, onPlace }: {
           </div>
           <div className="qa-f" role="group" aria-label="When">
             <input type="time" value={at == null ? "" : hm(at)} onChange={(e) => { const m = clockMin(e.target.value); if (m != null) setOwn((o) => ({ ...o, at: m })); }} aria-label="Starts at" disabled={at == null} />
-            <button type="button" aria-pressed={at == null} onClick={() => setOwn((o) => ({ ...o, at: at == null ? (day === today ? nextFree : 9 * 60) : null }))}>No set time</button>
+            <button type="button" aria-pressed={at == null} onClick={() => setOwn((o) => ({ ...o, at: at == null ? (day === view ? nextFree(len) : 9 * 60) : null }))}>No set time</button>
           </div>
           <div className="qa-f" role="radiogroup" aria-label="How long">
             {LENS.map((l) => <button key={l} type="button" role="radio" aria-checked={len === l} onClick={() => setOwn((o) => ({ ...o, len: l }))}>{l < 60 ? `${l}m` : `${l / 60}h`.replace(".5h", "½h")}</button>)}

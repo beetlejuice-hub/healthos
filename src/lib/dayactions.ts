@@ -4,21 +4,42 @@
  * the way Tempo's own buttons do (lib/tempo-client). A Tempo write that fails leaves HealthOS's record in place and says so.
  */
 
-import { act, getState } from "./store";
+import { act, getState, offerUndo } from "./store";
+import { errText } from "./errtext";
 import { openDoing } from "./dayline";
-import { tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
+import { tempoArrange, tempoDelete, tempoNow, tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
 import type { TempoItem } from "./tempoday";
 import { lineUpSlots } from "./daycal";
+import { movedBy, sayPushed } from "./planmoves";
 
 const closeOpen = (at: number) => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); };
-const msg = (e: unknown) => `Saved here — Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`;
+const msg = (e: unknown) => `Saved here — Tempo didn't take it (${errText(e)}).`;
+
+/**
+ * A start pushes what it lands on. That used to happen without a word (PLAN 264): now it says what moved, with Undo —
+ * the start taken back and the others where they were. Nothing else moved: nothing said.
+ */
+function sayMoved(before: TempoItem[], id: string, title: string, back: () => Promise<unknown>) {
+  const m = movedBy(before, tempoNow(), id);
+  if (!m) return;
+  offerUndo([], `Started ${title} · ${sayPushed(m.said)}`, undefined, () => {
+    void (async () => { await back(); await tempoArrange({ put: m.back, moved: [], off: [] }); })().catch(() => undefined);
+  });
+}
+/** A planned one back where it stood before it was started. */
+const unstart = (item: TempoItem) => async () => {
+  for (const e of doingOf(item.id)) act.removeEntry(e.id);
+  await tempoUnstart(item);
+  await tempoArrange({ put: [{ id: item.id, start: item.start, dur: item.dur, plan: item.planStart ?? null, planDur: item.planDur ?? null, day: item.day ?? null }], moved: [], off: [] });
+};
 
 /** Start a planned Tempo block now. */
 export async function startBlock(item: TempoItem): Promise<string | null> {
   const at = Date.now();
   closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
-  try { await tempoStart(item, new Date(at)); return null; } catch (e) { return msg(e); }
+  const before = tempoNow();
+  try { await tempoStart(item, new Date(at)); sayMoved(before, item.id, item.title, unstart(item)); return null; } catch (e) { return msg(e); }
 }
 
 /** Done with what's running now. */
@@ -39,7 +60,12 @@ export async function logDoing(what: string, cat: string, planned: TempoItem[], 
   closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
   if (!tempoConnected()) return null;
-  try { const id = await tempoLog(what.trim(), cat, new Date(at), dur, openEnded); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+  const before = tempoNow();
+  try {
+    const id = await tempoLog(what.trim(), cat, new Date(at), dur, openEnded); act.updateEntry(e.id, { tempoId: id });
+    sayMoved(before, id, what.trim(), async () => { act.removeEntry(e.id); await tempoDelete(id); });
+    return null;
+  } catch (err) { return msg(err); }
 }
 
 /** A block the band spotted, confirmed: in HealthOS's record, and in Tempo as done. */
@@ -66,7 +92,8 @@ export async function startFor(item: TempoItem, dur: number | null, openEnded = 
   const at = Date.now();
   closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
-  return tryIt(() => tempoStartFor(item, dur, openEnded, new Date(at)));
+  const before = tempoNow();
+  return tryIt(async () => { await tempoStartFor(item, dur, openEnded, new Date(at)); sayMoved(before, item.id, item.title, unstart(item)); });
 }
 /** A 2nd run of a task, now, for `dur` minutes. */
 export async function continueRun(item: TempoItem, dur: number): Promise<string | null> {

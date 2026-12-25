@@ -127,7 +127,8 @@ export function Today() {
   };
 
   // what's due, as before, minus "rate it" (the check-in is the Now card itself): each one ask in "For you"
-  const due = shown.filter((it) => it.kind !== "feel");
+  // the morning stack not ticked by the evening isn't for now any more; the Vitamins tile still takes it (PLAN 264)
+  const due = shown.filter((it) => it.kind !== "feel" && !(moment === "evening" && it.kind === "supp-missed" && it.slot === "morning"));
   const dueNode = (it: (typeof due)[number]) => (
     <div className="t2-items">
         <div key={it.id} className={`item ${it.kind.startsWith("supp") || it.kind === "restock" ? "supp" : it.kind === "caffeine" ? (it.tone === "notice" ? "warn" : "caf") : it.kind}`}>

@@ -69,6 +69,7 @@ function partSaid(p: SayPart): string {
     case "sleep": return `last night${p.rating != null ? ` ${p.rating} out of 10` : ""}${p.tags.length ? `, ${p.tags.join(", ")}` : ""}`;
     case "weight": return `${p.kg} kilos`;
     case "supp": return `took ${partText(p)}`;
+    case "did": return partText(p).replace(" · ", ", ");
     case "skip": return `skipped ${partText(p)}`;
     case "note": return "a note";
   }

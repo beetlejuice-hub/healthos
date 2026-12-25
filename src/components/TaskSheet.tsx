@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { errText } from "../lib/errtext";
 import { backNow, breakNow, continueRun, fixTimes, startedEarlier, startFor, undoStart } from "../lib/dayactions";
 import { onBreak, ordinal, runsOf, LENGTHS } from "../lib/tasklog";
 import { tempoDelete, tempoExtend, tempoFuture, tempoLength, tempoMove, tempoNote, tempoRename, tempoSkip, tempoSteps, tempoTomorrow, tempoUnskip, type FutureEdit } from "../lib/tempo-client";
@@ -59,7 +60,7 @@ export function LengthPick({ value, planned, onChange, label = "Timer" }: { valu
 }
 
 type Run = (f: () => Promise<string | null>) => void;
-const wrap = (f: () => Promise<unknown>) => async () => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
+const wrap = (f: () => Promise<unknown>) => async () => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${errText(e)}).`; } };
 
 export function TaskSheet({ item, items, intervals, now, busy, run, onClose, fromNow = false }: { item: TempoItem; items: TempoItem[]; intervals: TempoInterval[]; now: number; busy: boolean; run: Run; onClose: () => void; /** opened from the Now card, which has Done / Break already */ fromNow?: boolean }) {
   const [len, setLen] = useState<number | "open">(item.dur || 30);

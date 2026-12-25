@@ -5,12 +5,13 @@
  */
 
 import { useState } from "react";
+import { errText } from "../lib/errtext";
 import { startBlock } from "../lib/dayactions";
 import { tempoDone, tempoPlace, tempoTomorrow } from "../lib/tempo-client";
 import { dur, hm, type TempoItem } from "../lib/tempoday";
 
 const KEY = "healthos.day.waiting";
-const wrap = (f: () => Promise<void>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${e instanceof Error ? e.message : String(e)}).`; } };
+const wrap = (f: () => Promise<void>) => async (): Promise<string | null> => { try { await f(); return null; } catch (e) { return `Tempo didn't take it (${errText(e)}).`; } };
 const since = (d: string | null | undefined, today: string) => {
   if (!d || d === today) return null;
   const days = Math.round((Date.parse(`${today}T12:00:00`) - Date.parse(`${d}T12:00:00`)) / 86_400_000);

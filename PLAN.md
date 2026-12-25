@@ -5033,13 +5033,32 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - **Phases**: 1 score, bar, 7 days, why sheet · 2 planning (add, move, swap, start anything untimed, star the main thing at
      night) · 3 lock screen fresh from the server, and 3 pushes a day at most in place of today's (6 a day plus one per late
      block) · 4 simpler Insights, then the points adjusted after two weeks of real days.
-   - **Phase 1 built, 25 Dec** (not merged): on top of Today the number, the two gaps, up to three small notes (what's missing
+   - **Phase 1 live, 25 Dec** (fb98645): on top of Today the number, the two gaps, up to three small notes (what's missing
      and the one step that fixes it, or what's going well), the day as a line against his usual with where the next thing takes
      it, the thing to do now (Start, Done, pick another), what follows, 7 bars. A bar on every other page and the number in the
      Today tab. Why sheet per day, sick, day off, the main thing with a deadline, tomorrow's from 20:00. It replaces PlanLine.
      `lib/dayfacts` (real logs → facts), `daynotes`, `daywhy`, `daymarks`; `useDayMark`, `DayLine`, `DaySheets`; `e2e/daymark.cjs`.
      "Your plan" is the time he set by hand (`planStart`), so a block pushed later by a late start still reads as behind. The
      score day runs to 04:00; past midnight nothing new is offered to start.
-   - **Next**: phase 2.
+   - **Next**: phase 2 is 264; phase 3 (lock screen, 3 pushes a day) and 4 (Insights) wait for his OK.
    - **Open**: how the points feel after two weeks of real days. Phone tracking stays out (246), so scrolling only counts
      when he times or logs it.
+264. [x] **A plan that's easy to change** (owner, 25 Dec: "it should be easy to change and add tasks, and move them around,
+     start something else etc", planner is "me at night") — phase 2 of 263, 25 Dec.
+   - **Moving**: hold and drag, and the rest makes room while he holds it; −15 / +15 / +30 and "Swap with…" on a block;
+     "Running late?" (+15, +30, or fit a missed one back in). Every move says what else moved and has Undo. Fixed blocks stay.
+     `lib/planmoves` (pure), written in one go (`tempoArrange`).
+   - **Adding**: goes to the day on screen; tomorrow lists what waits, today's undone and older leftovers, one tap to place.
+     "Start it now" runs something that wasn't planned, and says what it pushed.
+   - **Main thing**: starred on Plan or on the block, its deadline goes along when the block moves.
+   - **One next thing** (`oneThing` in `lib/startnext`): Plan and Today named different ones. Now: running, the main thing
+     once its time came, what's due, the next by the clock, then anything without a time.
+   - **From the review of every screen**: "Client call at 8:00" on tomorrow became 20:00; a failed save read "[object Object]";
+     "water" logged tuna; "walked 30 min" in Say it became a note, now it's a done thing; Plan opened scrolled past Now; the
+     morning vitamins were still asked for at 20:30; Say it sits right under the score. "missed" reads "not started".
+   - **Tests**: planmoves, startnext, errtext, say, quickadd, taskadd; e2e `planmoves`.
+     Full e2e 25 Dec: `top` and `heartpage` (phone: the coffee and workout notes never come) fail the same on the build before this; to look at.
+   - **Ideas sent to him 25 Dec, waiting for his pick**: score on the lock screen · 3 pushes a day · "I got pulled in" (a
+     10-minute version of the next task) · 2-minute night planning · "Save my day" · a weekly personal brand goal · easy return
+     after days away · real task lengths · Sunday look back · evening wind-down · Insights down to 3 things · a shorter Today ·
+     sick mode shrinks the plan too.
