@@ -14,11 +14,11 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     if (name === 'phone') {
-      await pg.goto(APP + '#insights'); await pg.waitForTimeout(300);
+      await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       check('empty account: no week card', await pg.locator('.gl-week').count() === 0);
       await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300);
     }
-    await pg.goto(APP + '#insights'); await pg.waitForTimeout(600);
+    await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(600);
     const week = await pg.locator('.gl-week').innerText();
     check(name + ': week card counts measures in the usual range', /\d+\s*of \d+ measures in your usual range/.test(week));
     check(name + ': feelings in plain words', /Mood \d\.\d/.test(week));

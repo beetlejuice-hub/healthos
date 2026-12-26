@@ -250,7 +250,7 @@ export function SayBox() {
     <div className="say">
       <form className="say-box" data-listening={listening || undefined} onSubmit={(e) => { e.preventDefault(); sayTyped(text); }} aria-label="Say it">
         <input className="say-in" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} enterKeyHint="send"
-          placeholder={listening ? "Listening…" : "Say it · ate 2 eggs, tired, slept badly"} aria-label="Say what you ate, how you feel, anything" />
+          placeholder={listening ? "Listening…" : "Say it: 2 eggs, tired, move gym to 19:00"} aria-label="Say what you ate, how you feel, anything" />
         {text.trim() ? <button type="submit" className="say-go" aria-label="Log it">Log</button>
           : Speech ? <button type="button" className="say-mic" aria-pressed={listening} aria-label={listening ? "Stop listening" : "Talk"} onClick={listen}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>

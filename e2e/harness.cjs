@@ -128,4 +128,14 @@ async function openFindings(pg) {
     await shut.first().click(); await pg.waitForTimeout(30);
   }
 }
+// Today is one screen, the rest under "More for today" (PLAN 265). The suites look at what's in there, so here it's open
+// from the start; newContext({ more: 'closed' }) sees Today as he does.
+const launch = chromium.launch.bind(chromium);
+chromium.launch = async (opts) => {
+  const b = await launch(opts), context = b.newContext.bind(b), page = b.newPage.bind(b);
+  const open = () => { try { localStorage.setItem('healthos.today.more', 'always'); } catch { /* no storage on this page */ } };
+  b.newContext = async ({ more, ...o } = {}) => { const c = await context(o); if (more !== 'closed') await c.addInitScript(open); return c; };
+  b.newPage = async (o) => { const p = await page(o); await p.addInitScript(open); return p; };
+  return b;
+};
 module.exports = { feel, rate, chromium, APP, OUT, handle, users, tables, seed, openCard, forYou, fyKeys, openFindings };

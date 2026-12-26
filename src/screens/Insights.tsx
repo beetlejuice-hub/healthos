@@ -30,6 +30,7 @@ import { addDays, atMinute, dayLabel, localDay } from "../lib/time";
 import { useNow } from "./Today";
 import { notice, WINDOW_DAYS, type Report } from "../lib/findings";
 import { noticedClaim } from "../lib/record";
+import { ThreeThings } from "../components/ThreeThings";
 import { FindingRow } from "../components/FindingRow";
 import { DidntHold, RecordLine, RecordScore, useKeepClaims, useRecord } from "../components/Record";
 import { useEnrich } from "../components/useEvidence";
@@ -63,6 +64,7 @@ const sgn = (v: number, f = f1) => `${v >= 0 ? "+" : "−"}${f(Math.abs(v))}`;
 
 /** What each page is about, under its title. */
 const PAGE_SUB: Record<string, string> = {
+  three: "This week",
   week: "How you're doing: every trend, what to look at, and your week against your own usual weeks.",
   body: "Your nights, your heart, and how you felt.",
   intake: "What you ate and drank, and your weight.",
@@ -103,20 +105,26 @@ export function Insights() {
   const [period, setPeriod] = useState<7 | 30 | 84>(30);
   // One page at a time, on a laptop (sidebar) and a phone (tabs); #insights/<page> opens one directly.
   const phone = usePhone();
-  const [tab, setTab] = useState<string>(() => tabOf(readRoute()[1]) ?? "week");
+  const [tab, setTab] = useState<string>(() => tabOf(readRoute()[1]) ?? "three");
   // the section an old page's name pointed at (#insights/heart → Body, at Heart), jumped to once it's drawn
   const [jump, setJump] = useState<string | undefined>(() => partOf(readRoute()[1]));
   const [parts, setParts] = useState<[string, string][]>([]);
   // Tabs with something in them (SectionBar finds out after render; until then assume all, so a phone never paints the whole page first).
   const [tabs, setTabs] = useState<string[]>(ALL_TABS);
   const onTabs = useCallback((ts: string[]) => setTabs((p) => (p.join() === ts.join() ? p : ts)), []);
+  const nothing = s.entries.length === 0;
+  // The first page is up before the heavy ones behind it are drawn (they're what decides which pages the list has).
+  const [rest, setRest] = useState(tab !== "three");
+  useEffect(() => { if (rest) return; const t = setTimeout(() => setRest(true), tab === "three" ? 700 : 0); return () => clearTimeout(t); }, [rest, tab]);
   // The open page: one with content (else the first), and none — everything — when there is only one.
-  const shown = tabs.length >= 2 ? (tabs.includes(tab) ? tab : tabs[0]) : undefined;
+  const shown = tab === "three" && !nothing ? "three" : tabs.length >= 2 ? (tabs.includes(tab) ? tab : tabs[0]) : undefined;
   // Timeline: Read (the panes) or Compare (two things against each other) — #insights/timeline/compare.
   const [cmp, setCmp] = useState(() => location.hash.split("/")[2] === "compare");
   const cmpRef = useRef(cmp);
   useEffect(() => { cmpRef.current = cmp; }, [cmp]);
   const openTab = useCallback((t: string) => { setTab(t); history.replaceState(null, "", `#insights/${t}${t === "lab" && cmpRef.current ? "/compare" : ""}`); window.scrollTo(0, 0); }, []);
+  // from the first page's lines: a real step, so Back comes home to it
+  const openSec = useCallback((sec: string) => { location.hash = `insights/${sec}`; window.scrollTo(0, 0); }, []), slow = Math.floor(now / 600_000) * 600_000;
   const setMode = (on: boolean) => { setCmp(on); cmpRef.current = on; history.replaceState(null, "", `#insights/lab${on ? "/compare" : ""}`); };
   const toPart = (sec: string) => { document.querySelector(`.inst [data-sec="${sec}"]`)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   // Swipe sideways to the next or previous tab — but not on anything that already drags sideways
@@ -141,7 +149,7 @@ export function Insights() {
     el.addEventListener("touchstart", down, { passive: true }); el.addEventListener("touchend", up, { passive: true });
     return () => { el.removeEventListener("touchstart", down); el.removeEventListener("touchend", up); };
   }, [shown, tabs, openTab, phone]);
-  useEffect(() => { const on = () => { const r = readRoute()[1], t = tabOf(r); if (t) setTab(t); setJump(partOf(r)); if (r === "timeline" || r === "lab") setCmp(location.hash.split("/")[2] === "compare"); }; addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
+  useEffect(() => { const on = () => { const [page, r] = readRoute(), t = tabOf(r); if (page !== "insights") return; if (t) setTab(t); else if (!r) setTab("three"); setJump(partOf(r)); if (r === "timeline" || r === "lab") setCmp(location.hash.split("/")[2] === "compare"); }; addEventListener("hashchange", on); return () => removeEventListener("hashchange", on); }, []);
   // the open page's sections with something in them (after it's drawn), and the jump an old page's name asked for
   useEffect(() => { const t = setTimeout(() => setParts(shown ? partsOnPage(shown) : []), 50); return () => clearTimeout(t); }, [shown, s.entries.length, band]);
   useEffect(() => {
@@ -173,7 +181,6 @@ export function Insights() {
     !has.sets && ["Training load", "log a workout"],
     !has.supps && ["Supplements", "tick your stack on Today"],
   ].filter((x): x is [string, string] => !!x);
-  const nothing = s.entries.length === 0;
   // A small live number beside each page in the laptop sidebar.
   const values = useMemo(() => {
     const v: Record<string, string> = {}, todays = s.entries.filter((e) => localDay(e.at) === today);
@@ -196,13 +203,13 @@ export function Insights() {
 
   return (
     <div className="ins-shell">
-    {!nothing && <SectionBar version={`${s.entries.length}-${period}-${tab}-${band ? 1 : 0}`} tab={shown ?? tab} onTabs={onTabs} onTab={openTab} values={values} />}
+    {!nothing && <SectionBar pending={!rest} version={`${s.entries.length}-${period}-${tab}-${band ? 1 : 0}-${rest}`} tab={shown ?? tab} onTabs={onTabs} onTab={openTab} values={values} />}
     <div className="inst" ref={inst} data-tab={nothing ? undefined : shown}>
       {/* item 2: inside Body and Lab, a chip a section — a tap goes to it */}
       {!nothing && parts.length > 1 && <nav className="secparts" aria-label="Sections">{parts.map(([x, name]) => <button type="button" key={x} data-part={x} onClick={() => toPart(x)}>{name}</button>)}</nav>}
       <header>
         <div>
-          <h1>{shown ? TABS.find(([t]) => t === shown)?.[1] : "Insights"}</h1>
+          <h1>{shown && shown !== "three" ? TABS.find(([t]) => t === shown)?.[1] : "Insights"}</h1>
           <p>{shown ? PAGE_SUB[shown] : "Your week against your own usual weeks — never against other people. Then every metric on one timeline, and what goes with better or worse days, with how sure each one is."}</p>
         </div>
         <div className="ins-ctrls">
@@ -219,7 +226,9 @@ export function Insights() {
         </div>
       </header>
       {nothing && <div className="needs">Nothing logged yet. Log food, drinks and supplements for a few days and this fills in — or load sample data in Settings to see what it will look like.</div>}
+      {!nothing && (shown ?? tab) === "three" && <ThreeThings now={slow} report={report} onOpen={openSec} />}
       <Tip />
+      {rest && <>
       {/* PLAN 207: every trend first (owner, 11 Nov: "nice letsgo. build all") */}
       {/* PLAN 225 (owner, 17 Nov: "3"): what changed since the last visit, first */}
       {!nothing && (shown ?? tab) === "week" && <SinceLast now={now} />}
@@ -274,6 +283,7 @@ export function Insights() {
       {!nothing && <>
         <div className="gl-group" id="ins-data" data-sec="data"><h2>Your data</h2><span>how complete the picture is, and how the numbers are made</span></div>
         <div className="gl" data-sec="data"><Coverage days={gdays} /><Methods /></div>
+      </>}
       </>}
     </div>
     </div>

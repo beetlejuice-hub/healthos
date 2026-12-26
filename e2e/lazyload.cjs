@@ -17,7 +17,7 @@ async function open(b, misses) {
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const before = loads;
-  await pg.goto(APP + '#insights'); await pg.waitForTimeout(2500);
+  await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(2500);
   return { ctx, pg, errs, reloads: loads - before, failed };
 }
 

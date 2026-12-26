@@ -45,7 +45,8 @@ const SURE = { strong: "strong evidence", some: "some evidence", early: "early e
 /** Who it's from, unless the type already says it (a finding is your data, a result your experiment). */
 const FROM: Record<FeedItem["from"], string> = { Claude: "From Claude", "the app": "Found by the app", "your data": "", "your experiment": "" };
 
-export function TheRead({ now, moment }: { now: number; moment: Moment }) {
+/** `onNew`: what's here, for Today's "More for today" row: how many new things, and the read when it's in. */
+export function TheRead({ now, moment, onNew }: { now: number; moment: Moment; onNew?: (n: number, read: "morning" | "evening" | null) => void }) {
   const ai = useStore((x) => x.ai), entries = useStore((x) => x.entries), workouts = useStore((x) => x.workouts), goals = useStore((x) => x.goals), via = useStore((x) => x.settings.readsVia);
   const s = { ai, entries, workouts, goals, via };
   const posts = useClaudePosts(), band = useBand().data, tempo = useTempoDay();
@@ -81,6 +82,8 @@ export function TheRead({ now, moment }: { now: number; moment: Moment }) {
   const asking = useQuestions().length > 0;
   // a low check-in brings your own fix (lib/watch watchOffer; left For you in PLAN 258) — something to try, right now
   const fix = !!watchOffer(ai.watches ?? [], { entries, workouts }, now);
+  const isIn = mode && (via === "claude" ? !!read : (mode === "morning" ? ai.digest : ai.night)?.day === today) ? mode : null, fresh = feed.length + (asking ? 1 : 0) + (fix ? 1 : 0);
+  useEffect(() => { onNew?.(fresh, isIn); }, [onNew, fresh, isIn]);
   if (!mode && !feed.length && !away && !asking && !fix) return null;
   const dateLine = new Date(now).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return (

@@ -44,7 +44,7 @@ export type Tile = {
   /** Under the number (the tile's aria-label carries it too). */ say?: string;
   /** Fills the bar this far, when there's no goal to pace against. */ fill?: number;
   /** "warn": amber. */ tone?: "warn" | "over";
-  card?: string;
+  card?: string; /** A tap goes there instead of opening a card (last night → Sleep). */ href?: string;
   /** The small "+" in its corner: log one now (the usual coffee, food). */ plus?: { aria: string; on: () => void };
 };
 
@@ -53,9 +53,10 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
 /**
  * Today so far, as one row of numbers: each against its goal with a tick at where you'd be by now (lib/startnext pace).
- * Amber only when it matters — behind the line, or over a ceiling. A tap opens its card under the row.
+ * Amber only when it matters — behind the line, or over a ceiling. A tap opens its card under the row. `bare`: the four on
+ * the first screen, no head (PLAN 265); the others sit under "More for today" with theirs.
  */
-export function SoFar({ tiles, nowMin, wakeMin, bedMin, opened, onTile }: { tiles: Tile[]; nowMin: number; wakeMin?: number; bedMin?: number; opened: string | null; onTile: (card: string) => void }) {
+export function SoFar({ bare = false, tiles, nowMin, wakeMin, bedMin, opened, onTile }: { bare?: boolean; tiles: Tile[]; nowMin: number; wakeMin?: number; bedMin?: number; opened: string | null; onTile: (card: string) => void }) {
   const read = tiles.map((t) => {
     const p = t.goal && t.kind ? pace(t.kind, t.val, t.goal, nowMin, { wakeMin, bedMin }) : null;
     const tone = t.tone ?? (p && (p.state === "behind" || p.state === "over") ? (p.state === "over" ? "over" : "warn") : undefined);
@@ -64,28 +65,30 @@ export function SoFar({ tiles, nowMin, wakeMin, bedMin, opened, onTile }: { tile
   });
   // the head names the one that matters most: the furthest behind
   const worst = read.filter((r) => r.tone === "warn" && r.p).sort((a, b) => (b.p!.gap / (b.t.goal ?? 1)) - (a.p!.gap / (a.t.goal ?? 1)))[0];
+  const row = (
+    <div className="t3-tiles" data-n={tiles.length}>
+      {read.map(({ t, p, tone, say, fill }) => {
+        const inner = <>
+          <b>{t.text ?? short(t.val)}{t.unit ? <small>{t.unit}</small> : null}</b>
+          <span className="t3-tb"><i style={{ width: `${Math.round(fill * 100)}%` }} />{p && p.share > 0 && p.share < 1 && <i className="pc" style={{ left: `${Math.round(p.share * 100)}%` }} />}</span>
+          <span className="t3-tl">{t.label.toLowerCase()}</span>
+        </>;
+        const aria = `${t.label}: ${t.text ?? fmt(t.val)}${t.unit ?? ""}${t.goal ? ` of ${fmt(t.goal)}${t.unit ?? ""}` : ""}${say ? ` · ${say}` : ""}`;
+        const style = t.color ? { "--c": t.color } as CSSProperties : undefined;
+        return (
+          <div key={t.id} className="t3-cell" data-id={t.id} data-tone={tone} style={style}>
+            {t.card ? <button type="button" className="t3-tile t2-tile" data-card={t.card} aria-expanded={opened === t.card} aria-label={aria} onClick={() => onTile(t.card!)}>{inner}</button>
+              : t.href ? <a className="t3-tile" href={t.href} aria-label={aria}>{inner}</a>
+              : <div className="t3-tile" role="img" aria-label={aria}>{inner}</div>}
+            {t.plus && <button type="button" className="t3-plus" aria-label={t.plus.aria} onClick={t.plus.on}>+</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+  if (bare) return <section className="card t3-top t2-status" aria-label="Today so far">{row}</section>;
   return (
-    <Sec label="So far" sub={worst ? `${worst.t.label.toLowerCase()} ${worst.say}` : read.some((r) => r.p) ? "on the line" : undefined} className="t3-sofar t2-status" aria="Today so far"
-      right={<span className="t3-link" aria-hidden="true">tick = where you'd be by now</span>}>
-      <div className="t3-tiles" data-n={tiles.length}>
-        {read.map(({ t, p, tone, say, fill }) => {
-          const inner = <>
-            <b>{t.text ?? short(t.val)}{t.unit ? <small>{t.unit}</small> : null}</b>
-            <span className="t3-tb"><i style={{ width: `${Math.round(fill * 100)}%` }} />{p && p.share > 0 && p.share < 1 && <i className="pc" style={{ left: `${Math.round(p.share * 100)}%` }} />}</span>
-            <span className="t3-tl">{t.label.toLowerCase()}</span>
-          </>;
-          const aria = `${t.label}: ${t.text ?? fmt(t.val)}${t.unit ?? ""}${t.goal ? ` of ${fmt(t.goal)}${t.unit ?? ""}` : ""}${say ? ` · ${say}` : ""}`;
-          const style = t.color ? { "--c": t.color } as CSSProperties : undefined;
-          return (
-            <div key={t.id} className="t3-cell" data-id={t.id} data-tone={tone} style={style}>
-              {t.card ? <button type="button" className="t3-tile t2-tile" data-card={t.card} aria-expanded={opened === t.card} aria-label={aria} onClick={() => onTile(t.card!)}>{inner}</button>
-                : <div className="t3-tile" role="img" aria-label={aria}>{inner}</div>}
-              {t.plus && <button type="button" className="t3-plus" aria-label={t.plus.aria} onClick={t.plus.on}>+</button>}
-            </div>
-          );
-        })}
-      </div>
-    </Sec>
+    <Sec label="Also today" sub={worst ? `${worst.t.label.toLowerCase()} ${worst.say}` : undefined} className="t3-sofar t2-status" aria="Also today">{row}</Sec>
   );
 }
 

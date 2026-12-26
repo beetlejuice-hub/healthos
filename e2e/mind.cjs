@@ -15,7 +15,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     if (name === 'phone') {
-      await pg.goto(APP + '#insights'); await pg.waitForTimeout(300);
+      await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       check('empty account: no Mind section', await pg.locator('.gl-rhythm, .gl-patterns').count() === 0);
       await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300);
     }

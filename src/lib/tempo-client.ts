@@ -230,26 +230,43 @@ async function reflow(items: TempoItem[], id: string, start: number, dur: number
 /** A day's frame for lib/planmoves: today with its clock, another day without one. */
 export const frameOf = (day: string, at = new Date()): Day => ({ day, nowMin: day === localDay(at.getTime()) ? nowMinOf(at) : null, ...dayBounds });
 
+/** The writes of a change; `landed` fills with what the server took. */
+async function writePut(put: Put[], landed: Put[]): Promise<void> {
+  const own = put.filter((p) => p.plan !== undefined || p.planDur !== undefined || p.state || p.day !== undefined), rest = put.filter((p) => !own.includes(p));
+  if (rest.length) {
+    const { error } = await db().rpc("apply_reflow", { moves: rest.filter((p) => p.start != null).map((p) => ({ id: p.id, start: p.start })), shrinks: rest.filter((p) => p.dur !== undefined).map((p) => ({ id: p.id, dur: p.dur })), unplace: rest.filter((p) => p.start === null).map((p) => p.id) });
+    if (error) throw error;
+    landed.push(...rest);
+  }
+  const done = await Promise.all(own.map(async (p) => {
+    const { error } = await db().from("items").update({ ...(p.start !== undefined ? { start_min: p.start } : {}), ...(p.dur !== undefined ? { dur_min: p.dur } : {}), ...(p.state ? { state: p.state } : {}),
+      ...(p.plan !== undefined ? { plan_start_min: p.plan } : {}), ...(p.planDur != null ? { plan_dur_min: p.planDur, estimate_min: p.planDur } : {}), ...(p.day !== undefined ? { day: p.day } : {}) }).eq("id", p.id);
+    if (!error) landed.push(p);
+    return error;
+  }));
+  const bad = done.find((e) => e); if (bad) throw bad;
+}
+
 /**
  * A change to the plan made by hand (lib/planmoves), on screen at once, then written: what he moved himself with its plan,
- * what it pushed in one go. Refused: the screen goes back and it throws.
+ * what it pushed in one go. Refused: the screen goes back, whatever did land is put back too (the pushed ones go first,
+ * all or nothing, so half a move can't leave two blocks on the same time), and it throws.
  */
 let line: Promise<unknown> = Promise.resolve();
 export async function tempoArrange(c: Change): Promise<void> {
+  const was = [...state.items, ...(state.waiting ?? []), ...(state.left ?? []), ...(state.ahead ?? [])];
   const ids = new Set(c.put.map((p) => p.id)), back = show((i) => (ids.has(i.id) ? apply([i], c)[0] : i));
-  const own = c.put.filter((p) => p.plan !== undefined || p.planDur !== undefined || p.state || p.day !== undefined), rest = c.put.filter((p) => !own.includes(p));
+  const landed: Put[] = [];
   pending++;
   // two quick moves are written in the order he made them
   const before = line; let free = () => {}; line = new Promise<void>((r) => { free = r; });
   try {
     await before;
-    const done = await Promise.all([
-      ...own.map((p) => db().from("items").update({ ...(p.start !== undefined ? { start_min: p.start } : {}), ...(p.dur !== undefined ? { dur_min: p.dur } : {}), ...(p.state ? { state: p.state } : {}),
-        ...(p.plan !== undefined ? { plan_start_min: p.plan } : {}), ...(p.planDur != null ? { plan_dur_min: p.planDur, estimate_min: p.planDur } : {}), ...(p.day !== undefined ? { day: p.day } : {}) }).eq("id", p.id)),
-      ...(rest.length ? [db().rpc("apply_reflow", { moves: rest.filter((p) => p.start != null).map((p) => ({ id: p.id, start: p.start })), shrinks: rest.filter((p) => p.dur !== undefined).map((p) => ({ id: p.id, dur: p.dur })), unplace: rest.filter((p) => p.start === null).map((p) => p.id) })] : []),
-    ]);
-    const bad = done.find((r) => r.error); if (bad?.error) throw bad.error;
-  } catch (e) { pending--; back(); void refreshTempo().catch(() => undefined); throw e; } finally { free(); }
+    await writePut(c.put, landed);
+  } catch (e) {
+    if (landed.length) await writePut(undoOf(was, { put: landed }).put, []).catch(() => { /* offline by now: the next read shows how it is */ });
+    pending--; back(); void refreshTempo().catch(() => undefined); throw e;
+  } finally { free(); }
   pending--;
   await refreshTempo();
 }

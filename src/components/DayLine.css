@@ -1,18 +1,19 @@
 /* The Day line, its bar and its sheets (PLAN 263, canvas B). Its own colours, so the bar looks the same on every page. */
 .dl, .daybar, .sheet.ds { --y: #ffd166; --amber: #f0b27a; --d1: #1a1c20; --d2: #23262b; --d3: #2d3036; --dim: #a9abb0; --i: #f3f3f1; color: var(--i); font-family: var(--f-bar), var(--f-sans); font-variant-numeric: tabular-nums; }
-.dl { display: grid; gap: 12px; min-width: 0; }
+/* its parts are Today's own rows, so the one that can't wait can go in between (PLAN 265) */
+.dl { display: contents; }
 .dl .card { border-radius: 22px; padding: 16px; margin: 0; background: var(--d1); min-width: 0; }
 .dl h2 { margin: 0; font: 700 26px/1.08 var(--f-cond); overflow-wrap: anywhere; }
 .dl button, .sheet.ds button { font-family: inherit; cursor: pointer; }
 :is(.dl, .sheet.ds) button:focus-visible, .dl a:focus-visible, .daybar:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
 
-.dl-top { all: unset; box-sizing: border-box; display: flex; align-items: flex-end; gap: 16px; padding: 6px 4px 4px; }
-.dl-num { position: relative; font: 700 116px/.78 var(--f-cond); color: var(--y); }
+.dl-top { all: unset; box-sizing: border-box; display: flex; align-items: flex-end; gap: 16px; padding: 4px 4px 0; }
+.dl-num { position: relative; font: 700 96px/.78 var(--f-cond); color: var(--y); }
 .dl-num.wait { color: var(--d3); }
 .dl-num em { position: absolute; left: calc(100% + 8px); top: 0; font: 700 22px/1 var(--f-cond); color: var(--ok, #a8dcc0); animation: dl-plus 3.5s ease-out both; }
 @keyframes dl-plus { 0% { opacity: 0; transform: translateY(10px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .dl-gaps { display: grid; gap: 3px; min-width: 0; }
-.dl-gaps b { font: 700 28px/1 var(--f-cond); }
+.dl-gaps b { font: 700 26px/1 var(--f-cond); }
 .dl-gaps b[data-state="behind"], .daybar [data-state="behind"] { color: var(--amber); }
 .dl-gaps b[data-state="ahead"], .daybar [data-state="ahead"] { color: var(--ok, #a8dcc0); }
 .dl-gaps span { font-size: 15px; color: var(--dim); }
@@ -25,7 +26,7 @@
 .dl-notes b { font-weight: 600; color: var(--i); }
 .dl-notes .good { color: var(--ok, #a8dcc0); }
 
-.dl .dl-chart { padding: 14px 16px 10px; }
+.dl .dl-chart { padding: 12px 14px 6px; }
 .dl-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .dl-chart path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .dl-chart .ax { stroke: var(--d3); stroke-width: 1.5; }
@@ -36,17 +37,22 @@
 .dl-chart .ring { fill: var(--d1); stroke: var(--y); stroke-width: 3; }
 .dl-chart .dot { fill: var(--y); stroke: var(--d1); stroke-width: 3; }
 .dl-chart text { font: 500 13px var(--f-bar), var(--f-sans); fill: var(--dim); paint-order: stroke; stroke: var(--d1); stroke-width: 4px; stroke-linejoin: round; }
-.dl-chart .t-me { fill: var(--y); font-weight: 600; }
 .dl-chart .t-now { fill: var(--i); }
 
-.dl-focus { display: grid; gap: 4px; }
-.dl-focus p { margin: 0; font-size: 14px; color: var(--dim); }
+/* the one thing: what it is on the left, Start on the right */
+.dl-focus { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+.dl .dl-focus { padding: 12px 14px 13px 16px; }
+.dl-focus > * { grid-column: 1; }
+.dl-focus h2 { font-size: 24px; align-self: end; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dl-focus p { margin: 0; align-self: start; font-size: 14px; line-height: 1.4; color: var(--dim); }
 .dl-focus p[data-late] { color: var(--amber); }
 .dl-focus > small, .dl-next > small { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
-.dl-btns { display: flex; gap: 8px; margin-top: 10px; }
+.dl-focus > small, .dl-focus > .dl-track { grid-column: 1 / -1; }
+.dl-focus .dl-go { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.dl-swap { border: 0; margin: -12px -8px; padding: 12px 8px 12px 14px; background: none; font-size: 14px; font-weight: 600; color: var(--i); white-space: nowrap; }
 .dl-go, .dl-alt { border: 0; min-height: 48px; border-radius: 24px; font-size: 16px; font-weight: 700; }
-.dl-go { flex: 1.6; padding: 0 22px; background: var(--y); color: #17140a; }
-.dl-alt { flex: 1; padding: 0 16px; background: var(--d2); color: var(--i); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.dl-go { padding: 0 22px; background: var(--y); color: #17140a; }
+.dl-alt { padding: 0 16px; background: var(--d2); color: var(--i); font-size: 15px; font-weight: 600; white-space: nowrap; }
 .dl-go:disabled { opacity: .55; }
 .dl-go:active, .dl-alt:active { transform: scale(.98); }
 .dl-track { display: block; height: 6px; border-radius: 3px; background: var(--d3); overflow: hidden; }
@@ -65,27 +71,26 @@
 .dl-next .play:disabled { opacity: .4; }
 .dl-next > a { display: block; padding: 10px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--dim); text-decoration: none; }
 
-.dl-tm { display: flex; align-items: center; gap: 12px; }
-.dl-tm > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.dl-tm b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; } .dl-tm small { font-size: 13.5px; color: var(--dim); }
-.dl-tm .dl-alt { flex: none; min-height: 44px; }
+.dl .dl-tm { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 18px; background: var(--d1); font-size: 15px; font-weight: 700; }
+.dl-tm span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-tm small { font-size: 15px; font-weight: 500; color: var(--dim); } .dl-tm b { flex: none; font-weight: 600; color: var(--y); }
 
-.dl-week { display: grid; gap: 12px; }
-.dl-week-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dl-week-head h2 { font-size: 20px; }
-.dl-week-head span { display: flex; gap: 6px; }
+.dl .dl-week { padding: 9px 14px 8px; }
+.dl-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dl-kind h2 { font-size: 20px; }
+.dl-kind span { display: flex; gap: 6px; }
 :is(.dl, .sheet.ds) .chip { border: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--d2); color: var(--i); font-size: 14px; font-weight: 600; }
 :is(.dl, .sheet.ds) .chip[aria-pressed="true"] { background: var(--i); color: #0f1012; }
 .dl-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.dl-bars button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 6px; justify-items: center; }
-.dl-bars .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 100%; height: 106px; }
-.dl-bars .col b { font: 700 19px/1 var(--f-cond); }
+.dl-bars button { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 5px; justify-items: center; }
+.dl-bars .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 100%; height: 54px; }
+.dl-bars .col b { font: 700 18px/1 var(--f-cond); }
 .dl-bars .col em { font-style: normal; font-size: 12.5px; color: var(--dim); }
 .dl-bars .col i { width: 100%; box-sizing: border-box; border-radius: 6px; background: #565a63; }
 .dl-bars [data-today] .col i { background: var(--y); }
 .dl-bars [data-state="off"] .col i { height: 4px; border-radius: 2px; background: var(--d3); }
-.dl-bars [data-state="blank"] .col i { height: 43px; background: none; border: 1.5px dashed #3c4048; }
-.dl-bars [data-state="wait"] .col i { height: 43px; background: var(--d2); }
+.dl-bars [data-state="blank"] .col i { height: 26px; background: none; border: 1.5px dashed #3c4048; }
+.dl-bars [data-state="wait"] .col i { height: 26px; background: var(--d2); }
 .dl-bars small { font-size: 12.5px; color: var(--dim); } .dl-bars [data-today] small { color: var(--i); font-weight: 700; }
 
 .dl-off { display: grid; gap: 4px; justify-items: start; padding: 6px 4px; }

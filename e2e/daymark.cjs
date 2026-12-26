@@ -35,8 +35,8 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
 (async () => {
   const b = await chromium.launch({ args: ['--mute-audio'] }), errs = [];
   const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
-  async function open(time, { today = TODAY(), day = D, w = 390, plan = 'ok', entries = [], route = 'today', history = true } = {}) {
-    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, deviceScaleFactor: w < 500 ? 2 : 1, isMobile: w < 500, hasTouch: w < 500 });
+  async function open(time, { today = TODAY(), day = D, w = 390, plan = 'ok', entries = [], route = 'today', history = true, more = 'open', height = 844, installed = false } = {}) {
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? height : 900 }, deviceScaleFactor: w < 500 ? 2 : 1, isMobile: w < 500, hasTouch: w < 500, more });
     const p = history ? past() : { items: [], entries: [] }, items = [...p.items, ...today, ...TOMORROW()], intervals = [];
     let broken = plan === 'broken' ? false : null;
     await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', fresh());
@@ -62,6 +62,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
       return json(405, {});
     });
     const pg = await ctx.newPage();
+    if (installed) await ctx.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
     pg.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
     pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|500/.test(m.text())) errs.push(m.text()); });
     await pg.clock.install({ time: at(day, time) });
@@ -88,7 +89,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     check('no "+n" for data that just loaded', await pg.locator('.dl-num em').count() === 0);
     const n = await pg.locator('.dl-notes li').allInnerTexts();
     check(`one or two small notes, each with what to do (${n.join(' / ')})`, n.length >= 1 && n.length <= 3 && /isn't started/.test(n.join()) && /10 minutes on it now counts/.test(n.join()));
-    check(`the main thing is next (${await txt('#dl-focus')})`, /Client edit for the shoe brand/.test(await txt('#dl-focus')) && /Main thing/.test(await txt('#dl-focus')));
+    check(`the main thing is next (${await txt('#dl-focus')})`, /Client edit for the shoe brand/.test(await txt('#dl-focus')) && /2 h, was at 10:00/.test(await txt('#dl-focus')) && /Pick another/.test(await txt('#dl-focus')));
     check(`the goal is on the line (${await pg.locator('.dl-chart svg').getAttribute('aria-label')})`, /with Client edit for the shoe brand done/.test(await pg.locator('.dl-chart svg').getAttribute('aria-label')));
     check(`what follows, one without a time among it (${await txt('.dl-next')})`, /any/.test(await txt('.dl-next')));
     const bars = await pg.locator('.dl-bars button').evaluateAll((e) => e.map((x) => x.getAttribute('aria-label')));
@@ -129,13 +130,13 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     await pg.locator('.sheet.ds input[type=time]').fill('13:05'); await shot(pg, 'pick', false);
     await pg.locator('.sheet.ds').getByRole('button', { name: 'Set it' }).click(); await pg.waitForTimeout(200);
     check(`the star moves, its deadline shows (${await txt('#dl-focus')})`, /personal brand/.test(await txt('#dl-focus')) && /due 13:05/.test(await txt('#dl-focus')));
-    check(`…and late is said plainly (${await txt('.dl-notes')})`, /was due 13:05/.test(await txt('.dl-notes')));
+    check(`…and late is said plainly (${(await pg.locator('.dl-notes li').allInnerTexts()).join(' / ')})`, /was due 13:05/.test((await pg.locator('.dl-notes li').allInnerTexts()).join()));
     await pg.reload(); await pg.waitForSelector('#dl-focus h2'); await pg.waitForTimeout(500);
     check('…and is still there after a reload', /personal brand/.test(await txt('#dl-focus')));
     const before = await num();
-    await pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).click(); await pg.waitForTimeout(200);
-    check(`sick: still scored, moving left out (${before} to ${await num()})`, await num() >= 0 && await pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).getAttribute('aria-pressed') === 'true');
-    await pg.locator('.dl-week').getByRole('button', { name: 'Day off', exact: true }).click(); await pg.waitForTimeout(200);
+    await pg.locator('.dl-kind').getByRole('button', { name: 'Sick' }).click(); await pg.waitForTimeout(200);
+    check(`sick: still scored, moving left out (${before} to ${await num()})`, await num() >= 0 && await pg.locator('.dl-kind').getByRole('button', { name: 'Sick' }).getAttribute('aria-pressed') === 'true');
+    await pg.locator('.dl-kind').getByRole('button', { name: 'Day off', exact: true }).click(); await pg.waitForTimeout(200);
     check(`day off: no score at all (${await txt('.dl-off')})`, await pg.locator('.dl-num').count() === 0 && await pg.locator('.daytab').count() === 0);
     await shot(pg, 'off');
     await pg.getByRole('button', { name: 'Score it after all' }).click(); check('…one tap back', await pg.locator('.dl-num').count() === 1);
@@ -179,8 +180,8 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
   };
   scenes.sick = async () => {
     const s = await open(790, { today: [...TODAY(), row('gym', D, 'Gym', 1020, 60, { category: 'health' })] }), si = (id) => s.items.find((x) => x.id === id);
-    await s.pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).click(); await s.pg.waitForTimeout(300);
-    check(`sick: no "behind" anywhere (${await s.txt('.dl-gaps')})`, /Sick day, take it easy/.test(await s.txt('.dl-gaps')) && !/behind|isn't started/.test(await s.txt('.dl')));
+    await s.pg.locator('.dl-kind').getByRole('button', { name: 'Sick' }).click(); await s.pg.waitForTimeout(300);
+    check(`sick: no "behind" anywhere (${await s.txt('.dl-gaps')})`, /Sick day, take it easy/.test(await s.txt('.dl-gaps')) && !/behind|isn't started/.test(await s.pg.locator('.dl').allInnerTexts().then((x) => x.join())));
     await shot(s.pg, 'sick', false);
     await s.pg.getByRole('button', { name: 'Lighten today' }).click(); await s.pg.waitForTimeout(900);
     check(`lighter: gym off, other work tomorrow, main thing and reading stay (${await said(s.pg)})`, si('gym').state === 'skipped' && si('script').day === TOMORROW()[0].day && si('script').start_min === null && si('edit').day === D && si('read').day === D && /Gym left out/.test(await said(s.pg)) && /moved to tomorrow/.test(await said(s.pg)));
@@ -193,7 +194,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     const { ctx, pg, num, txt } = await open(1270, { today: t });
     check(`21:10 after a full day: ahead (${await num()}, ${await txt('.dl-gaps')})`, await num() > 55 && /ahead of your usual/.test(await txt('.dl-gaps')));
     check(`from 20:00 tomorrow's one thing (${await txt('.dl-tm')})`, /Pick tomorrow's main thing/.test(await txt('.dl-tm')));
-    await pg.locator('.dl-tm').getByRole('button', { name: 'Pick' }).click(); await pg.waitForTimeout(200);
+    await pg.locator('.dl-tm').click(); await pg.waitForTimeout(200);
     check(`…the longest work block first, done by its end (${await pg.locator('.sheet.ds input').inputValue()})`, await pg.locator('.sheet.ds input').inputValue() === '11:00');
     await pg.locator('.sheet.ds').getByRole('button', { name: 'Set it' }).click(); await pg.waitForTimeout(200);
     check(`…set (${await txt('.dl-tm')})`, /Cut the launch video/.test(await txt('.dl-tm')) && /due 11:00/.test(await txt('.dl-tm')));
@@ -205,7 +206,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     await shot(o.pg, 'morning'); await o.ctx.close();
     o = await open(40, { day: plus(D, 1) }); // 00:40 is still yesterday evening
     check(`00:40: still Wednesday's score (${await o.num()})`, await o.num() > 0 && /^Today/.test(await o.pg.locator('.dl-bars button').nth(6).getAttribute('aria-label')));
-    check('…nothing new to start, no "+n" for the plan coming in', await o.pg.locator('.dl-go, .dl-next, .dl-num em').count() === 0 && /That's the day/.test(await o.pg.locator('.dl').innerText()));
+    check('…nothing new to start, no "+n" for the plan coming in', await o.pg.locator('.dl-go, .dl-next, .dl-num em').count() === 0 && /That's the day/.test(await o.pg.locator('.dl').first().innerText()));
     await shot(o.pg, 'midnight'); await o.ctx.close();
   };
   scenes.empty = async () => {
@@ -234,7 +235,28 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     check('1280 px: fits', await fits(o.pg, 1280));
     await shot(o.pg, 'wide'); await o.ctx.close();
   };
-  await Promise.all(Object.entries(scenes).map(([k, f]) => f().catch((e) => { console.log(`CRASH ${k}: ${e.message}`); process.exitCode = 1; })));
+  // PLAN 265: Today is one screen on his phone; the rest is one tap away
+  for (const [name, time, o1] of [['morning', 465, {}], ['noon', 790, {}], ['evening', 1270, {}], ['noplan', 790, { plan: 'none' }], ['first', 790, { today: [], history: false }],
+    // on his Home Screen: 844 less the clock (47) and the home bar (28 more than the browser's)
+    ['installed', 790, { height: 769, installed: true }], ['installed-evening', 1270, { height: 769, installed: true }]]) scenes['one-' + name] = async () => {
+    const { ctx, pg } = await open(time, { ...o1, more: 'closed' });
+    const h = await pg.evaluate(() => document.documentElement.scrollHeight), end = await pg.evaluate(() => Math.round(document.querySelector('nav.tabs').getBoundingClientRect().top - document.querySelector('.t2-more').getBoundingClientRect().bottom));
+    if (process.env.ROWS) console.log(name, h, end, JSON.stringify(await pg.evaluate(() => [...document.querySelectorAll('.t2-head, .dl > *, .dl > * > *, .t2-more')].filter((e) => e.offsetHeight > 20 && (e.parentElement.className === 'dl' || !e.closest('.dl') || e.parentElement.className !== 'dl')).filter((e) => /t2-head|dl-|say$|t3-top|t2-more/.test(e.className)).map((e) => `${e.className.replace('card ', '')} ${Math.round(e.getBoundingClientRect().top)}+${e.offsetHeight}`))));
+    await shot(pg, 'one-' + name, false);
+    check(`one screen, ${name}: nothing to scroll (${h} px of ${o1.height ?? 844}, ${end} px spare above the tabs)`, h <= (o1.height ?? 844) && end >= 0);
+    await ctx.close();
+  };
+  scenes.more = async () => {
+    const { ctx, pg, txt } = await open(790, { more: 'closed' }), fold = pg.locator('.t2-fold'), btn = pg.locator('.t2-more');
+    check(`one line for the rest, saying what's in it (${await txt('.t2-more')})`, /More for today/.test(await txt('.t2-more')) && await btn.getAttribute('aria-expanded') === 'false' && !(await fold.isVisible().catch(() => false)));
+    await btn.click(); await pg.waitForTimeout(300);
+    check('…a tap opens it: notes, kind of day, the rest', await fold.isVisible() && await pg.locator('.dl-kind').isVisible() && await btn.getAttribute('aria-expanded') === 'true');
+    await btn.click(); await pg.waitForTimeout(300); check('…and shuts it', !(await fold.isVisible().catch(() => false)));
+    await pg.locator('.t3-top [data-card=feel]').click(); await pg.waitForTimeout(500);
+    check('the feeling tile opens the check-in', await pg.locator('#feel').isVisible());
+    await shot(pg, 'more-feel', false); await ctx.close();
+  };
+  await Promise.all(Object.entries(scenes).filter(([k]) => !process.env.SCENES || k.startsWith(process.env.SCENES)).map(([k, f]) => f().catch((e) => { console.log(`CRASH ${k}: ${e.message}`); process.exitCode = 1; })));
   console.log('errors:', JSON.stringify(errs));
   await b.close();
 })().catch((e) => { console.log('CRASH', e.message); process.exit(1); });

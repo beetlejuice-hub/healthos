@@ -11,7 +11,8 @@ const study = { type: 'study', topic: 'creatine-sleep', title: 'Creatine eases t
 const READS = {
   spare: { greeting: 'Morning.', items: [it('pattern', 1), it('try', 2), it('connection', 3), study] },
   dropped: { greeting: 'Morning.', items: [it('pattern', 1), it('try', 2), it('connection', 3)], unlinked: ['study'] },
-  control: { greeting: 'Morning.', items: [it('pattern', 1), study, it('try', 2), { ...study, topic: 'magnesium-sleep', title: 'Magnesium and deep sleep' }] },
+  // its own paper: the app never shows one twice, and the first morning's list of cited papers syncs to this one
+  control: { greeting: 'Morning.', items: [it('pattern', 1), { ...study, topic: 'nap-focus', title: 'A 20 minute nap brings focus back', source: { title: 'Short naps and alertness', url: 'https://pubmed.ncbi.nlm.nih.gov/16796222/' } }, it('try', 2), { ...study, topic: 'magnesium-sleep', title: 'Magnesium and deep sleep' }] },
 };
 
 async function open(b, read) {

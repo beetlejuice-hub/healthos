@@ -1,0 +1,57 @@
+/* Insights' first screen (PLAN 265, 3b), in the canvas's own sizes. */
+.tt { display: grid; gap: 10px; font-family: var(--f-bar); color: #f4f5f6; align-content: start; }
+.tt-cards { display: grid; gap: 10px; align-items: start; }
+.tt-c { display: grid; gap: 4px; padding: 12px 16px; border: 0; border-radius: 22px; background: #1a1c20; color: inherit; text-align: left; font: inherit; justify-items: start; min-width: 0; }
+.tt-l { font-size: 14px; font-weight: 700; color: #a9abb0; }
+.tt-c[data-kind="good"] .tt-l { color: var(--ok); }
+.tt-c[data-kind="change"] .tt-l { color: var(--warn); }
+.tt-c h2, .tt-c strong { margin: 0; font-family: var(--f-cond); font-size: 24px; font-weight: 700; line-height: 1.12; letter-spacing: 0; text-transform: none; color: #f4f5f6; text-wrap: balance; }
+.tt-t { margin: 0; font-size: 14.5px; line-height: 1.35; color: #c9cbcf; }
+.tt-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.tt-acts button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #2d3036; color: #f4f5f6; font: 700 14.5px var(--f-bar); cursor: pointer; }
+.tt-acts button[aria-expanded="true"] { background: #3b3f47; }
+.tt-acts button:disabled { opacity: .55; }
+.tt-done { font-size: 14.5px; color: var(--ok); }
+.tt-err { flex-basis: 100%; font-size: 14px; color: var(--warn); }
+.tt-tap { cursor: pointer; }
+.tt-tap:active, .tt-rows button:active { background: #24262b; }
+.tt button:focus-visible { outline: 2px solid var(--y); outline-offset: 2px; }
+
+.tt-why { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
+.tt-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; align-items: end; height: 76px; }
+.tt-bars span { display: grid; justify-items: center; gap: 4px; }
+.tt-bars i { width: 100%; max-width: 18px; border-radius: 4px; background: #3b3f47; }
+.tt-bars [data-ok="yes"] i { background: var(--ok); }
+.tt-bars [data-ok="no"] i { background: var(--warn); }
+.tt-bars small { font-size: 12px; line-height: 1; color: #a9abb0; }
+.tt-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 13px; color: #a9abb0; }
+.tt-key [data-ok]::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--warn); }
+.tt-key [data-ok="yes"]::before { background: var(--ok); }
+
+.tt-rows { list-style: none; margin: 0; padding: 4px 0; border-radius: 22px; background: #1a1c20; overflow: hidden; }
+.tt-rows li + li { box-shadow: inset 0 1px #ffffff10; }
+.tt-rows button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tt-rows b { flex: none; width: 68px; font-size: 16px; font-weight: 600; }
+.tt-rows b.wide { width: auto; }
+.tt-rows span { flex: 1; min-width: 0; font-size: 14px; }
+.tt-rows [data-tone="ok"] { color: var(--ok); }
+.tt-rows [data-tone="warn"] { color: var(--warn); }
+.tt-rows [data-tone="none"] { color: #a9abb0; }
+.tt-rows i { flex: none; font-style: normal; font-size: 17px; color: #a9abb0; }
+.tt-sp { flex: none; width: 62px; height: 24px; }
+.tt-sp polyline { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tt-wait { margin: 0; padding: 24px 16px; font-size: 14.5px; color: #a9abb0; }
+
+/* the page's own head, and on a phone no tabs above it: the lines are the way in */
+.inst[data-tab="three"] > header p { order: -1; margin: 0; font: 600 13px var(--f-bar); color: #a9abb0; }
+.inst[data-tab="three"] > header > div:first-child { display: grid; }
+.inst[data-tab="three"] > header h1 { font: 700 34px/1 var(--f-cond); text-transform: uppercase; letter-spacing: .01em; }
+@media (max-width: 899px) {
+  .ins-shell:has(> .inst[data-tab="three"]) > .secbar { display: none; }
+  .inst[data-tab="three"] { gap: 10px; }
+}
+@media (min-width: 900px) {
+  .inst[data-tab="three"] { max-width: 1080px; }
+  .tt-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: stretch; }
+  .tt-c { align-content: start; padding: 16px 18px; }
+}

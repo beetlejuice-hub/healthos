@@ -54,6 +54,11 @@ describe("dropping a block", () => {
     expect(starts(day, c).a).toBe(at(9, 50));
   });
   it("where it already is: nothing", () => expect(dropAt([T("a", at(9))], "a", at(9), tomorrow)).toBeNull());
+  it("each block gets one new place, never two", () => {
+    const c = dropAt([T("run", at(8), 45), T("mail", at(9)), T("edit", at(11), 90)], "edit", at(9), tomorrow)!;
+    expect(c.put.map((p) => p.id).sort()).toEqual(["edit", "mail"]);
+    expect(c.moved).toHaveLength(1);
+  });
 });
 
 describe("swapping two", () => {

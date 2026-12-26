@@ -14,7 +14,8 @@ import { useEffect, useState } from "react";
  * heart, mind), Fuel, Training, Lab (findings, body lab, the timeline, how the numbers are made). The old pages are
  * sections now: their names still open the right page at the right place (#insights/sleep → Body, at Sleep).
  */
-export const TABS: [string, string][] = [["week", "Trends"], ["body", "Body"], ["intake", "Fuel"], ["training", "Training"], ["lab", "Lab"]];
+/** And one in front of them (PLAN 265; owner, 25 Dec: "doesnt look at insights that often, theres a lot of everything there"): three things and five lines. */
+export const TABS: [string, string][] = [["three", "This week"], ["week", "Trends"], ["body", "Body"], ["intake", "Fuel"], ["training", "Training"], ["lab", "Lab"]];
 /** The sections inside a page, in the order they're shown; a page with none is its own one section. */
 export const PARTS: Record<string, [string, string][]> = {
   body: [["sleep", "Sleep"], ["heart", "Heart"], ["mind", "Mind"]],
@@ -29,15 +30,15 @@ export const partsOnPage = (t: string) => (PARTS[t] ?? []).filter(([x]) => hasCo
 
 /** Pages with something in them. A page is there when any of its [data-sec] blocks has content — not
  * only its heading, so e.g. "still checking" cards under Findings get a page on a near-empty account. */
-const tabsOnPage = () => TABS.map(([t]) => t).filter((t) => secsOf(t).some(hasContent));
+const tabsOnPage = () => TABS.map(([t]) => t).filter((t) => t === "three" || secsOf(t).some(hasContent));
 
 /**
  * The page list. `values`: a small live number beside a page's name in the laptop sidebar ("71 bpm").
  * `onTabs` hears which pages have content.
  */
-export function SectionBar({ version, tab, onTab, onTabs, values }: { version: unknown; tab: string; onTab: (t: string) => void; onTabs: (tabs: string[]) => void; values?: Record<string, string> }) {
-  const [present, setPresent] = useState<string[]>([]);
-  useEffect(() => { const ts = tabsOnPage(); setPresent(ts); onTabs(ts); }, [version, tab, onTabs]);
+export function SectionBar({ version, tab, onTab, onTabs, values, pending }: { version: unknown; tab: string; onTab: (t: string) => void; onTabs: (tabs: string[]) => void; values?: Record<string, string>; /** The pages behind the first aren't drawn yet: all of them, till they are. */ pending?: boolean }) {
+  const [present, setPresent] = useState<string[]>(TABS.map(([t]) => t));
+  useEffect(() => { if (pending) return; const ts = tabsOnPage(); setPresent(ts); onTabs(ts); }, [version, tab, onTabs, pending]);
   if (present.length < 2) return null;
   return (
     <nav className="secbar" aria-label="Insights pages">

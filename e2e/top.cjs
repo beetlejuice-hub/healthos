@@ -15,12 +15,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
     if (name === 'phone') {
-      await pg.goto(APP + '#insights'); await pg.waitForTimeout(300);
+      await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       check('empty account: no top cards', await pg.locator('.gl-top').count() === 0);
       await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300);
     }
     if (name === 'laptop') await pg.waitForTimeout(500);
-    await pg.goto(APP + '#insights'); await pg.waitForSelector('.top-card', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
+    await pg.goto(APP + '#insights/week'); await pg.waitForSelector('.top-card', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(300);
     const cards = await pg.locator('.top-card').allInnerTexts();
     check(name + `: ranked cards for what you can change (${cards.length})`, cards.length >= 1 && cards.length <= 5 && cards.every((t) => /goes with/.test(t)));
     // The sample plants both late caffeine and drinks; which is bigger depends on the day, so check the order, not the winner.

@@ -16,12 +16,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(() => localStorage.setItem('healthos.ui.smore', '1') || localStorage.setItem('healthos.ui.sscore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // Sleep's \"over time\", open
     if (name === 'phone') {
-      await pg.goto(APP + '#insights'); await pg.waitForTimeout(300);
+      await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       check('empty account: no Sleep or Intake panels', await pg.locator('.gl-sleep, .gl-kcal, .gl-weight').count() === 0);
       await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300);
     }
     // Morning sleep ratings for the last 30 days (the sample has none) — once the synced data is in.
-    await pg.goto(APP + '#insights'); await pg.waitForSelector('.gl-week'); await pg.waitForTimeout(2000); // let the sample finish syncing, so the app's own save can't overwrite what's injected next
+    await pg.goto(APP + '#insights/week'); await pg.waitForSelector('.gl-week'); await pg.waitForTimeout(2000); // let the sample finish syncing, so the app's own save can't overwrite what's injected next
     await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k)); const t = new Date(); t.setHours(7, 40, 0, 0);
       for (let d = 30; d >= 0; d--) if (!s.entries.some((e) => e.id === 'sl' + d)) s.entries.push({ id: 'sl' + d, kind: 'sleep', at: t.getTime() - d * 864e5, rating: 5 + (d % 4) });
       s.entries.sort((a, b) => a.at - b.at); localStorage.setItem(k, JSON.stringify(s)); });

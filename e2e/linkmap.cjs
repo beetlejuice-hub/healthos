@@ -57,7 +57,7 @@ const NOW = new Date('2026-11-11T15:00:00').getTime(), D = 864e5, KEY = 'healtho
   check(`390: fits (${await pg.evaluate(() => document.documentElement.scrollWidth)} px)`, await pg.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await map.screenshot({ path: OUT + 'linkmap.png' });
   // Insights' landing: what to look at
-  await pg.goto(APP + '#insights'); await pg.reload();
+  await pg.goto(APP + '#insights/week'); await pg.reload();
   const look = pg.getByRole('region', { name: 'What to look at' });
   await look.waitFor({ timeout: 10000 }).catch(() => {});
   const lt = (await look.locator('.la-say').innerText().catch(() => '')).trim();
@@ -68,7 +68,7 @@ const NOW = new Date('2026-11-11T15:00:00').getTime(), D = 864e5, KEY = 'healtho
   ({ ctx, pg } = await open(390, false));
   await pg.waitForTimeout(800);
   check('control: focus at random — no map', await pg.getByRole('region', { name: 'The map: what goes with what' }).count() === 0);
-  await pg.goto(APP + '#insights'); await pg.reload(); await pg.waitForTimeout(1500);
+  await pg.goto(APP + '#insights/week'); await pg.reload(); await pg.waitForTimeout(1500);
   check('control: nothing to look at', await pg.getByRole('region', { name: 'What to look at' }).count() === 0);
   await ctx.close();
   console.log('errors: ' + JSON.stringify(errs));

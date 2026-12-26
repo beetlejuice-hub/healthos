@@ -30,13 +30,13 @@ const visibleSecs = (pg) => pg.evaluate(() => [...new Set([...document.querySele
       // Only coffee logged, no feelings: the Connections charts aren't drawn, but Noticed's "still checking" cards
       // (in the same tab) are — they must still get a tab.
       await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = [0, 1, 2].map((d) => ({ id: 'c' + d, kind: 'drink', at: Date.now() - d * 864e5 - 36e5, name: 'Coffee', ml: 250, caffeineMg: 95, alcoholG: 0, kcal: 2 })); localStorage.setItem(k, JSON.stringify(s)); });
-      await pg.goto(APP + '#insights'); await pg.reload(); await pg.waitForTimeout(800);
+      await pg.goto(APP + '#insights/week'); await pg.reload(); await pg.waitForTimeout(800);
       if (await pg.locator('.secbar button', { hasText: 'Lab' }).count()) { await pg.locator('.secbar button', { hasText: 'Lab' }).click(); await pg.waitForTimeout(300); }
       check('coffee only: "still checking" is on screen or one tab away', await pg.locator('#findings .checking').isVisible());
     }
     if (name === 'phone') { await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300); }
     else await pg.waitForTimeout(500);
-    await pg.goto(APP + '#insights'); await pg.waitForSelector('.secbar', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(800);
+    await pg.goto(APP + '#insights/week'); await pg.waitForSelector('.secbar', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(800);
     if (name === 'laptop') {
       // Owner, 8 Oct: "separate pages just like on the phone" — a sidebar on the left, one page at a time.
       const bar = await pg.locator('.secbar').boundingBox();
@@ -97,7 +97,12 @@ const visibleSecs = (pg) => pg.evaluate(() => [...new Set([...document.querySele
       check('phone: swipe right elsewhere on Lab goes back to Training', await hash(pg) === '#insights/training');
       await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(400);
       await swipe(pg, '.gl-week', 140);
-      check('phone: swipe right on the first tab stays put', await hash(pg) === '#insights/week');
+      // PLAN 265: the front page (three things) is before Trends
+      check('phone: swipe right on Trends goes to the front page', await hash(pg) === '#insights/three' && JSON.stringify(await visibleSecs(pg)) === '["three"]');
+      await swipe(pg, '.tt-cards', 140);
+      check('phone: swipe right on the first tab stays put', await hash(pg) === '#insights/three');
+      await swipe(pg, '.tt-cards', -140);
+      check('phone: swipe left on the front page opens Trends', await hash(pg) === '#insights/week' && JSON.stringify(await visibleSecs(pg)) === '["week"]');
       await swipe(pg, '.gl-week', -110, 90);
       check('phone: a diagonal scroll is not a swipe', await hash(pg) === '#insights/week');
       await swipe(pg, '.gl-week', -140, 0, 1200);

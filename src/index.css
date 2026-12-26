@@ -1093,6 +1093,7 @@ a { color: inherit; }
 
 /* Insights on a phone (owner, 5 Oct: "pls make the phone layout"): the section bar is tabs, one section
    at a time. data-tab is only set at phone width, so the laptop keeps the whole page. */
+.inst[data-tab="three"] [data-sec]:not([data-sec="three"]),
 .inst[data-tab="week"] [data-sec]:not([data-sec="week"]),
 .inst[data-tab="body"] [data-sec]:not([data-sec="sleep"]):not([data-sec="heart"]):not([data-sec="mind"]),
 .inst[data-tab="intake"] [data-sec]:not([data-sec="intake"]),
@@ -1219,7 +1220,6 @@ a { color: inherit; }
 .t2-items .item .acts { margin-top: 4px; }
 .t2-items .item + .item { border-top: 1px solid var(--m-line); padding-top: 12px; }
 .t2-items .item .ic { background: color-mix(in srgb, var(--m-accent) 16%, transparent); color: var(--m-accent); }
-.t2-more { all: unset; cursor: pointer; justify-self: start; padding: 10px 0 2px; font-size: 13.5px; font-weight: 600; color: var(--m-accent); }
 .t2-evening { display: grid; gap: 10px; }
 /* Tonight, from your nights so far (PLAN 88) */
 .t2-tonight { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid #ffffff0d; }
@@ -2798,12 +2798,6 @@ button.vs-i { border: 0; text-align: left; font: inherit; cursor: pointer; width
 .brief-row b { font-size: 15px; font-weight: 600; display: block; }
 .brief-row span { font-size: 13px; color: var(--c-ink-2); }
 .brief-row .pill-btn { min-height: 40px; }
-.t2-more { display: grid; }
-.t2-more > summary { cursor: pointer; list-style: none; background: var(--c-card); border-radius: 16px; padding: 14px 16px; font-size: 14px; color: var(--c-ink-2); display: flex; justify-content: space-between; gap: 10px; }
-.t2-more > summary::-webkit-details-marker { display: none; }
-.t2-more > summary::after { content: "›"; transition: transform .15s; }
-.t2-more[open] > summary::after { transform: rotate(90deg); }
-.t2-more > :not(summary) { margin-top: 12px; }
 
 /* Sleep renovated (canvas A, "last night, one picture") */
 .sl-rows { display: grid; gap: 6px; }
@@ -3731,7 +3725,7 @@ span.yd-pd { cursor: default; }
 /* ---------- Today, one sheet (PLAN 247, the owner's pick A, 2 Dec) ----------
    One raised card (the task); everything under it is a section: small label left, one action right, a hairline above.
    One type scale, one row shape, one chip, one button set. */
-.t3 { --t3-line: #ffffff12; gap: 10px; }
+.today2.t3 { --t3-line: #ffffff12; gap: 10px; padding-bottom: 14px; }
 .t3-lab { margin: 0; font: 700 11.5px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--c-dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t3-lab span { letter-spacing: 0; text-transform: none; font-weight: 600; font-size: 12.5px; color: var(--c-ink-2); }
 .t3-sec { display: grid; gap: 10px; min-width: 0; margin-top: 4px; padding: 14px 2px 4px; border-top: 1px solid var(--t3-line); }
@@ -3815,6 +3809,49 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .t3-plus:hover, .t3-plus:focus-visible { color: var(--c-ink); background: #ffffff0d; }
 .t3-sofar .t3-link { font-size: 11.5px; }
 /* an opened tile's card sits right under the row */
+/* Today on one screen (PLAN 265): the row that opens the rest, and the rest */
+.t3 .t2-fold { display: contents; }
+.t3[data-more="closed"]:has(.dl-tm) { gap: 8px; padding-bottom: 12px; } /* the evening has one row more */
+.t3[data-more="closed"] .t2-fold > :not(.fy[data-urgent]) { display: none; }
+.t3 > .t2-head, .t3 .dl:not(.dl-more) > :is(.dl-top, .dl-off, .dl-notes, .dl-lighter) { order: -2; }
+.t3 .fy[data-urgent] { order: -1; }
+.t3 .t2-more { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border-radius: 18px; background: #1a1c20; font: 600 15px var(--f-bar), var(--f-sans); color: var(--c-ink); }
+.t3 .t2-more:focus-visible { outline: 2px solid var(--c-ink-2); outline-offset: 2px; }
+.t3 .t2-more b { font-weight: 700; white-space: nowrap; }
+.t3 .t2-more span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--c-ink-2); }
+.t3 .t2-links { justify-content: center; padding: 6px 0 10px; }
+.t3 .t2-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--c-ink-2); font-size: 14px; font-weight: 600; text-decoration: none; }
+/* the head, quiet: the score is the loud one */
+.t3 .t2-head span { font: 600 13px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; }
+.t3 .t2-head h1 { font-size: 34px; }
+.t3 .t2-gear { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; margin: 0 -8px -4px 0; color: var(--c-ink-2); }
+.t3 .t2-gear span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* four numbers in one card */
+.t3 .dl .t3-top { display: block; margin: 0; padding: 10px; border-radius: 22px; background: #1a1c20; }
+.t3-top .t3-tiles { gap: 8px; }
+.t3-top .t3-tile { background: #23262b; padding: 9px 10px 8px; gap: 6px; }
+.t3-top .t3-tile b { font-size: 22px; padding-right: 0; }
+.t3-top .t3-tile b small { font-size: 13px; margin-left: 2px; }
+.t3-top .t3-tl { font-size: 13px; }
+a.t3-tile { cursor: pointer; text-decoration: none; }
+a.t3-tile:focus-visible { box-shadow: inset 0 0 0 2px var(--c-ink-2); }
+/* on his Home Screen the clock and the home bar take 75px of the phone (and in a small browser window it's as short): the tab
+   already says Today, and each row gives a little */
+.t3[data-app] .t2-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.t3[data-app] .t2-gear { margin: -12px -8px -12px 0; }
+.t3[data-app][data-more="closed"] { gap: 8px; padding-bottom: 8px; }
+.t3[data-app][data-more="closed"]:has(.dl-tm) { gap: 7px; }
+.t3[data-app] .say-box { min-height: 46px; } .t3[data-app] .say-box :is(.say-go, .say-mic) { height: 42px; }
+.t3[data-app] .dl .dl-focus { padding-block: 10px; }
+.t3[data-app] .dl-bars .col { height: 50px; }
+.t3[data-app] :is(.t2-more, .dl .dl-tm) { min-height: 44px; }
+/* say it: an outline, so it reads as a field and not as one more card */
+.t3 .say { margin: 0; }
+.t3 .say-box { min-height: 50px; padding: 2px 4px 2px 17px; border-radius: 25px; background: none; box-shadow: inset 0 0 0 1.5px #6a6e77; }
+.t3 .say-box:focus-within { box-shadow: inset 0 0 0 1.5px var(--c-ink); }
+.t3 .say-box[data-listening] { box-shadow: inset 0 0 0 2px var(--hr); }
+.t3 .say-box :is(.say-go, .say-mic) { border-radius: 22px; }
+.t3 .say-mic { background: none; }
 .t3 .t3-sofar + .card, .t3 .t3-sofar + * + .card { margin-top: -2px; }
 
 /* "Needs you": one row shape */
@@ -3842,11 +3879,11 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .t3 .t3-feel .hn-addnote { box-shadow: none; padding: 0 4px; min-height: 32px; color: var(--c-ink-2); background: none; }
 
 /* the rest of the page speaks the same way: sections, not boxes */
-.t3 > .fy, .t3 > .notice-box { margin-top: 4px; padding: 14px 2px 4px; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--t3-line); }
-.t3 > .fy[hidden] { display: none; }
-.t3 > .fy .fy-k, .t3 > .notice-box > h3 { font: 700 11.5px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--c-dim); }
-.t3 > .notice-box > h3 span { font: 600 12.5px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink-2); margin-left: 0; text-align: left; }
-.t3 > .notice-box > h3 span::before { content: "· "; }
+.t3 .fy, .t3 .notice-box { margin-top: 4px; padding: 14px 2px 4px; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--t3-line); }
+.t3 .fy[hidden] { display: none; }
+.t3 .fy .fy-k, .t3 .notice-box > h3 { font: 700 11.5px var(--f-bar), var(--f-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--c-dim); }
+.t3 .notice-box > h3 span { font: 600 12.5px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink-2); margin-left: 0; text-align: left; }
+.t3 .notice-box > h3 span::before { content: "· "; }
 .t3 > .t2-tonight { margin-top: 4px; padding: 14px 2px 4px; border-top: 1px solid var(--t3-line); }
 .t3-night .t2-body { padding: 0; background: none; border-radius: 0; }
 .t3-night .t2-bn { background: var(--c-card); }
@@ -3866,11 +3903,11 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
    modern, smoother". Sections are soft cards (rounder, sentence-case heads, more air); the day is a real bar that opens
    to the calendar; everything to see or answer is one stack, a card at a time. */
 .t3 { gap: 12px; --t3-ease: cubic-bezier(.2, .8, .2, 1); }
-.t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 > .fy, .t3 > .notice-box { margin-top: 0; padding: 16px; border: 0; border-radius: 24px; background: var(--c-card);
+.t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 .fy, .t3 .notice-box { margin-top: 0; padding: 16px; border: 0; border-radius: 24px; background: var(--c-card);
   box-shadow: inset 0 1px 0 #ffffff08, 0 8px 24px #0005; }
-.t3-lab, .t3 > .fy .fy-k, .t3 > .notice-box > h3 { font: 600 15px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink); }
-.t3-lab span, .t3 > .fy .fy-k span { font: 500 13px var(--f-bar), var(--f-sans); color: var(--c-dim); }
-.t3 > .notice-box > h3 span { font-size: 13px; color: var(--c-dim); }
+.t3-lab, .t3 .fy .fy-k, .t3 .notice-box > h3 { font: 600 15px var(--f-bar), var(--f-sans); letter-spacing: 0; text-transform: none; color: var(--c-ink); }
+.t3-lab span, .t3 .fy .fy-k span { font: 500 13px var(--f-bar), var(--f-sans); color: var(--c-dim); }
+.t3 .notice-box > h3 span { font-size: 13px; color: var(--c-dim); }
 .t3 .t3-tile, .t3 .t3-cells button { background: var(--c-card-2); border-radius: 16px; transition: transform .15s var(--t3-ease), background .2s; }
 .t3 .t3-tile:active, .t3 .t3-cells button:active, .t3-calbar:active, .t3-pill:active, .fy-foot button:active { transform: scale(.97); }
 .t3 .t3-sofar .t3-tile { padding: 10px 9px 9px; }
@@ -3905,7 +3942,7 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .t3-pill:hover, .t3-pill:focus-visible, .t3-pill[aria-expanded="true"] { background: #33373d; color: var(--c-ink); }
 
 /* the stack: one card on show, the next ones peeking under it; a coloured tag says what kind it is */
-.t3 > .fy { gap: 12px; }
+.t3 .fy { gap: 12px; }
 .fy-dots { gap: 4px; align-items: center; }
 .fy-dots i { width: 7px; height: 7px; background: #ffffff1f; transition: background .3s, width .3s var(--t3-ease, ease); }
 .fy-dots i[data-on] { width: 18px; border-radius: 4px; background: var(--now, #f6c35b); }
@@ -3916,7 +3953,7 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .fy-deck[data-more]::before, .fy-deck[data-more="2"]::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 40px; border-radius: 20px;
   background: var(--c-card-2); transform: translateY(8px) scale(.95); opacity: .55; transform-origin: 50% 100%; }
 .fy-deck[data-more="2"]::after { transform: translateY(16px) scale(.9); opacity: .28; }
-.t3 > .fy { isolation: isolate; }
+.t3 .fy { isolation: isolate; }
 .fy-tag { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 12px var(--f-bar), var(--f-sans);
   background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); animation: fy-in .4s var(--t3-ease, ease) both; }
 .fy-tag i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -3938,7 +3975,7 @@ button.t3-tile[aria-expanded="true"] { background: var(--c-card-2); box-shadow: 
 .fy-deck .noticed-line, .fy-deck .band-alarm { margin: 0; padding: 0; background: none; box-shadow: none; border: 0; }
 /* a band that stopped can't wait: in front, and the card goes red while it's on show (it was the red line at the top) */
 .fy-deck:has(> .fy-items > .fy-item[data-current][data-key="band"]) { background: #5c1f1c; box-shadow: inset 0 0 0 2px #ef7d6d; }
-@media (max-width: 359px) { .fy-deck { padding: 10px; } .t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 > .fy, .t3 > .notice-box { padding: 14px; } }
+@media (max-width: 359px) { .fy-deck { padding: 10px; } .t3 .t3-sec, .t3 .t3-sec.yd-col, .t3 .t3-sec.t2-status, .t3 .fy, .t3 .notice-box { padding: 14px; } }
 .fy-deck .t2-body, .fy-deck .bodywatch { padding: 0; background: none; border-radius: 0; }
 .fy-deck .t2-bn { background: var(--c-card); }
 .fy-deck .t3-gap { padding: 0; background: none; box-shadow: none; }

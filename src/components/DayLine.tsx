@@ -24,30 +24,66 @@ import "./DayLine.css";
 
 export const gapSay = (g: Gap | null, of: string) => (!g ? null : g.state === "on" ? `on track with ${of}` : `${g.by} ${g.state} ${g.state === "ahead" ? "of " : ""}${of}`);
 
-/** `children` sit between what to do next and the last 7 days. */
-export function DayLine({ children }: { children?: ReactNode }) {
+/**
+ * One screen (PLAN 265; owner, 26 Dec, picked "One screen, no scrolling"): the score, the day's line, the one thing, `say`
+ * (say it), `tiles` (today's four numbers) and the 7 bars. What doesn't fit is DayMore, under Today's "More for today".
+ */
+/** From here on tomorrow's row is on the first screen, in the note's place. */
+const EVENING = 20 * 60;
+/** The one note on the first screen. Not what the screen already has: the block that's right below it with its Start, the check-in that's a tile. */
+const topNote = (d: DayView) => (d.nowMin >= EVENING ? [] : d.missing.filter((n) => n.id !== "checkin" && (n.id !== "main" || !d.main || focusOf(d)?.id !== d.main.item.id)).slice(0, 1));
+
+export function DayLine({ say, tiles }: { say?: ReactNode; tiles?: ReactNode }) {
   const d = useDay();
   const [why, setWhy] = useState<string | null>(null), [pick, setPick] = useState<"today" | "tomorrow" | null>(null);
   if (!d) return null;
-  const off = !!d.facts.off;
+  const off = !!d.facts.off, top = topNote(d);
   return (
     <section className="dl" aria-label="Your day">
       {off ? <div className="dl-off"><b>Day off</b><p>No score today. Rest counts.</p><button type="button" className="pill-btn" onClick={() => act.markDay(d.day, { off: false })}>Score it after all</button></div>
         : d.waiting ? <div className="dl-top" aria-busy="true"><span className="dl-num wait">–</span><div className="dl-gaps"><b>Reading your day…</b></div></div>
         : <Score d={d} onWhy={() => setWhy(d.day)} />}
-      {!off && !d.waiting && <Notes d={d} />}
+      {!off && !d.waiting && <Notes d={d} list={top} good={!d.missing.length && d.nowMin < EVENING} />}
       {!off && !d.waiting && !d.over && d.facts.sick && <Lighter d={d} />}
-      {/* Say it, high up: the quickest way in, on the first screen (PLAN 264) */}
-      {children}
       {!off && !d.waiting && <Chart d={d} />}
       {!off && <Focus d={d} onPick={() => setPick("today")} />}
-      {!off && <Next d={d} />}
+      {say}
+      {tiles}
       <Tomorrow d={d} onPick={() => setPick("tomorrow")} />
       <Week d={d} onDay={setWhy} />
       {why && <WhySheet d={d} day={why} onClose={() => setWhy(null)} />}
       {pick && <MainSheet d={d} when={pick} onClose={() => setPick(null)} />}
     </section>
   );
+}
+
+/** The rest of the day's own things, under "More for today": the other notes, what follows, a sick day or a day off. */
+export function DayMore() {
+  const d = useDay();
+  if (!d) return null;
+  const off = !!d.facts.off;
+  return (
+    <div className="dl dl-more">
+      {!off && !d.waiting && d.missing.length > 0 && <Notes d={d} list={d.missing.filter((n) => !topNote(d).includes(n))} good />}
+      {!off && <Next d={d} />}
+      <div className="card dl-kind"><h2>What kind of day?</h2>
+        <span><button type="button" className="chip" aria-pressed={!!d.facts.sick} onClick={() => act.markDay(d.day, { sick: !d.facts.sick })}>Sick</button>
+          <button type="button" className="chip" aria-pressed={off} onClick={() => act.markDay(d.day, { off: !d.facts.off })}>Day off</button></span></div>
+    </div>
+  );
+}
+
+/** Where the thing in the card takes the day: the score with it done, and how far over the line that is by then. */
+function goalOf(d: DayView) {
+  const next = focusOf(d), best = d.facts.items.find((i) => i.id === next?.id && !i.free && i.doneAt == null);
+  if (!best || !next || !d.mark) return null;
+  const gain = gainOf(d.facts, best.id, d.nowMin), left = Math.max(10, best.min - (best.spans ?? []).reduce((a, [f, t]) => a + t - f, 0)), at = d.nowMin + left;
+  if (gain < 2 || at > d.end) return null;
+  const line = d.planLine.length ? d.planLine : d.usualLine, i = line.findIndex(([m]) => m >= at);
+  const [b, a] = [line[i], line[i - 1]], by = !b ? line.at(-1)?.[1] : !a ? b[1] : a[1] + ((b[1] - a[1]) * (at - a[0])) / Math.max(1, b[0] - a[0]);
+  const raw = d.mark.raw + gain, name = next.title.length <= 22 ? next.title : d.main?.item.id === next.id ? "Your main thing" : "The next block";
+  const over = by == null ? 0 : Math.round(raw - by);
+  return { title: next.title, at, raw, score: d.mark.score + gain, say: over >= 1 ? `${name} puts you ${over} ahead` : `${name} takes you to ${d.mark.score + gain}` };
 }
 
 /** The number, and quietly what it just gained: a tick on the plan pays at once. */
@@ -64,14 +100,15 @@ function Score({ d, onWhy }: { d: DayView; onWhy: () => void }) {
     return () => clearTimeout(t);
   }, [score, d.day, d.source, d.status]);
   const usual = gapSay(d.usualGap, "your usual"), plan = gapSay(d.planGap, "your plan"), sick = !!d.facts.sick;
-  const both = d.usualGap?.state === "on" && d.planGap?.state === "on";
+  const both = d.usualGap?.state === "on" && d.planGap?.state === "on", goal = sick || d.facts.off ? null : goalOf(d);
+  const other = both ? "with your plan and your usual" : usual && plan ? usual : "";
   return (
     <button type="button" className="dl-top" onClick={onWhy} aria-label={`Day score ${score} of 100. ${sick ? "Sick day" : [plan, usual].filter(Boolean).join(", ")}. See why`}>
       <span className="dl-num">{score}{plus > 0 && <em aria-hidden="true">+{plus}</em>}</span>
       <span className="dl-gaps">
         <b data-state={d.gap?.state}>{sick ? "Sick day, take it easy" : both ? "on track" : plan ?? usual ?? "so far today"}</b>
-        {usual && plan && <span>{both ? "with your plan and your usual" : usual}</span>}
-        <small>of 100, see why ›</small>
+        {goal ? <span>{goal.say}</span> : other && <span>{other}</span>}
+        <small>{goal && other ? other : "of 100"}, see why ›</small>
       </span>
     </button>
   );
@@ -81,21 +118,22 @@ function doNote(n: DayNote) {
   if (n.act === "food") return go("log", "food");
   if (n.act === "plan") return go("plan");
   if (n.act === "stack") return openCard("stack");
-  document.getElementById(n.act === "checkin" ? "feel" : "dl-focus")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (n.act === "checkin") return openCard("feel");
+  document.getElementById("dl-focus")?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
-function Notes({ d }: { d: DayView }) {
-  if (!d.missing.length && !d.good) return null;
+function Notes({ d, list, good }: { d: DayView; list: DayNote[]; good: boolean }) {
+  if (!list.length && !(good && d.good)) return null;
   return (
     <ul className="dl-notes" aria-label="Notes on today">
-      {d.missing.map((n) => (
+      {list.map((n) => (
         <li key={n.id}>{n.act ? <button type="button" onClick={() => doNote(n)}>{n.text}, <b>{n.fix}</b></button> : <span>{n.text}, <b>{n.fix}</b></span>}</li>
       ))}
-      {d.good && <li className="good"><span>{d.good.text}</span></li>}
+      {good && d.good && <li className="good"><span>{d.good.text}</span></li>}
     </ul>
   );
 }
 
-const BASE = 172, UP = 1.45;
+const BASE = 96, FOOT = 115;
 type Spot = { x: number; y: number };
 function Chart({ d }: { d: DayView }) {
   // drawn at its real width, so the type stays the same size on a phone and a laptop
@@ -106,30 +144,23 @@ function Chart({ d }: { d: DayView }) {
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  const x = (m: number) => ((m - d.wake) / Math.max(1, d.end - d.wake)) * W, y = (v: number) => BASE - v * UP;
+  const x = (m: number) => ((m - d.wake) / Math.max(1, d.end - d.wake)) * W, up = d.nowMin >= EVENING ? 0.6 : 0.76, y = (v: number) => BASE - v * up;
   const path = (p: Pt[]) => p.map(([m, v], i) => `${i ? "L" : "M"}${x(m).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   if (!d.mark || d.score.length === 0) return null;
   const line = d.planLine.length ? d.planLine : d.usualLine, what = d.planLine.length ? "your plan" : "your usual";
   const nx = x(d.nowMin), ny = y(d.mark.raw);
   // where the thing in the card below takes it
-  const next = focusOf(d), best = d.facts.items.find((i) => i.id === next?.id && !i.free && i.doneAt == null), gain = best ? gainOf(d.facts, best.id, d.nowMin) : 0;
-  const left = best ? Math.max(10, best.min - (best.spans ?? []).reduce((a, [f, t]) => a + t - f, 0)) : 0;
-  const goal = gain >= 2 && best && d.nowMin + left <= d.end ? { x: Math.min(W - 7, Math.max(nx + 16, x(d.nowMin + left))), y: y(d.mark.raw + gain), score: d.mark.score + gain } : null;
-  const label = goal ? `${goal.score} when it's done` : "";
-  // the goal's label goes where the usual line isn't: over the ring, beside it, or under it
-  const half = label.length * 3.3, mid = goal ? Math.min(W - half, Math.max(half, goal.x)) : 0;
-  const spots = goal ? [{ x: mid, y: goal.y - 14 }, { x: goal.x + 13 + half, y: goal.y + 5 }, { x: Math.max(mid, goal.x + half - 6), y: goal.y + 24 }].filter((p) => p.x + half <= W + 1 && p.y < BASE - 4) : [];
+  const g = goalOf(d), goal = g ? { x: Math.min(W - 7, Math.max(nx + 16, x(g.at))), y: y(g.raw) } : null;
   const over = (p: Spot, h: number) => [...line, ...d.score].some(([m, v]) => Math.abs(x(m) - p.x) < h + 4 && y(v) > p.y - 15 && y(v) < p.y + 6);
-  const at = spots.find((p) => !over(p, half)) ?? spots[0] ?? null;
   const ey = line.length ? y(line.at(-1)![1]) : 0;
   // the line's own name, clear of the goal and of both lines
   const own = [ey - 10, ey + 20, ey - 28, ey + 34].map((y0) => ({ x: W - 34, y: y0 }));
-  const ly2 = (own.find((p) => !over(p, 34) && !(at && at.x + half > W - 76 && Math.abs(p.y - at.y) < 17) && !(goal && goal.x > W - 82 && Math.abs(p.y - 5 - goal.y) < 16)) ?? own[0]).y;
+  const ly = (own.find((p) => p.y < BASE - 4 && !over(p, 34) && !(goal && goal.x > W - 82 && Math.abs(p.y - 5 - goal.y) < 16)) ?? own[0]).y;
   // no empty sky over a low day
-  const top = Math.max(0, Math.floor(Math.min(ny - 14, goal ? goal.y - 32 : 999, at ? at.y - 18 : 999, line.length ? Math.min(ey, ly2) - 16 : 999, 50)));
+  const top = Math.max(0, Math.floor(Math.min(ny - 12, goal ? goal.y - 10 : 999, line.length ? Math.min(ey, ly) - 14 : 999, 34)));
   return (
     <div className="card dl-chart" ref={box}>
-      <svg viewBox={`0 ${top} ${W} ${200 - top}`} role="img" aria-label={`Your day so far: ${d.mark.score} now${d.usual != null ? `, usually ${Math.round(d.usual)} by now` : ""}${d.plan != null ? `, ${Math.round(d.plan)} on your plan` : ""}${goal ? `, ${goal.score} with ${next?.title} done` : ""}`}>
+      <svg viewBox={`0 ${top} ${W} ${FOOT + 5 - top}`} role="img" aria-label={`Your day so far: ${d.mark.score} now${d.usual != null ? `, usually ${Math.round(d.usual)} by now` : ""}${d.plan != null ? `, ${Math.round(d.plan)} on your plan` : ""}${g ? `, ${g.score} with ${g.title} done` : ""}`}>
         <path d={`M0 ${BASE}H${W}`} className="ax" />
         <path d={`${path(d.score)} L${nx.toFixed(1)} ${BASE} L${x(d.score[0][0]).toFixed(1)} ${BASE}Z`} className="fill" />
         {line.length > 1 && <path d={path(line)} className="usual" />}
@@ -137,11 +168,10 @@ function Chart({ d }: { d: DayView }) {
         <path d={path(d.score)} className="me" />
         {goal && <circle cx={goal.x} cy={goal.y} r="6" className="ring" />}
         <circle cx={nx} cy={ny} r="7" className="dot" />
-        {at && <text x={at.x} y={at.y} textAnchor="middle" className="t-me">{label}</text>}
-        {line.length > 1 && <text x={W} y={ly2} textAnchor="end">{what}</text>}
-        {nx > 52 && <text x="0" y="194">{hm(d.wake)}</text>}
-        <text x={Math.min(W - 14, Math.max(14, nx))} y="194" textAnchor="middle" className="t-now">now</text>
-        {nx < W - 58 && <text x={W} y="194" textAnchor="end">{hm(d.end)}</text>}
+        {line.length > 1 && <text x={W} y={ly} textAnchor="end">{what}</text>}
+        {nx > 52 && <text x="0" y={FOOT}>{hm(d.wake)}</text>}
+        <text x={Math.min(W - 14, Math.max(14, nx))} y={FOOT} textAnchor="middle" className="t-now">now</text>
+        {nx < W - 58 && <text x={W} y={FOOT} textAnchor="end">{hm(d.end)}</text>}
       </svg>
     </div>
   );
@@ -172,32 +202,27 @@ const focusOf = (d: DayView): TempoItem | null => {
 function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
   const { busy, err, run } = useRun(), it = focusOf(d);
   if (!d.linked) return d.status === "off"
-    ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><div className="dl-btns"><button type="button" className="dl-go" onClick={() => go("settings")}>Open Settings</button></div></div>
+    ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><button type="button" className="dl-go" onClick={() => go("settings")}>Open Settings</button></div>
     : d.status === "error" ? <p className="dl-quiet">Your plan didn't load, so the score leaves it out for now.</p> : null;
   if (!it && d.over) return <p className="dl-quiet">That's the day. Sleep is the next thing that counts.</p>;
   if (!it) return (
     <div className="card dl-focus" id="dl-focus"><h2>{d.items.some((i) => i.state === "done") ? "Nothing left on the plan" : "Nothing planned yet"}</h2>
       <p>{d.items.some((i) => i.state === "done") ? "Rest, or add one more." : "One real thing is enough to start."}</p>
-      <div className="dl-btns"><button type="button" className="dl-go" onClick={() => go("plan")}>Open Plan</button></div></div>
+      <button type="button" className="dl-go" onClick={() => go("plan")}>Open Plan</button></div>
   );
   const isMain = d.main?.item.id === it.id, on = it.state === "running";
   const due = isMain && d.due != null ? `due ${hm(d.due)}` : "", late = isMain && d.due != null && d.nowMin > d.due;
   const tm = on ? timerOf(it, d.intervals, Date.now(), !!it.openEnded) : null;
   const sub = on ? ["On now", tm ? (tm.left >= 0 ? `${short(tm.left)} left` : `${short(-tm.left)} over`) : "", due]
-    : [isMain ? "Main thing" : "Next", short(it.dur), it.start != null && !due ? `${it.start < d.nowMin - 5 ? "was at" : "at"} ${hm(it.start)}` : "", due];
+    : [isMain ? (d.main!.starred ? "Main thing" : "") : "Next", short(it.dur), it.start != null && !due ? `${it.start < d.nowMin - 5 ? "was at" : "at"} ${hm(it.start)}` : "", due];
   return (
     <div className="card dl-focus" id="dl-focus" data-on={on || undefined}>
       <h2>{it.title}</h2>
-      <p data-late={late || undefined}>{sub.filter(Boolean).join(", ")}</p>
+      <p data-late={late || undefined}>{sub.filter(Boolean).join(", ")}{!on && <> <button type="button" className="dl-swap" onClick={d.main && !isMain ? () => go("plan") : onPick}>
+        {isMain ? (d.main!.starred ? "Change" : "Pick another") : !d.main ? "Pick main thing" : "Open Plan"}</button></>}</p>
       {tm && <span className="dl-track" aria-hidden="true"><i style={{ width: `${tm.pct * 100}%` }} /></span>}
-      <div className="dl-btns">
-        {on ? <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => finishNow(it))}>Done</button>
-          : <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => startBlock(it))}>Start</button>}
-        {isMain && !on ? <button type="button" className="dl-alt" onClick={onPick}>{d.main!.starred ? "Change" : "Pick another"}</button>
-          : !d.main ? <button type="button" className="dl-alt" onClick={onPick}>Pick main thing</button>
-          : <button type="button" className="dl-alt" onClick={() => go("plan")}>Open Plan</button>}
-      </div>
-      {isMain && !d.main!.starred && !on && <small>Your longest work block today, until you pick one.</small>}
+      {on ? <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => finishNow(it))}>Done</button>
+        : <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => startBlock(it))}>Start</button>}
       {err && <small role="status">{err}</small>}
     </div>
   );
@@ -231,14 +256,13 @@ function Next({ d }: { d: DayView }) {
 
 /** From 20:00: tomorrow's one thing, picked the night before. */
 function Tomorrow({ d, onPick }: { d: DayView; onPick: () => void }) {
-  if (!d.linked || d.nowMin < 20 * 60) return null;
+  if (!d.linked || d.nowMin < EVENING) return null;
   const t = d.tomorrow, m = t.main?.starred ? t.main.item : null;
   return (
-    <div className="card dl-tm">
-      <span><b>{m ? m.title : t.items.length ? "Pick tomorrow's main thing" : "Tomorrow is still empty"}</b>
-        <small>{m ? `Tomorrow's main thing${t.due != null ? `, due ${hm(t.due)}` : ""}` : t.items.length ? "Wake up knowing what matters." : "Plan it now, follow it tomorrow."}</small></span>
-      <button type="button" className="dl-alt" onClick={t.items.length ? onPick : () => go("plan")}>{m ? "Change" : t.items.length ? "Pick" : "Plan it"}</button>
-    </div>
+    <button type="button" className="card dl-tm" onClick={t.items.length ? onPick : () => go("plan")}>
+      <span>{m ? <><small>Tomorrow </small>{m.title}</> : t.items.length ? "Pick tomorrow's main thing" : "Tomorrow is still empty"}</span>
+      <b>{m ? `${t.due != null ? `due ${hm(t.due)}, ` : ""}change` : t.items.length ? "Pick" : "Plan it"} ›</b>
+    </button>
   );
 }
 
@@ -246,16 +270,13 @@ const dayName = (day: string, today: string) => (day === today ? "Today" : daySh
 const barSay = (b: WeekBar, today: string) => `${dayName(b.day, today)}: ${b.state === "score" ? `${b.score} out of 100` : b.state === "off" ? "day off" : "not opened"}`;
 function Week({ d, onDay }: { d: DayView; onDay: (day: string) => void }) {
   return (
-    <div className="card dl-week">
-      <div className="dl-week-head"><h2>Last 7 days</h2>
-        <span><button type="button" className="chip" aria-pressed={!!d.facts.sick} onClick={() => act.markDay(d.day, { sick: !d.facts.sick })}>Sick</button>
-          <button type="button" className="chip" aria-pressed={!!d.facts.off} onClick={() => act.markDay(d.day, { off: !d.facts.off })}>Day off</button></span></div>
+    <div className="card dl-week" role="group" aria-label="Last 7 days">
       <div className="dl-bars">
         {d.bars.map((b) => {
           const st = b.state === "blank" && !d.ready ? "wait" : b.state, today = b.day === d.day;
           return (
             <button type="button" key={b.day} data-state={st} data-today={today || undefined} aria-label={st === "wait" ? `${dayName(b.day, d.day)}: ${d.status === "error" ? "not loaded" : "loading"}` : barSay(b, d.day)} onClick={() => onDay(b.day)}>
-              <span className="col">{b.score != null && <b>{b.score}</b>}{st === "off" && <em>off</em>}<i style={b.score != null ? { height: Math.max(4, b.score * 0.78) } : undefined} /></span>
+              <span className="col">{b.score != null && <b>{b.score}</b>}{st === "off" && <em>off</em>}<i style={b.score != null ? { height: Math.max(4, b.score * 0.32) } : undefined} /></span>
               <small>{dayName(b.day, d.day)}</small>
             </button>
           );

@@ -9,7 +9,7 @@
  * card reads which ones rendered, so no ask's rules are copied here.
  */
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export type Ask = { key: string; name: string; node: ReactNode; /** a read: "Got it" puts it away for today */ read?: boolean;
   /** a read that's had its time goes to "Done today" by itself (reform T3: the morning read at noon) */ away?: boolean;
@@ -54,7 +54,8 @@ const save = (d: Day) => { try { localStorage.setItem(KEY, JSON.stringify(d)); }
 /** An ask has something when its component drew something with words in it (a wrapper with nothing inside doesn't count). */
 const drawn = (x: HTMLElement) => x.childElementCount > 0 && (x.textContent ?? "").trim().length > 0;
 
-export function ForYou({ asks, day }: { asks: Ask[]; day: string }) {
+/** `onLeft`: how many still wait (Today's "More for today" says it). One that can't wait shows even while that's closed. */
+export function ForYou({ asks, day, onLeft }: { asks: Ask[]; day: string; onLeft?: (n: number) => void }) {
   const [state, setState] = useState<Day>(() => load(day));
   const st = state.day === day ? state : { day, seen: [], away: [] };
   const box = useRef<HTMLDivElement>(null), dayRef = useRef(day);
@@ -86,6 +87,8 @@ export function ForYou({ asks, day }: { asks: Ask[]; day: string }) {
   const order = asks.map((a) => a.key), after = st.cur ? order.slice(order.indexOf(st.cur) + 1) : [];
   const urgent = asks.find((a) => a.urgent && left.includes(a.key) && a.key !== st.past)?.key;
   const cur = urgent ?? (st.cur && left.includes(st.cur) ? st.cur : (after.find((k) => left.includes(k)) ?? left[0]));
+  const waiting = left.length;
+  useEffect(() => { onLeft?.(waiting); }, [onLeft, waiting]);
   const i = Math.max(0, left.indexOf(cur)), many = left.length > 1;
   const ask = asks.find((a) => a.key === cur), next = many ? asks.find((a) => a.key === left[(i + 1) % left.length]) : undefined;
   const put = (n: Day) => { setState(n); save(n); };
@@ -98,7 +101,7 @@ export function ForYou({ asks, day }: { asks: Ask[]; day: string }) {
   const answered = st.seen.filter((k) => !left.includes(k) && order.includes(k)).length;
   const tag = ask ? tagOf(ask) : null;
   return (
-    <section className="card fy" aria-label="For you" data-n={left.length} data-clear={!left.length || undefined} hidden={!left.length && !reads.length && !answered}>
+    <section className="card fy" aria-label="For you" data-n={left.length} data-urgent={urgent ? "" : undefined} data-clear={!left.length || undefined} hidden={!left.length && !reads.length && !answered}>
       {cur ? <div className="fy-top">
         <span className="fy-k">For you <span>· {i + 1} of {left.length}</span></span>
         <span className="fy-dots" aria-hidden="true">{Array.from({ length: Math.min(answered, 4) }, (_, n) => <i key={`d${n}`} data-done />)}{left.slice(0, 8).map((k, n) => <i key={k} data-on={n === i || undefined} />)}</span>

@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
   for (const t of times.split(',')) for (const w of widths.split(',').map(Number)) {
     // past midnight is still the evening before
     const now = new Date(`${DAYISO}T${t}:00`).getTime() + (t < '04:00' ? 86_400_000 : 0);
-    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, deviceScaleFactor: 1, isMobile: w < 500, hasTouch: w < 500 });
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 844 : 900 }, deviceScaleFactor: 1, isMobile: w < 500, hasTouch: w < 500, more: process.env.MORE || 'closed' });
     await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
     await ctx.route('**/api/ai**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"the AI is off in review shots"}' }));
     const pg = await ctx.newPage(), errs = [];
@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
     await pg.clock.install({ time: now });
     await pg.goto(APP);
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
-    await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
+    await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('nav.tabs');
     await pg.goto(APP + '#dev'); await pg.getByRole('button', { name: '60 days of sample' }).click(); await pg.waitForTimeout(400);
     const s = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}'));
     await routeBand(ctx, sampleBand(s.entries || [], s.workouts || [], now), now);
@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
       const n = Math.ceil(h / 800);
       for (let k = 0; k < n; k++) { await pg.evaluate((y) => window.scrollTo(0, y), k * 800); await pg.waitForTimeout(120); await pg.screenshot({ path: `${OUT}${tag}-${k}.png` }); }
       fs.writeFileSync(`${OUT}${tag}.txt`, await pg.locator('main').innerText().catch(() => ''));
+      if (await pg.getByText("This page didn't load.").count()) errs.push(`${route} crashed`);
       console.log(`${tag}: ${h} px, ${n} shots${errs.length ? `, errors: ${JSON.stringify(errs)}` : ''}`);
     }
     await ctx.close();

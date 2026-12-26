@@ -18,6 +18,7 @@ import { sleepScore } from "../lib/sleepscore";
 import { act, useStore } from "../lib/store";
 import { addDays, clock, dayLabel, localDay } from "../lib/time";
 import { nextTemplate, type LoggedSet } from "../lib/training";
+import { openCard } from "../lib/nav";
 import { targetsFor } from "../lib/workouthome";
 import type { EntryOf } from "../lib/types";
 
@@ -80,7 +81,7 @@ export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet,
               {r.many && <button type="button" className="pill-btn" disabled={done} onClick={() => stack?.onPick()}>Pick…</button>}</span></div>); })()}
         {feel && !feelDue ? <div className="brief-row done" data-row="feel"><div><b>How do you feel?</b><span>✓ Checked in {lastFeel ? clock(lastFeel) : ""}</span></div></div>
           : feel && <div className="brief-row" data-row="feel"><div><b>How do you feel?</b><span>{lastFeel ? `last ${localDay(lastFeel) === today ? clock(lastFeel) : localDay(lastFeel) === addDays(today, -1) ? `yesterday ${clock(lastFeel)}` : dayLabel(lastFeel)}` : "not yet"}</span></div>
-          <button type="button" className="pill-btn" onClick={() => document.getElementById("feel")?.scrollIntoView({ block: "center", behavior: "smooth" })}>Check in</button></div>}
+          <button type="button" className="pill-btn" onClick={() => openCard("feel")}>Check in</button></div>}
         {next && <div className="brief-row" data-row="workout"><div><b>{next.name}</b><span>{first ? `${first.name} ${first.kg} × ${first.reps}${first.change ? ` (${first.change})` : ""}` : `${next.exercises.length} exercises`}{next.cardio ? ` · then ${next.cardio}` : ""}</span></div>
           <button type="button" className="pill-btn" onClick={() => { act.startWorkout(next.name); location.hash = "#workout"; }}>Start</button></div>}
       </div>}

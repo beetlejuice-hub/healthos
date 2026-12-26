@@ -18,7 +18,7 @@ const { chromium, APP, OUT, handle, openFindings } = require('./harness.cjs');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.evaluate(() => localStorage.setItem('healthos.ui.tmore', '1')); await pg.reload(); await pg.waitForSelector('nav.tabs'); // Today's \"More about today\", open
     if (name === 'phone') {
-      await pg.goto(APP + '#insights'); await pg.waitForTimeout(300);
+      await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(300);
       check('new account: no Noticed line', await nline().count() === 0);
       await pg.goto(APP + '#settings'); await pg.getByRole('button', { name: /Load sample/ }).click(); await pg.waitForTimeout(300);
