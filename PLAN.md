@@ -5062,7 +5062,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      10-minute version of the next task) · 2-minute night planning · "Save my day" · a weekly personal brand goal · easy return
      after days away · real task lengths · Sunday look back · evening wind-down · Insights down to 3 things · a shorter Today ·
      sick mode shrinks the plan too.
-265. [ ] **A whole day used like a person would** (owner, 25 Dec: "look at the app overall, simulate using it as a normal person
+265. [x] **A whole day used like a person would** (owner, 25 Dec: "look at the app overall, simulate using it as a normal person
      would"). Fake data, 390 px + one look at 1280, AI off, build eb0d83b. His pick (25 Dec): "All three, in that order, shipping each one when
      its checks pass": 1 plan and honesty (A, B), 2 typing and tomorrow (C), 3 shorter screens (D). 26 Dec, on top: "also check how the
      calendar, and everything works and offer a redesign if u think its bad".
