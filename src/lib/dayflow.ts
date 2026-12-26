@@ -10,6 +10,7 @@
 import { AIR_MIN } from "./reflow/cascade";
 import { planEdit } from "./reflow/rehome";
 import type { Item } from "./reflow/types";
+import { isFree } from "./dayfacts";
 import type { TempoItem } from "./tempoday";
 
 export type Reflow = {
@@ -22,13 +23,17 @@ export type Reflow = {
   off: string[];
 };
 
+/** What loses its time first when the day runs out of room (1 stays longest): habits, meals and breaks before tasks, tasks
+ *  before work. His own priority wins (PLAN 265: a late start dropped the client edit and kept the walk). */
+export const worthOf = (i: TempoItem): 1 | 2 | 3 => i.priority ?? (isFree(i) || i.recurrenceId ? 3 : i.category === "work" ? 1 : 2);
+
 /** HealthOS's view of a Tempo block → the engine's Item. */
 export function toItem(i: TempoItem, day: string): Item {
   return {
     id: i.id, day, title: i.title, category: i.category, kind: i.kind, locked: !!i.locked,
     planStart: i.planStart ?? i.start, planDur: i.planDur ?? i.dur, start: i.start, dur: i.dur,
     actualStart: i.actualStart ?? null, actualEnd: i.actualEnd ?? null, state: i.state,
-    estimateMin: null, priority: i.priority ?? 2, dueDate: i.dueDate ?? null, dueTimeMin: i.dueTimeMin ?? null, notes: i.notes ?? null,
+    estimateMin: null, priority: worthOf(i), dueDate: i.dueDate ?? null, dueTimeMin: i.dueTimeMin ?? null, notes: i.notes ?? null,
     recurrenceId: i.recurrenceId ?? null, pomodoro: null, sort: i.start ?? 0, windowStart: i.windowStart ?? null, windowEnd: i.windowEnd ?? null,
     budgetMin: null, parentId: i.parentId ?? null, openEnded: i.openEnded, alongside: i.alongside,
   };

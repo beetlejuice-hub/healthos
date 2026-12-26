@@ -20,13 +20,13 @@ import { TempoHabits } from "../components/TempoHabits";
 import { useNow } from "./Today";
 import { habitCount, hoursOf, layOut, minAt, PX, short, trayAhead, trayOf, type Tray } from "../lib/blocks";
 import { addPast, backNow, breakNow, finishNow, logDoing, startBlock } from "../lib/dayactions";
-import { isFree, mainOf } from "../lib/dayfacts";
+import { isFree, isScroll, mainOf } from "../lib/dayfacts";
 import { catOf } from "../lib/dayline";
 import { colorOf } from "../lib/dial";
 import { apply, canMove, dropAt, fitRest, isMissed, nudge, placeOn, pushRest, sayPushed, swap, undoOf, type Change, type Day } from "../lib/planmoves";
 import { act, clearUndo, offerUndo, useStore } from "../lib/store";
 import { oneThing, type OneThing } from "../lib/startnext";
-import { nextGap, onBreak, timerOf } from "../lib/tasklog";
+import { isUnplanned, nextGap, onBreak, timerOf } from "../lib/tasklog";
 import { loadDayPlan, loadHabits, tempoArrange, tempoNoTime, tempoPlan, tempoSteps, tempoUnplan, useTempoDay, type TempoCat } from "../lib/tempo-client";
 import type { Rec, TempoSettings } from "../lib/tempohabits";
 import { hm, type TempoItem } from "../lib/tempoday";
@@ -90,7 +90,7 @@ export function PlanScreen() {
 
   // every move by hand: on screen at once, written, and offered back
   const frame = useMemo<Day>(() => ({ day: view, nowMin: isToday ? nowMin : null, dayStartMin: cfg?.dayStartMin ?? 7 * 60, planEndMin: cfg?.planEndMin ?? 22 * 60 }), [view, isToday, nowMin, cfg]);
-  const doing = (c: Change | null, what: string, extra?: TempoItem) => {
+  const doing = (c: Change | null, what: string, extra?: TempoItem, every = false) => {
     if (!c || !items) return;
     const was = items, base = extra && !items.some((i) => i.id === extra.id) ? [...items, extra] : items, next = apply(base, c), back = undoOf(base, c);
     const put = (x: Change, list: TempoItem[]) => { if (!isToday) { changed.current++; setGot({ day: view, items: list }); } return run(wrap(() => tempoArrange(x))); };
@@ -99,7 +99,7 @@ export function PlanScreen() {
     const dueTo = to && mark?.main && due === end && n?.start != null ? Math.min(23 * 60 + 59, n.start + n.dur) : null;
     if (dueTo != null) act.markDay(view, { main: { ...mark!.main!, due: dueTo } });
     const undoMark = () => { if (dueTo != null) act.markDay(view, { main: mark!.main }); };
-    const pushed = sayPushed(c);
+    const pushed = sayPushed(c, every);
     offerUndo([], pushed ? `${what} · ${pushed}` : what, undefined, () => { undoMark(); void put(back, was); });
     void put(c, next).then((e) => { if (e) { undoMark(); clearUndo(); if (!isToday) setGot({ day: view, items: was }); } });
   };
@@ -155,7 +155,7 @@ export function PlanScreen() {
       {slipped && (later || missed.length > 0) && <section className="bp-late" aria-label="Running late">
         <span>Running late?</span>
         {later && [15, 30].map((n) => <button key={n} type="button" className="pill-btn" aria-label={`Everything after this ${n} min later`} onClick={() => doing(pushRest(t.items, n, frame), `The rest ${n} min later`)}>+{n} min</button>)}
-        {missed.length > 0 && <button type="button" className="pill-btn" onClick={() => { const c = fitRest(t.items, frame, main?.item.id); doing(c && { ...c, moved: c.moved.length > 1 ? [] : c.moved }, c && c.moved.length > 1 ? `${c.moved.length} back on the day` : "Fitted in"); }}>{missed.length === 1 ? `Fit ${missed[0].title} in` : `Fit the ${missed.length} missed in`}</button>}
+        {missed.length > 0 && <button type="button" className="pill-btn" onClick={() => { const c = fitRest(t.items, frame, main?.item.id); doing(c, c?.moved.length ? "Back on the day" : "Nothing fits today", undefined, true); }}>{missed.length === 1 ? `Fit ${missed[0].title} in` : `Fit the ${missed.length} missed in`}</button>}
       </section>}
 
       {on && view >= today && items != null && <QuickAdd key={view} pool={pool} now={now} today={today} view={view} nextFree={free} busy={busy}
@@ -372,7 +372,7 @@ function Column({ items, isToday, nowMin, cfg, picking, frame, star, onTap, onFr
               onPointerDown={(e) => down(e, i)} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
               onContextMenu={(e) => { if (press.current) e.preventDefault(); }}
               onClick={(e) => { e.stopPropagation(); if (swallow.current) { swallow.current = false; return; } onTap(i.id); }}>
-              <b>{st === "done" ? "✓ " : ""}{star === i.id ? <i className="bp-star" aria-hidden="true">★</i> : null}{i.title}</b>
+              <b>{st === "done" && !(isScroll(i) && isUnplanned(i)) ? "✓ " : ""}{star === i.id ? <i className="bp-star" aria-hidden="true">★</i> : null}{i.title}</b>
               <small>{`${dragging ? "→ " : ""}${hm(i.start!)}–${hm(i.start! + i.dur)}`}{i.notes?.trim() || i.steps?.length ? " · ≡" : ""}</small>
             </button>
           );

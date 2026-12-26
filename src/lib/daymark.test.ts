@@ -28,10 +28,12 @@ describe("markAt: his real days", () => {
 });
 
 describe("markAt: rules", () => {
-  it("wakes up at 15–30, set by sleep; an unknown night is the middle", () => {
+  it("wakes up at 15–30, set by sleep; an unknown night gives nothing and the rest counts for more (PLAN 265)", () => {
     expect(markAt(facts({ sleep: 0 }))!.raw).toBe(15);
     expect(markAt(facts({ sleep: 100 }))!.raw).toBe(30);
-    expect(markAt(facts({ sleep: null }))!.raw).toBe(22.5);
+    expect(markAt(facts({ sleep: null }))!.raw).toBe(15);
+    const all = facts({ sleep: null, items: [item("m", 60, { main: true, doneAt: 1 }), item("a", 600, { doneAt: 1 })], workoutAt: 1, checkins: [1, 2], routineAt: 1 });
+    expect(markAt(all)!.score).toBe(100);
   });
   it("everything done on a perfect night is 100, never more", () => {
     const all = facts({ sleep: 100, items: [item("m", 60, { main: true, doneAt: 1 }), item("a", 600, { doneAt: 1 })], workoutAt: 1, checkins: [1, 2, 3, 4], routineAt: 1 });
@@ -43,6 +45,10 @@ describe("markAt: rules", () => {
   it("sick or no band: moving is left out and the rest still reaches 100", () => {
     const f = { sleep: 100, items: [item("m", 60, { main: true, doneAt: 1 }), item("a", 600, { doneAt: 1 })], checkins: [1, 2], routineAt: 1 };
     for (const o of [{ sick: true }, { steps: null }]) { const m = markAt(facts({ ...f, ...o }))!; expect(m.score).toBe(100); expect(m.left).toEqual(["move"]); }
+  });
+  it("a sick day asks for a quarter of the plan, an hour at least (PLAN 265)", () => {
+    expect(planTarget(facts({ sick: true, items: [item("a", 30)] }))).toBe(60);
+    expect(planTarget(facts({ sick: true, items: [item("a", 400)] }))).toBe(100);
   });
   it("a missing log costs nothing: only a slip he logged takes points", () => {
     expect(markAt(facts())!.parts.some((p) => p.got < 0)).toBe(false);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TempoInterval, TempoItem } from "./tempoday";
-import { actionsFor, breakMin, nextGap, onBreak, ordinal, runsOf, splitPartial, timerOf, workedMin } from "./tasklog";
+import { actionsFor, isPaused, switchAway, breakMin, nextGap, onBreak, ordinal, runsOf, splitPartial, timerOf, workedMin } from "./tasklog";
 
 const T = (hm: string) => new Date(`2026-12-02T${hm}:00`).getTime();
 const iso = (hm: string) => new Date(T(hm)).toISOString();
@@ -51,5 +51,22 @@ describe("task tracking, Tempo's arithmetic", () => {
     expect(actionsFor("running", true)[0]).toBe("back");
     expect(actionsFor("done")).toEqual(expect.arrayContaining(["continue", "fix", "reopen"]));
     expect(actionsFor("skipped")).toContain("unskip");
+  });
+});
+
+describe("switching away from a task (PLAN 265)", () => {
+  const on = (x: Partial<TempoItem> = {}) => item("a", { state: "running", planStart: 540, planDur: 120, dur: 120, actualStart: iso("09:00"), ...x });
+  it("a real part left: paused, the rest kept in fives", () => {
+    expect(switchAway(on(), 35)).toEqual({ how: "pause", worked: 35, left: 85 });
+    expect(switchAway(on(), 33).left).toBe(90);
+  });
+  it("just begun: as if it never started", () => expect(switchAway(on(), 1)).toEqual({ how: "back", worked: 1, left: 120 }));
+  it("nearly finished, or over: done", () => { expect(switchAway(on(), 111).how).toBe("done"); expect(switchAway(on(), 97).how).toBe("done"); expect(switchAway(on(), 140).how).toBe("done"); });
+  it("fixed, free or never planned: done", () => { expect(switchAway(on({ locked: true }), 35).how).toBe("done"); expect(switchAway(on(), 35, true).how).toBe("done"); expect(switchAway(on({ planStart: null }), 35).how).toBe("done"); });
+  it("a short timer on a long task: what's left is measured against the task", () => expect(switchAway(on({ dur: 25 }), 25)).toMatchObject({ how: "pause", left: 95 }));
+  it("a paused piece is known by its whole length; finishing early isn't a pause", () => {
+    expect(isPaused(on({ state: "done", dur: 35, planDur: 35, est: 120 }))).toBe(true);
+    expect(isPaused(on({ state: "done", dur: 35, est: 120 }))).toBe(false);
+    expect(isPaused(on({ state: "done", dur: 35, planDur: 35 }))).toBe(false);
   });
 });

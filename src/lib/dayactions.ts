@@ -7,23 +7,32 @@
 import { act, getState, offerUndo } from "./store";
 import { errText } from "./errtext";
 import { openDoing } from "./dayline";
-import { tempoArrange, tempoDelete, tempoNow, tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
-import type { TempoItem } from "./tempoday";
+import { tempoArrange, frameOf, tempoDelete, tempoResume, type Switched, tempoNow, tempoAddDone, tempoBack, tempoBreak, tempoConnected, tempoContinue, tempoDone, tempoEarlier, tempoFixTimes, tempoLog, tempoPlace, tempoPlan, tempoReopen, tempoStart, tempoStartFor, tempoUnstart } from "./tempo-client";
+import { hm, type TempoItem } from "./tempoday";
+import { localDay } from "./time";
 import { lineUpSlots } from "./daycal";
-import { movedBy, sayPushed } from "./planmoves";
+import { comeBack, lighten, movedBy, names, sayPushed, undoOf } from "./planmoves";
+import { mainOf } from "./dayfacts";
+import { saySwitched } from "./switched";
 
-const closeOpen = (at: number) => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); };
+const closeOpen = (at: number): string | null => { const o = openDoing(getState().entries); if (o) act.updateEntry(o.id, { end: at }); return o?.id ?? null; };
 const msg = (e: unknown) => `Saved here — Tempo didn't take it (${errText(e)}).`;
 
 /**
- * A start pushes what it lands on. That used to happen without a word (PLAN 264): now it says what moved, with Undo —
- * the start taken back and the others where they were. Nothing else moved: nothing said.
+ * A start pushes what it lands on, and stops what ran. That used to happen without a word (PLAN 264, 265): now it says
+ * what was left of the one before and what moved, with Undo — the start taken back, the other one running on, the rest
+ * where it was. Nothing else changed: nothing said.
  */
-function sayMoved(before: TempoItem[], id: string, title: string, back: () => Promise<unknown>) {
-  const m = movedBy(before, tempoNow(), id);
-  if (!m) return;
-  offerUndo([], `Started ${title} · ${sayPushed(m.said)}`, undefined, () => {
-    void (async () => { await back(); await tempoArrange({ put: m.back, moved: [], off: [] }); })().catch(() => undefined);
+function sayStarted(before: TempoItem[], id: string, title: string, left: Switched | null, closed: string | null, back: () => Promise<unknown>) {
+  const ran = left?.was.id, mine = new Set([ran, left?.rest]), m = movedBy(before.filter((i) => !mine.has(i.id)), tempoNow(), id);
+  const said = [left && saySwitched(left), m && sayPushed(m.said)].filter(Boolean);
+  if (!said.length) return;
+  offerUndo([], `Started ${title} · ${said.join(" · ")}`, undefined, () => {
+    void (async () => {
+      await back();
+      if (left) { await tempoResume(left); if (closed) act.updateEntry(closed, { end: undefined }); }
+      if (m) await tempoArrange({ put: m.back, moved: [], off: [] });
+    })().catch(() => undefined);
   });
 }
 /** A planned one back where it stood before it was started. */
@@ -36,10 +45,27 @@ const unstart = (item: TempoItem) => async () => {
 /** Start a planned Tempo block now. */
 export async function startBlock(item: TempoItem): Promise<string | null> {
   const at = Date.now();
-  closeOpen(at);
+  const closed = closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
   const before = tempoNow();
-  try { await tempoStart(item, new Date(at)); sayMoved(before, item.id, item.title, unstart(item)); return null; } catch (e) { return msg(e); }
+  try { const left = await tempoStart(item, new Date(at)); sayStarted(before, item.id, item.title, left, closed, unstart(item)); return null; } catch (e) { return msg(e); }
+}
+
+/** What lost its time today gets it back when time comes free, and he's told (PLAN 265). Undo: off again, and it stays off. */
+async function fillFreed(day: string, at: number) {
+  const items = tempoNow(), c = comeBack(items, frameOf(day, new Date(at)), mainOf(items, getState().settings.dayMarks?.[day])?.item.id);
+  if (!c) return;
+  await tempoArrange(c);
+  const one = c.moved.length === 1;
+  offerUndo([], one ? `${c.moved[0].title} is back, at ${hm(c.moved[0].to)}` : `Back on the day: ${sayPushed(c, true)}`, undefined, () => void tempoArrange({ put: c.put.map((p) => ({ id: p.id, start: null, plan: null })), moved: [], off: [] }).catch(() => undefined));
+}
+
+/** A sick day made smaller (PLAN 265): what's heavy off today, the rest of the work tomorrow with no time. Undo puts it all back. */
+export async function lightenToday(day: string): Promise<string | null> {
+  const items = tempoNow(), c = lighten(items, frameOf(day), mainOf(items, getState().settings.dayMarks?.[day])?.item.id);
+  if (!c) return null;
+  const back = undoOf(items, c), said = [c.skipped?.length ? `${names(c.skipped)} left out` : "", c.later?.length ? `${names(c.later)} moved to tomorrow` : ""].filter(Boolean).join(", ");
+  try { await tempoArrange(c); offerUndo([], `Lighter day: ${said}`, undefined, () => void tempoArrange(back).catch(() => undefined)); return null; } catch (e) { return msg(e); }
 }
 
 /** Done with what's running now. */
@@ -47,7 +73,7 @@ export async function finishNow(item?: TempoItem): Promise<string | null> {
   const at = Date.now();
   closeOpen(at);
   if (!item) return null;
-  try { await tempoDone(item, new Date(at)); return null; } catch (e) { return msg(e); }
+  try { await tempoDone(item, new Date(at)); if (item.day == null || item.day === localDay(at)) await fillFreed(localDay(at), at).catch(() => undefined); return null; } catch (e) { return msg(e); }
 }
 
 /** "Now doing": a planned block by its name starts that block; anything else is logged, and goes into Tempo as it runs —
@@ -57,13 +83,13 @@ export async function logDoing(what: string, cat: string, planned: TempoItem[], 
   if (match) return startFor(match, durIn ?? match.dur, openEnded); // no length picked: its own
   const dur = durIn ?? 25;
   const at = Date.now();
-  closeOpen(at);
+  const closed = closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
   if (!tempoConnected()) return null;
   const before = tempoNow();
   try {
-    const id = await tempoLog(what.trim(), cat, new Date(at), dur, openEnded); act.updateEntry(e.id, { tempoId: id });
-    sayMoved(before, id, what.trim(), async () => { act.removeEntry(e.id); await tempoDelete(id); });
+    const { id, left } = await tempoLog(what.trim(), cat, new Date(at), dur, openEnded); act.updateEntry(e.id, { tempoId: id });
+    sayStarted(before, id, what.trim(), left, closed, async () => { act.removeEntry(e.id); await tempoDelete(id); });
     return null;
   } catch (err) { return msg(err); }
 }
@@ -90,17 +116,22 @@ const tryIt = async (f: () => Promise<unknown>) => { try { await f(); return nul
 /** Start a planned block with a timer of `dur` minutes (or open-ended). */
 export async function startFor(item: TempoItem, dur: number | null, openEnded = false): Promise<string | null> {
   const at = Date.now();
-  closeOpen(at);
+  const closed = closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
   const before = tempoNow();
-  return tryIt(async () => { await tempoStartFor(item, dur, openEnded, new Date(at)); sayMoved(before, item.id, item.title, unstart(item)); });
+  return tryIt(async () => { const left = await tempoStartFor(item, dur, openEnded, new Date(at)); sayStarted(before, item.id, item.title, left, closed, unstart(item)); });
 }
 /** A 2nd run of a task, now, for `dur` minutes. */
 export async function continueRun(item: TempoItem, dur: number): Promise<string | null> {
   const at = Date.now();
-  closeOpen(at);
+  const closed = closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: item.title, cat: item.category });
-  try { const id = await tempoContinue(item, dur, new Date(at)); act.updateEntry(e.id, { tempoId: id }); return null; } catch (err) { return msg(err); }
+  const before = tempoNow();
+  try {
+    const { id, left } = await tempoContinue(item, dur, new Date(at)); act.updateEntry(e.id, { tempoId: id });
+    sayStarted(before, id, item.title, left, closed, async () => { act.removeEntry(e.id); await tempoDelete(id); });
+    return null;
+  } catch (err) { return msg(err); }
 }
 /** Line up: start the first now, the rest one after another below it (each placed as Tempo places, what's there moves on). */
 export async function lineUp(order: TempoItem[], nowMin: number): Promise<string | null> {

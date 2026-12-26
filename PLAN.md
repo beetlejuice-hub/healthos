@@ -5062,3 +5062,24 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      10-minute version of the next task) · 2-minute night planning · "Save my day" · a weekly personal brand goal · easy return
      after days away · real task lengths · Sunday look back · evening wind-down · Insights down to 3 things · a shorter Today ·
      sick mode shrinks the plan too.
+265. [ ] **A whole day used like a person would** (owner, 25 Dec: "look at the app overall, simulate using it as a normal person
+     would"). Fake data, 390 px + one look at 1280, AI off, build eb0d83b. His pick (25 Dec): "All three, in that order, shipping each one when
+     its checks pass": 1 plan and honesty (A, B), 2 typing and tomorrow (C), 3 shorter screens (D). 26 Dec, on top: "also check how the
+     calendar, and everything works and offer a redesign if u think its bad".
+   - [x] Part 1, 26 Dec (A, B): starting another task pauses the running one (what was worked is done, the rest gets a new time, Undo) ·
+     what loses its time is named, and comes back when time frees up · "Fit the missed in" puts work first, leaves meals out · the headline
+     says the plan first, on every page · sick day: a smaller day to fill, no comparing, "Lighten today" · scrolling nobody planned counts
+     against the day and gets no tick · a night with no sleep score starts everyone at 15 · messages show up to 5 lines.
+   - A, the plan loses or fakes work: starting another task saves the running one as done (35 min of a 2 h main thing = full
+     points, 85 min gone; `stopRunning` in `tempo-client.ts`) · "Fit the missed in" put Breakfast at 20:15 and left the script and
+     the client edit with no time · a late start drops blocks and only says "2 have no time now", not which.
+   - B, not honest: the headline compares with his usual while he's 36 behind his plan; the bar on other pages never says the plan ·
+     "Sick" only leaves out moving, the headline stays "13 behind your usual" · unplanned scrolling costs nothing · an empty day is 23.
+   - C, typing: Say it has no plan kinds ("move gym to 7pm", "finished the script", "add call mom tomorrow 6pm" become notes); AI off,
+     "smoked a cigarette" is a note, no slip · quick add misses "11-12:30", "wake up 7:30" is a work block, no time = 07:00 ·
+     tomorrow starts blank, no "same as usual" · food logged doesn't tick the Breakfast block.
+   - D, too much: Today 2,860 px, Insights 6,970, Settings 5,560; the plan and the sleep numbers show twice on Today · 21:50 still
+     says "start the next block now" · the past days' meals and routines stay lined up after days away · red 1 on Insights all day.
+   - E, small: "Main thing" beside "Pick today's main thing" · thin overlapping blocks lose their name · "Move or skip" is ten rows ·
+     new account: Plan is one line pointing to Settings.
+   - Good, keep: score + one next thing + Start, Undo everywhere, fast food logging, the see-why sheet, no page errors.

@@ -2,7 +2,8 @@
 // also show prev days (like 7)" and "a note if im behind like what am i missing, what should i do"). A fake Tempo with two
 // weeks behind it, Wed 2 Dec: the score, its gap to the usual and the plan, small notes, the line, the one thing to do next
 // (Start, Done, "+n"), why sheets, day off, sick, the starred main thing, tomorrow's from 20:00, past midnight, no plan
-// linked, a plan that fails. The bar on every other page and the number in the tabs. 390 px and 1280 px.
+// linked, a plan that fails. Switching tasks pauses the one before, fitting in names what it did, freed time brings one back,
+// a sick day is made smaller (PLAN 265). The bar on every other page and the number in the tabs. 390 px and 1280 px.
 const { chromium, APP, OUT } = require('./harness.cjs');
 // scenes run side by side: each gets its own fake account, or one's star shows up in another
 const fresh = () => { delete require.cache[require.resolve('./harness.cjs')]; return require('./harness.cjs').handle; };
@@ -51,11 +52,12 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
       if (u.pathname === '/auth/v1/token') return json(200, { access_token: 'tt', token_type: 'bearer', expires_in: 864000, expires_at: Math.floor(Date.now() / 1000) + 86400 * 400, refresh_token: 'tr', user });
       if (u.pathname === '/auth/v1/user') return json(200, user);
       if (broken) return json(500, { message: 'down' });
-      if (u.pathname === '/rest/v1/rpc/apply_reflow') { (req.postDataJSON().moves || []).forEach((x) => { const i = items.find((y) => y.id === x.id); if (i) i.start_min = x.start; }); return json(200, null); }
+      if (u.pathname === '/rest/v1/rpc/apply_reflow') { const q = req.postDataJSON(), at0 = (id) => items.find((y) => y.id === id) || {}; (q.moves || []).forEach((x) => { at0(x.id).start_min = x.start; }); (q.shrinks || []).forEach((x) => { at0(x.id).dur_min = x.dur; }); (q.unplace || []).forEach((id) => { at0(id).start_min = null; }); return json(200, null); }
       const table = { items, intervals, reminders: [], recurrences: [], recurrence_exceptions: [] }[u.pathname.split('/').pop()];
       if (!table) return json(404, {});
       if (m === 'GET') return json(200, table.filter((x) => match(u, x)));
       if (m === 'PATCH') { const hit = table.filter((x) => match(u, x)); hit.forEach((x) => Object.assign(x, req.postDataJSON())); return json(200, hit); }
+      if (m === 'DELETE') { table.filter((x) => match(u, x)).forEach((x) => table.splice(table.indexOf(x), 1)); return json(200, []); }
       if (m === 'POST') { const add = { id: 'n' + (table.length + 1), ended_at: null, ...req.postDataJSON() }; table.push(add); return json(201, one ? add : [add]); }
       return json(405, {});
     });
@@ -73,7 +75,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
       await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
       if (plan === 'broken') { broken = true; await pg.evaluate(() => Object.keys(localStorage).filter((k) => /tempo/i.test(k) && !/auth|token|sb-/i.test(k)).forEach((k) => localStorage.removeItem(k))); }
     }
-    await pg.goto(APP + '#' + route); await pg.reload(); await pg.waitForSelector(route === 'today' ? '.dl' : '.daybar'); await pg.waitForTimeout(900);
+    await pg.goto(APP + '#' + route); await pg.reload(); await pg.waitForSelector(route === 'today' ? '.dl' : '.daybar'); await pg.waitForFunction(() => !/Reading your day/.test(document.body.innerText), null, { timeout: 15_000 }).catch(() => {}); await pg.waitForTimeout(900);
     return { ctx, pg, items, num: async () => parseInt(await pg.locator('.dl-num').innerText(), 10), txt: async (s) => (await pg.locator(s).first().innerText()).replace(/\s*\n\s*/g, ' | ') };
   }
   const shot = (pg, name, full = true) => pg.screenshot({ path: `${OUT}daymark-${name}.png`, fullPage: full });
@@ -82,7 +84,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
 
   scenes.midday = async () => {
     const { ctx, pg, items, num, txt } = await open(790), s0 = await num();
-    check(`13:10: a score (${s0}) and it's behind the usual (${await txt('.dl-gaps')})`, s0 > 0 && s0 < 60 && /behind your usual/.test(await txt('.dl-gaps')) && /your plan/.test(await txt('.dl-gaps')));
+    check(`13:10: a score (${s0}) and it's behind the plan, said first (${await txt('.dl-gaps')})`, s0 > 0 && s0 < 60 && /^\d+ behind your plan/.test(await txt('.dl-gaps')) && /your usual/.test(await txt('.dl-gaps')));
     check('no "+n" for data that just loaded', await pg.locator('.dl-num em').count() === 0);
     const n = await pg.locator('.dl-notes li').allInnerTexts();
     check(`one or two small notes, each with what to do (${n.join(' / ')})`, n.length >= 1 && n.length <= 3 && /isn't started/.test(n.join()) && /10 minutes on it now counts/.test(n.join()));
@@ -138,6 +140,53 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
     await shot(pg, 'off');
     await pg.getByRole('button', { name: 'Score it after all' }).click(); check('…one tap back', await pg.locator('.dl-num').count() === 1);
     await ctx.close();
+  };
+  // PLAN 265: work isn't lost or faked
+  const said = (pg) => pg.locator('.toast span').innerText().catch(() => 'no toast'), hm = (m) => (m == null ? 'none' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+  const undo = async (pg) => { await pg.locator('.toast').getByRole('button', { name: 'Undo' }).click(); await pg.waitForTimeout(900); };
+  scenes.paused = async () => {
+    const { ctx, pg, items, txt } = await open(600), it = (id) => items.find((x) => x.id === id), rest = () => items.find((x) => x.parent_id === 'edit');
+    await pg.locator('#dl-focus').getByRole('button', { name: 'Start' }).click(); await pg.waitForSelector('#dl-focus[data-on]');
+    await pg.clock.fastForward(35 * 60_000); await pg.waitForTimeout(500);
+    const start = async () => { await pg.locator('.dl-next').getByRole('button', { name: /^Start .*personal brand/ }).click(); await pg.waitForTimeout(1000); };
+    await start();
+    check(`another one started: the first is paused, not done (${await said(pg)})`, /Client edit for the shoe brand paused, 1 h 2\d min left at \d\d:\d\d/.test(await said(pg)) && it('script').state === 'running');
+    check(`…what's left is on the plan, 35 minutes are kept (${it('edit').state} ${it('edit').dur_min} min, rest ${rest() && `${hm(rest().start_min)} ${rest().dur_min} min`})`, it('edit').dur_min >= 35 && it('edit').dur_min < 40 && it('edit').estimate_min === 120 && rest()?.dur_min === 120 - it('edit').dur_min && rest().state === 'planned' && rest().start_min > 635);
+    await pg.locator('.dl-top').click(); await pg.waitForSelector('.sheet.ds');
+    check(`…and the main thing isn't done (${await txt('.ds-why li[data-id=main]')})`, /3[5-9] min in so far/.test(await txt('.ds-why li[data-id=main]')));
+    await shot(pg, 'paused', false); await pg.keyboard.press('Escape');
+    await undo(pg);
+    for (let n = 0; n < 40 && !(it('edit').state === 'running' && it('script').start_min === 780); n++) await pg.waitForTimeout(200); // the writes go one after another
+    check(`Undo: it runs on, no leftover (${it('edit').state} ${it('edit').dur_min} min, script ${it('script').state} ${hm(it('script').start_min)})`, it('edit').state === 'running' && it('edit').dur_min === 120 && !rest() && it('script').state === 'planned' && it('script').start_min === 780);
+    await ctx.close();
+  };
+  scenes.fitin = async () => { // 18:50, everything slipped
+    const bf = row('bf', D, 'Breakfast', 480, 20, { category: 'food' }), lost = row('walk', D, 'Tidy desk', null, 20, { plan_start_min: 1000, category: 'home' }), tt = row('tt', D, 'TikTok', 1000, 30, { category: 'slop', state: 'done', plan_start_min: null, actual_start: iso(D, 1000), actual_end: iso(D, 1030) });
+    const e = await open(1130, { today: [bf, ...TODAY(), lost, tt], route: 'plan' }), at2 = (id) => e.items.find((x) => x.id === id);
+    check(`scrolling nobody planned gets no tick (${(await e.pg.locator('.bp-b', { hasText: 'TikTok' }).innerText()).split('\n')[0]})`, !/✓/.test(await e.pg.locator('.bp-b', { hasText: 'TikTok' }).innerText()));
+    await e.pg.locator('.bp-late').getByRole('button', { name: /missed in/ }).click(); await e.pg.waitForTimeout(900);
+    check(`fit them in: work goes in, breakfast and lunch are left out, all named (${await said(e.pg)})`, /Client edit for the shoe brand 18:5\d/.test(await said(e.pg)) && /Breakfast and Lunch left out/.test(await said(e.pg)) && at2('bf').state === 'skipped' && at2('edit').start_min >= 1130 && at2('script').start_min >= 1130);
+    await shot(e.pg, 'fitin', false);
+    await undo(e.pg); check(`…Undo puts all of it back (${hm(at2('edit').start_min)}, Breakfast ${at2('bf').state})`, at2('edit').start_min === 600 && at2('bf').state === 'planned' && at2('bf').start_min === 480);
+    await e.ctx.close();
+  };
+  scenes.freed = async () => { // done early: the one that lost its time is back
+    const o = await open(840, { today: [row('edit', D, 'Client edit', 800, 240, { state: 'running', actual_start: iso(D, 800) }), row('desk', D, 'Tidy desk', null, 20, { plan_start_min: 900, category: 'home' })] }), desk = () => o.items.find((x) => x.id === 'desk');
+    await o.pg.locator('#dl-focus').getByRole('button', { name: 'Done' }).click(); await o.pg.waitForTimeout(1000);
+    check(`time comes free: Tidy desk has one again (${hm(desk().start_min)}; ${await said(o.pg)})`, desk().start_min >= 900 && /Tidy desk is back, at 15:0\d/.test(await said(o.pg)));
+    await undo(o.pg); check(`…Undo: off again (${hm(desk().start_min)})`, desk().start_min === null && desk().plan_start_min === null);
+    await o.ctx.close();
+  };
+  scenes.sick = async () => {
+    const s = await open(790, { today: [...TODAY(), row('gym', D, 'Gym', 1020, 60, { category: 'health' })] }), si = (id) => s.items.find((x) => x.id === id);
+    await s.pg.locator('.dl-week').getByRole('button', { name: 'Sick' }).click(); await s.pg.waitForTimeout(300);
+    check(`sick: no "behind" anywhere (${await s.txt('.dl-gaps')})`, /Sick day, take it easy/.test(await s.txt('.dl-gaps')) && !/behind|isn't started/.test(await s.txt('.dl')));
+    await shot(s.pg, 'sick', false);
+    await s.pg.getByRole('button', { name: 'Lighten today' }).click(); await s.pg.waitForTimeout(900);
+    check(`lighter: gym off, other work tomorrow, main thing and reading stay (${await said(s.pg)})`, si('gym').state === 'skipped' && si('script').day === TOMORROW()[0].day && si('script').start_min === null && si('edit').day === D && si('read').day === D && /Gym left out/.test(await said(s.pg)) && /moved to tomorrow/.test(await said(s.pg)));
+    check('…and the offer is gone', await s.pg.getByRole('button', { name: 'Lighten today' }).count() === 0);
+    await undo(s.pg); check(`…Undo: the whole day back (${si('script').day} ${hm(si('script').start_min)}, gym ${si('gym').state})`, si('script').day === D && si('script').start_min === 780 && si('gym').state === 'planned');
+    await s.ctx.close();
   };
   scenes.evening = async () => {
     const t = TODAY().map((i) => (['edit', 'script', 'film'].includes(i.id) ? { ...i, state: 'done', actual_start: iso(D, i.start_min), actual_end: iso(D, i.start_min + i.dur_min) } : i));

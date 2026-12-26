@@ -60,7 +60,9 @@ function useDayMark(tick: number) {
     const ready = !!past || t.status === "off"; // a plan that didn't load: the days before can't be scored either
     const scored = ready ? before : [];
 
-    const mark = markAt(facts, nowMin), usual = usualAt(scored, nowMin, facts.weekend), plan = planAt(facts, nowMin, wake, bed);
+    const mark = markAt(facts, nowMin), sick = !!facts.sick;
+    // a sick day isn't measured against anything (PLAN 265)
+    const usual = sick ? null : usualAt(scored, nowMin, facts.weekend), plan = sick ? null : planAt(facts, nowMin, wake, bed);
     const usualGap = mark && gapTo(mark.raw, usual), planGap = mark && gapTo(mark.raw, plan);
     const line = (f: (m: number) => number | null, to: number): Pt[] => {
       const out: Pt[] = [];
@@ -73,19 +75,19 @@ function useDayMark(tick: number) {
     const next = addDays(day, 1), tomorrows = [...items, ...(t.ahead ?? [])].filter((i) => i.day === next), tmMark = s.settings.dayMarks?.[next];
     const eats = s.entries.filter((e) => scoreDay(e.at) === day && e.at <= now), eaten = eats.reduce((a, e) => { const m = macrosOf(e); return m ? add(a, m) : a; }, ZERO);
     const about: NotesIn = {
-      facts, now: nowMin, wake, bed, gap: usualGap ?? planGap, ate: eats.some((e) => e.kind === "food"),
+      facts, now: nowMin, wake, bed, gap: planGap ?? usualGap, ate: eats.some((e) => e.kind === "food"),
       protein: { val: eaten.p, goal: s.goals.p }, kcal: { val: eaten.kcal, goal: s.goals.kcal },
       main: main && { title: main.item.title, due: main.starred ? due ?? null : null, state: main.item.state },
     };
     return {
-      day, nowMin, wake, bed, end, facts, before, mark, usual, plan, usualGap, planGap,
+      day, nowMin, wake, bed, end, facts, before, mark, usual, plan, usualGap, planGap, /** The one the headline and the chart go by: the plan, when there is one (PLAN 265). */ gap: planGap ?? usualGap,
       /** The plan's still loading: a score now would jump in a second. */ waiting: (t.status === "loading" && !t.items.length) || (day !== cal && t.status === "ok" && !past),
       /** Past midnight, still last evening: nothing new to start. */ over: day !== cal,
       /** The last two weeks are here: before that, an empty bar isn't "not opened". */ ready,
       /** What the score was read from: when this changes, a jump isn't something he just did. */ source: band,
       linked, items: todays, intervals, status: t.status,
       tomorrow: { day: next, items: tomorrows, main: mainOf(tomorrows, tmMark), due: tmMark?.main?.due ?? null },
-      score: line((m) => markAt(facts, m)?.raw ?? null, nowMin), usualLine: line((m) => usualAt(scored, m, facts.weekend), end), planLine: line((m) => planAt(facts, m, wake, bed), end),
+      score: line((m) => markAt(facts, m)?.raw ?? null, nowMin), usualLine: sick ? [] : line((m) => usualAt(scored, m, facts.weekend), end), planLine: sick ? [] : line((m) => planAt(facts, m, wake, bed), end),
       bars: weekBars(Array.from({ length: 7 }, (_, k) => addDays(day, k - 6)), [...scored, facts], nowMin),
       main, due: main?.starred ? due ?? null : null, gain: (id: string) => gainOf(facts, id, nowMin), free: isFree,
       missing: missing(about), good: good(about),

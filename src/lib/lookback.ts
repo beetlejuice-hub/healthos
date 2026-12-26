@@ -6,7 +6,7 @@
  */
 
 import type { TempoInterval, TempoItem } from "./tempoday";
-import { workedMin } from "./tasklog";
+import { isPaused, isUnplanned, workedMin } from "./tasklog";
 import { addDays } from "./time";
 
 export type LbDay = { day: string; plannedMin: number; doneMin: number; logged: boolean; rest: boolean; did: string[]; blocks: number; doneBlocks: number };
@@ -19,7 +19,7 @@ const MADE = new Set(["work", "education", "admin", "uni", "study"]);
 const counts = (i: TempoItem) => i.kind !== "buffer" && i.kind !== "break" && !i.alongside;
 /** What the morning meant for a block: its planned start and length. */
 const planAt = (i: TempoItem) => i.planStart ?? i.start;
-const planLen = (i: TempoItem) => i.planDur ?? i.dur;
+const planLen = (i: TempoItem) => (isPaused(i) ? i.est! : i.planDur ?? i.dur);
 
 /** The 14 days before `today` (oldest first); `rest`: days he called a rest day. */
 export function lookBack(items: TempoItem[], intervals: TempoInterval[], today: string, now: number, rest: string[] = []): LookBack {
@@ -28,7 +28,7 @@ export function lookBack(items: TempoItem[], intervals: TempoInterval[], today: 
   const worked = (i: TempoItem) => (i.state === "done" || i.state === "running" ? Math.min(16 * 60, workedMin(i, intervals, now) || (i.state === "done" ? i.dur : 0)) : 0);
   const days: LbDay[] = Array.from({ length: 14 }, (_, k) => {
     const day = addDays(today, k - 14), list = byDay.get(day) ?? [];
-    const roots = list.filter((i) => !i.parentId && planAt(i) != null);
+    const roots = list.filter((i) => !i.parentId && !isUnplanned(i) && planAt(i) != null);
     const done = list.filter((i) => i.state === "done" || i.state === "running");
     const doneMin = done.reduce((a, i) => a + worked(i), 0);
     return { day, plannedMin: roots.reduce((a, i) => a + planLen(i), 0), doneMin, logged: done.length > 0, rest: rest.includes(day),

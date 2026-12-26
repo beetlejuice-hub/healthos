@@ -16,6 +16,8 @@ export type TempoItem = {
   parentId?: string | null;
   /** What the morning meant: the planned length (Partial measures the rest against it). */
   planDur?: number | null;
+  /** How long the whole task was meant to take when it was made; a paused piece keeps it (PLAN 265). */
+  est?: number | null;
   notes?: string | null;
   steps?: { t: string; done: boolean }[] | null;
   /** PLAN 241, for the re-flow: fixed (never moved), what the morning meant, how much it matters, its deadline and window. */
@@ -49,7 +51,7 @@ export const fromRow = (r: Record<string, unknown>): TempoItem => ({
   start: typeof r.start_min === "number" ? r.start_min : null, dur: typeof r.dur_min === "number" ? r.dur_min : 30,
   state: (r.state as TempoItem["state"]) ?? "planned", alongside: !!r.alongside, openEnded: !!r.open_ended, actualStart: (r.actual_start as string | null) ?? null,
   actualEnd: (r.actual_end as string | null) ?? null, ...(typeof r.recurrence_id === "string" ? { recurrenceId: r.recurrence_id } : {}),
-  ...(typeof r.parent_id === "string" ? { parentId: r.parent_id } : {}), ...(typeof r.plan_dur_min === "number" ? { planDur: r.plan_dur_min } : {}),
+  ...(typeof r.parent_id === "string" ? { parentId: r.parent_id } : {}), ...(typeof r.plan_dur_min === "number" ? { planDur: r.plan_dur_min } : {}), ...(typeof r.estimate_min === "number" ? { est: r.estimate_min } : {}),
   ...(typeof r.notes === "string" && r.notes ? { notes: r.notes } : {}),
   ...(r.locked ? { locked: true } : {}), ...(typeof r.plan_start_min === "number" ? { planStart: r.plan_start_min } : {}),
   ...(r.priority === 1 || r.priority === 3 ? { priority: r.priority } : {}), ...(typeof r.due_date === "string" ? { dueDate: r.due_date } : {}),

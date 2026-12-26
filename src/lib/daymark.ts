@@ -3,7 +3,8 @@
  * behind or ahead"). One number out of 100 for the whole day. Pure. (lib/dayscore is the older FOOD score, a part of
  * eating well; this one is the day.)
  *
- *   start 15–30     last night's sleep score sets it (his answer: sleep counts). No night known: the middle, 22.5.
+ *   start 15–30     last night's sleep score sets it (his answer: sleep counts). No night known: 15, and the rest counts
+ *                   for more (PLAN 265: an empty day was 23 for a night nobody measured).
  *   main thing 20   the one he starred, else the longest work block (lib/dayfacts). Worked on, not finished: up to half.
  *   rest of plan 30 minutes done of what the plan asks: 70 % of its earning minutes on a weekday, 40 % at the weekend
  *                   ("lighter"), so a full 12-block plan can be won without all 12. Never less than 3 h / 1.5 h, so a
@@ -23,6 +24,7 @@
 export const MARK = {
   start: 15, sleep: 15, main: 20, plan: 30, move: 12, checkin: 2.5, checkins: 2, routine: 3, slipMax: 10,
   share: { week: 0.7, weekend: 0.4 }, floorMin: { week: 180, weekend: 90 },
+  /** A sick day asks for little (PLAN 265). */ sick: { share: 0.25, floorMin: 60 },
   /** Within this many points of the line is "on track". */
   onTrack: 2,
   /** Days needed before "your usual" is said. */
@@ -56,9 +58,9 @@ const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.
 const by = (at: number | null | undefined, now: number) => at != null && at <= now;
 
 /** Minutes of plan that earn the whole 30. */
-export function planTarget(f: Pick<DayFacts, "items" | "weekend">): number {
-  const k = f.weekend ? "weekend" : "week";
-  return Math.max(MARK.floorMin[k], MARK.share[k] * sum(f.items.filter((i) => !i.free && !i.main).map((i) => i.min)));
+export function planTarget(f: Pick<DayFacts, "items" | "weekend" | "sick">): number {
+  const k = f.weekend ? "weekend" : "week", [floor, share] = f.sick ? [MARK.sick.floorMin, MARK.sick.share] : [MARK.floorMin[k], MARK.share[k]];
+  return Math.max(floor, share * sum(f.items.filter((i) => !i.free && !i.main).map((i) => i.min)));
 }
 
 /** The day as it stood at `now` (minutes from midnight; past 1440 after midnight). Null: a day off, or never opened. */
@@ -79,11 +81,11 @@ export function markAt(f: DayFacts, now = Infinity): Mark | null {
     { id: "checkins", name: "Check-ins", max: MARK.checkin * MARK.checkins, got: MARK.checkin * Math.min(MARK.checkins, f.checkins.filter((t) => t <= now).length), known: true },
     { id: "routine", name: "Routine and stack", max: MARK.routine, got: by(f.routineAt, now) ? MARK.routine : 0, known: true },
   ];
-  const known = earned.filter((p) => p.known), up = EARN / sum(known.map((p) => p.max));
-  const start = MARK.start + MARK.sleep * (f.sleep == null ? 0.5 : clamp(f.sleep / 100));
+  const known = earned.filter((p) => p.known), up = (EARN + (f.sleep == null ? MARK.sleep : 0)) / sum(known.map((p) => p.max));
+  const start = MARK.start + MARK.sleep * (f.sleep == null ? 0 : clamp(f.sleep / 100));
   const slip = Math.min(MARK.slipMax, sum(f.slips.filter((s) => s.at <= now).map((s) => Math.max(0, s.pts))));
   const parts: MarkPart[] = [
-    { id: "start", name: "Last night's sleep", got: start, max: MARK.start + MARK.sleep },
+    { id: "start", name: f.sleep == null ? "Every day starts with" : "Last night's sleep", got: start, max: MARK.start + (f.sleep == null ? 0 : MARK.sleep) },
     ...known.map(({ id, name, got, max }) => ({ id, name, got: got * up, max: max * up })),
     ...(slip > 0 ? [{ id: "slips" as const, name: "Slips", got: -slip, max: 0 }] : []),
   ];

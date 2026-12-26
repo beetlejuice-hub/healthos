@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { finishNow, startBlock } from "../lib/dayactions";
+import { finishNow, lightenToday, startBlock } from "../lib/dayactions";
+import { lighten } from "../lib/planmoves";
 import { gainOf, type Gap, type WeekBar } from "../lib/daymark";
 import type { DayNote } from "../lib/daynotes";
 import { dayShort } from "../lib/daywhy";
@@ -35,6 +36,7 @@ export function DayLine({ children }: { children?: ReactNode }) {
         : d.waiting ? <div className="dl-top" aria-busy="true"><span className="dl-num wait">–</span><div className="dl-gaps"><b>Reading your day…</b></div></div>
         : <Score d={d} onWhy={() => setWhy(d.day)} />}
       {!off && !d.waiting && <Notes d={d} />}
+      {!off && !d.waiting && !d.over && d.facts.sick && <Lighter d={d} />}
       {/* Say it, high up: the quickest way in, on the first screen (PLAN 264) */}
       {children}
       {!off && !d.waiting && <Chart d={d} />}
@@ -61,14 +63,14 @@ function Score({ d, onWhy }: { d: DayView; onWhy: () => void }) {
     const t = setTimeout(() => setPlus(0), 3500);
     return () => clearTimeout(t);
   }, [score, d.day, d.source, d.status]);
-  const usual = gapSay(d.usualGap, "your usual"), plan = gapSay(d.planGap, "your plan"), first = d.usualGap ?? d.planGap;
+  const usual = gapSay(d.usualGap, "your usual"), plan = gapSay(d.planGap, "your plan"), sick = !!d.facts.sick;
   const both = d.usualGap?.state === "on" && d.planGap?.state === "on";
   return (
-    <button type="button" className="dl-top" onClick={onWhy} aria-label={`Day score ${score} of 100. ${[usual, plan].filter(Boolean).join(", ")}. See why`}>
+    <button type="button" className="dl-top" onClick={onWhy} aria-label={`Day score ${score} of 100. ${sick ? "Sick day" : [plan, usual].filter(Boolean).join(", ")}. See why`}>
       <span className="dl-num">{score}{plus > 0 && <em aria-hidden="true">+{plus}</em>}</span>
       <span className="dl-gaps">
-        <b data-state={first?.state}>{both ? "on track" : usual ?? plan ?? "so far today"}</b>
-        {usual && plan && <span>{both ? "with your usual and your plan" : plan}</span>}
+        <b data-state={d.gap?.state}>{sick ? "Sick day, take it easy" : both ? "on track" : plan ?? usual ?? "so far today"}</b>
+        {usual && plan && <span>{both ? "with your plan and your usual" : usual}</span>}
         <small>of 100, see why ›</small>
       </span>
     </button>
@@ -107,7 +109,7 @@ function Chart({ d }: { d: DayView }) {
   const x = (m: number) => ((m - d.wake) / Math.max(1, d.end - d.wake)) * W, y = (v: number) => BASE - v * UP;
   const path = (p: Pt[]) => p.map(([m, v], i) => `${i ? "L" : "M"}${x(m).toFixed(1)} ${y(v).toFixed(1)}`).join(" ");
   if (!d.mark || d.score.length === 0) return null;
-  const line = d.usualLine.length ? d.usualLine : d.planLine, what = d.usualLine.length ? "your usual" : "your plan";
+  const line = d.planLine.length ? d.planLine : d.usualLine, what = d.planLine.length ? "your plan" : "your usual";
   const nx = x(d.nowMin), ny = y(d.mark.raw);
   // where the thing in the card below takes it
   const next = focusOf(d), best = d.facts.items.find((i) => i.id === next?.id && !i.free && i.doneAt == null), gain = best ? gainOf(d.facts, best.id, d.nowMin) : 0;
@@ -150,6 +152,17 @@ function useRun() {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const run = async (f: () => Promise<string | null>) => { if (busy) return; setBusy(true); setErr(null); try { setErr(await f()); await rereadLook(); } finally { setBusy(false); } };
   return { busy, err, run };
+}
+/** Sick, and the plan still asks a lot: one tap makes it a small day (PLAN 265). Gone when there's nothing heavy left. */
+function Lighter({ d }: { d: DayView }) {
+  const { busy, err, run } = useRun(), c = lighten(d.items, { day: d.day, nowMin: d.nowMin, dayStartMin: 0, planEndMin: 1440 }, d.main?.item.id);
+  if (!c && !err) return null;
+  return (
+    <div className="dl-lighter">
+      <span>{c ? `${c.put.length} heavier ${c.put.length === 1 ? "thing" : "things"} still on today` : err}</span>
+      {c && <button type="button" className="pill-btn" disabled={busy} onClick={() => run(() => lightenToday(d.day))}>Lighten today</button>}
+    </div>
+  );
 }
 const focusOf = (d: DayView): TempoItem | null => {
   const c = oneThing(d.items, d.nowMin, d.main?.item.id);
@@ -257,8 +270,8 @@ export function DayBar() {
   const d = useDay();
   if (!d) return null;
   if (d.facts.off) return <a className="daybar" href="#today" aria-label="Day off, no score. Open Today"><b>Off</b><span>Day off</span></a>;
-  const s = d.waiting ? null : d.mark?.score ?? 0, g = d.usualGap ?? d.planGap, line = d.usualGap ? d.usual : d.plan;
-  const say = s == null ? "Reading your day…" : gapSay(g, d.usualGap ? "your usual" : "your plan") ?? "so far today";
+  const s = d.waiting ? null : d.mark?.score ?? 0, g = d.gap, line = d.plan ?? d.usual;
+  const say = s == null ? "Reading your day…" : d.facts.sick ? "Sick day, take it easy" : gapSay(g, d.planGap ? "your plan" : "your usual") ?? "so far today";
   return (
     <a className="daybar" href="#today" aria-label={s == null ? "Day score, loading. Open Today" : `Day score ${s} of 100, ${say}. Open Today`}>
       <b>{s ?? "–"}</b>
@@ -273,5 +286,5 @@ export function DayBar() {
 export function DayTab() {
   const d = useDay();
   if (!d || d.waiting || !d.mark) return <i />;
-  return <strong className="daytab" data-state={(d.usualGap ?? d.planGap)?.state} aria-label={`day score ${d.mark.score}`}>{d.mark.score}</strong>;
+  return <strong className="daytab" data-state={d.gap?.state} aria-label={`day score ${d.mark.score}`}>{d.mark.score}</strong>;
 }

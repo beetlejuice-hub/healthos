@@ -23,7 +23,7 @@ export function whyRows(f: DayFacts, now = Infinity): { mark: Mark; rows: WhyRow
   const main = f.items.find((i) => i.main), worked = (main?.spans ?? []).reduce((a, [x, y]) => a + Math.max(0, Math.min(y, now) - x), 0);
   const plan = mark.parts.find((p) => p.id === "plan"), target = planTarget(f);
   const say: Record<MarkPart["id"], string> = {
-    start: f.sleep == null ? "no sleep score that night, counted as the middle" : `sleep ${Math.round(f.sleep)} of 100`,
+    start: f.sleep == null ? "no sleep score that night, so the rest counts for more" : `sleep ${Math.round(f.sleep)} of 100`,
     main: !main ? "none picked" : main.doneAt != null && main.doneAt <= now ? `${main.title ?? "it"}, done ${hm(main.doneAt)}` : worked > 0 ? `${main.title ?? "it"}, ${short(worked)} in${over ? "" : " so far"}` : `${main.title ?? "it"}, not started`,
     plan: plan ? `${short((plan.got / plan.max) * target)} done, ${short(target)} makes it full` : "",
     move: f.workoutAt != null && f.workoutAt <= now ? `workout, ${hm(f.workoutAt)}` : `${n(f.steps?.filter((s) => s.at <= now).at(-1)?.total ?? 0)} of ${n(f.stepGoal)} steps`,

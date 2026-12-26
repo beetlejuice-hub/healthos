@@ -5,7 +5,7 @@
  *
  * Missing: what's furthest behind where it would be by now, each with one small thing that fixes it. Two when he's behind,
  * one when he isn't. Nothing in the first hours of the day, nothing about food on a day without food logged (not logged
- * isn't zero), nothing about moving when sick or without a band. Good: one line, only when something really is.
+ * isn't zero), nothing about moving, work or the plan when sick. Good: one line, only when something really is.
  */
 
 import { type DayFacts, type Gap, MARK, markAt, planTarget } from "./daymark";
@@ -17,7 +17,7 @@ export const NOTES = {
   /** Behind / not behind: how many missing lines. */ behind: 2, calm: 1,
   /** The main thing's planned start came and went this long ago. */ missedMin: 45,
   /** Quiet this long after waking. */ quietMin: 150,
-  /** Too late to walk it off or eat it in: this close to bed. */ lateMin: 60,
+  /** Too late to walk it off or eat it in: this close to bed. */ lateMin: 90,
   /** Steps a minute of walking. */ stepsPerMin: 100, walkMax: 40,
   greatSleep: 85, planGap: 45,
 } as const;
@@ -41,12 +41,12 @@ export function missing(x: NotesIn): DayNote[] {
 
   // the main thing: past its deadline, or half the day gone without a start
   const m = f.items.find((i) => i.main), started = (m?.spans ?? []).length > 0;
-  if (x.main && x.main.state === "planned" && !late) {
+  if (x.main && x.main.state === "planned" && !late && !f.sick) {
     const over = x.main.due != null && now > x.main.due;
     const missed = m?.planEnd != null && now >= m.planEnd - m.min + NOTES.missedMin;
     if (over || (!started && (missed || now > (wake + bed) / 2))) out.push({ id: "main", w: 5, text: over ? `${x.main.title} was due ${hm(x.main.due!)}` : `${x.main.title} isn't started`, fix: "10 minutes on it now counts", act: "main" });
   }
-  if (!f.noPlan && !late) {
+  if (!f.noPlan && !late && !f.sick) {
     const rest = f.items.filter((i) => !i.free && !i.main), part = markAt(f, now)!.parts.find((p) => p.id === "plan")!;
     const target = planTarget(f), done = part.max > 0 ? (part.got / part.max) * target : 0;
     const due = Math.min(target, rest.filter((i) => i.planEnd != null && i.planEnd <= now).reduce((a, i) => a + i.min, 0));

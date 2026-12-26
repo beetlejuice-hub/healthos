@@ -128,3 +128,6 @@
 @media (min-width: 900px) { .tabs a .daytab { margin: 0; align-self: center; } }
 @media (prefers-reduced-motion: reduce) { .dl-num em { animation: none; } }
 .r-insights .daybar { margin-bottom: 14px; }
+
+/* a sick day: one tap makes it smaller (PLAN 265) */
+.dl-lighter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: 14px; color: var(--dim); }

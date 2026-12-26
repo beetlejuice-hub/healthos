@@ -9,12 +9,14 @@
 import { toItem } from "./dayflow";
 import { AIR_MIN, roundUp5 } from "./reflow/cascade";
 import { planDrop } from "./reflow/rehome";
+import { isFree, MOVES } from "./dayfacts";
+import { addDays } from "./time";
 import type { TempoItem } from "./tempoday";
 
 export type Day = { day: string; /** The clock on today; null on another day (nothing there is past). */ nowMin: number | null; dayStartMin: number; planEndMin: number };
 /** One block's new place. Left out: as it was. `start` null: no set time. `plan`: he moved it himself, so the plan moves too. */
 export type Put = { id: string; start?: number | null; dur?: number; state?: TempoItem["state"]; plan?: number | null; planDur?: number | null; /** Another day's or no day's task, brought to this one. */ day?: string | null };
-export type Change = { put: Put[]; /** What it pushed, and what lost its time, by name. */ moved: { title: string; to: number }[]; off: string[] };
+export type Change = { put: Put[]; /** What it pushed, and what lost its time, by name. */ moved: { title: string; to: number }[]; off: string[]; /** Left out: its moment is over (breakfast in the evening). */ skipped?: string[]; /** Moved to tomorrow, no time yet (a sick day). */ later?: string[] };
 
 const endOf = (i: TempoItem) => (i.start ?? 0) + i.dur;
 /** A block that can be moved around: planned and not fixed. */
@@ -96,34 +98,110 @@ export function pushRest(items: TempoItem[], by: number, d: Day): Change | null 
   return next ? dropAt(items, next.id, roundUp5(Math.max(next.start!, d.nowMin ?? 0) + by), d) : null;
 }
 
+/** A meal or a break long past its time, or the morning routine in the afternoon: doing it now makes no sense. */
+const MORNING = /\bmorning\b/i;
+const overNow = (i: TempoItem, at: number, now: number) => (isFree(i) ? now - (at + i.dur) > 120 : MORNING.test(i.title) && now >= 12 * 60);
+/** What gets the room first: the main thing, work, other tasks, then meals and habits; his priority inside each. */
+const rankOf = (i: TempoItem, mainId?: string) => (i.id === mainId ? 0 : isFree(i) || i.recurrenceId ? 30 : i.category === "work" ? 10 : 20) + (i.id === mainId ? 0 : i.priority ?? 2);
+type Span = { from: number; to: number };
+const spanOf = (i: TempoItem, now: number): Span => ({ from: i.start!, to: i.state === "running" ? Math.max(endOf(i), now) : endOf(i) });
+/** The first time from `from` where `len` minutes fit between what's there, before the day's end. */
+function firstFit(busy: Span[], len: number, from: number, end: number): number | null {
+  let s = roundUp5(from);
+  for (const b of [...busy].sort((a, c) => a.from - c.from)) if (s < b.to + AIR_MIN && s + len > b.from) s = roundUp5(b.to + AIR_MIN);
+  return s + len <= end ? s : null;
+}
+/** The biggest free stretch from `from` to the day's end. */
+function biggest(busy: Span[], from: number, end: number): Span {
+  let at = roundUp5(from), best: Span = { from: at, to: at };
+  for (const b of [...busy].sort((a, c) => a.from - c.from)) { if (b.from - at > best.to - best.from) best = { from: at, to: b.from }; at = Math.max(at, roundUp5(b.to + AIR_MIN)); }
+  return end - at > best.to - best.from ? { from: at, to: end } : best;
+}
+
 /**
- * Slipped? What was missed goes into the free time that's left: the day's main thing first, then tasks by how much they
- * matter, then habits, each in the first gap it fits. Nothing still planned is moved. What fits nowhere loses its time.
+ * Slipped? What was missed goes into the time that's left (PLAN 264, 265): the day's main thing first, then work, then
+ * the rest, each in the first gap it fits. The main thing and work may move lighter blocks out of the way, and get the
+ * biggest gap there is (half their length at least) when the whole of them fits nowhere. What has no room keeps its
+ * place in the list, still planned, so it can come back; a meal long over is left out.
  */
 export function fitRest(items: TempoItem[], d: Day, mainId?: string): Change | null {
   if (d.nowMin == null) return null;
-  const missed = items.filter((i) => isMissed(i, d.nowMin) && !i.locked);
+  const now = d.nowMin, missed = items.filter((i) => isMissed(i, now) && !i.locked);
   if (!missed.length) return null;
-  const rank = (i: TempoItem) => (i.id === mainId ? 0 : i.recurrenceId ? 20 : 10) + (i.priority ?? 2);
-  const order = [...missed].sort((a, b) => rank(a) - rank(b) || a.start! - b.start!);
-  const busy = items.filter((i) => !missed.includes(i) && i.start != null && !i.alongside && i.kind !== "buffer" && (i.state === "planned" || i.state === "running"))
-    .map((i) => ({ from: i.start!, to: i.state === "running" ? Math.max(endOf(i), d.nowMin!) : endOf(i) }));
-  const put: Put[] = [], moved: Change["moved"] = [], off: string[] = [];
+  const gone = missed.filter((i) => i.id !== mainId && overNow(i, i.start!, now)), rank = (i: TempoItem) => rankOf(i, mainId);
+  const order = missed.filter((i) => !gone.includes(i)).sort((a, b) => rank(a) - rank(b) || a.start! - b.start!);
+  const kept = new Map(items.filter((i) => !missed.includes(i) && i.start != null && !i.alongside && i.kind !== "buffer" && (i.state === "planned" || i.state === "running")).map((i) => [i.id, spanOf(i, now)]));
+  const put = new Map<string, Put>(gone.map((i) => [i.id, { id: i.id, state: "skipped" as const }])), of = (id: string) => items.find((i) => i.id === id)!;
+  const place = (i: TempoItem, s: number, len = i.dur) => { put.set(i.id, { id: i.id, start: s, ...(missed.includes(i) ? { plan: s } : {}), ...(len !== i.dur ? { dur: len } : {}) }); kept.set(i.id, { from: s, to: s + len }); };
   for (const i of order) {
-    let s = roundUp5(d.nowMin);
-    for (const b of [...busy].sort((a, c) => a.from - c.from)) if (s < b.to + AIR_MIN && s + i.dur > b.from) s = roundUp5(b.to + AIR_MIN);
-    if (s + i.dur > d.planEndMin) { put.push({ id: i.id, start: null, plan: null }); off.push(i.title); continue; }
-    put.push({ id: i.id, start: s, plan: s }); moved.push({ title: i.title, to: s }); busy.push({ from: s, to: s + i.dur });
+    const here = firstFit([...kept.values()], i.dur, now, d.planEndMin);
+    if (here != null) { place(i, here); continue; }
+    const main = i.id === mainId, work = !isFree(i) && i.category === "work", least = Math.max(25, Math.ceil(i.dur / 10) * 5);
+    if (main || work) {
+      // lighter blocks step aside, then find their own place again, no earlier than they were
+      const light = [...kept.keys()].map(of).filter((x) => canMove(x) && kept.get(x.id)!.from >= now && (main || x.category !== "work" || isFree(x)) && x.id !== mainId).sort((a, b) => rank(a) - rank(b) || kept.get(a.id)!.from - kept.get(b.id)!.from);
+      const firm = [...kept].filter(([id]) => !light.some((x) => x.id === id)).map(([, s]) => s);
+      const at = firstFit(firm, i.dur, now, d.planEndMin), gap = biggest(at == null && main ? firm : [...kept.values()], now, d.planEndMin), len = Math.floor((gap.to - gap.from) / 5) * 5;
+      if (at != null || (main && len >= least)) {
+        const was = new Map(light.map((x) => [x.id, kept.get(x.id)!.from]));
+        for (const x of light) kept.delete(x.id);
+        place(i, at ?? gap.from, at != null ? i.dur : Math.min(i.dur, len));
+        for (const x of light) {
+          const from = was.get(x.id)!, s = firstFit([...kept.values()], x.dur, from, d.planEndMin) ?? firstFit([...kept.values()], x.dur, now, d.planEndMin);
+          if (s === from) kept.set(x.id, { from: s, to: s + x.dur });
+          else if (s != null) place(x, s);
+          else put.set(x.id, { id: x.id, start: null });
+        }
+        continue;
+      }
+      if (len >= least) { place(i, gap.from, Math.min(i.dur, len)); continue; }
+    }
+    put.set(i.id, { id: i.id, start: null });
   }
-  return { put, moved: moved.sort((a, b) => a.to - b.to), off };
+  const all = [...put.values()].filter((p) => p.state || p.start !== of(p.id).start || p.dur !== undefined || p.plan !== undefined);
+  return { put: all, moved: all.filter((p) => p.start != null).map((p) => ({ title: of(p.id).title, to: p.start! })).sort((a, b) => a.to - b.to),
+    off: all.filter((p) => p.start === null).map((p) => of(p.id).title), ...(gone.length ? { skipped: gone.map((i) => i.title) } : {}) };
+}
+
+/** Time came free (something finished early): what lost its time today gets one again, if a gap holds it. Nothing moves. */
+export function comeBack(items: TempoItem[], d: Day, mainId?: string): Change | null {
+  if (d.nowMin == null) return null;
+  const now = d.nowMin, busy = items.filter((i) => i.start != null && !i.alongside && i.kind !== "buffer" && (i.state === "planned" || i.state === "running") && !isMissed(i, now)).map((i) => spanOf(i, now));
+  const lost = items.filter((i) => canMove(i) && !i.alongside && i.start == null && i.planStart != null && (i.day == null || i.day === d.day) && !overNow(i, i.planStart, now)).sort((a, b) => rankOf(a, mainId) - rankOf(b, mainId) || a.planStart! - b.planStart!);
+  const put: Put[] = [], moved: Change["moved"] = [];
+  for (const i of lost) {
+    const s = firstFit(busy, i.dur, Math.max(now + AIR_MIN, i.planStart!), d.planEndMin) ?? firstFit(busy, i.dur, now + AIR_MIN, d.planEndMin);
+    if (s == null) continue;
+    put.push({ id: i.id, start: s }); moved.push({ title: i.title, to: s }); busy.push({ from: s, to: s + i.dur });
+  }
+  return put.length ? { put, moved: moved.sort((a, b) => a.to - b.to), off: [] } : null;
+}
+
+/**
+ * A sick day (PLAN 265): the main thing, meals, breaks and short easy habits stay; the gym, walks and what repeats anyway
+ * are left out; the other tasks go to tomorrow without a time. Fixed blocks and what's running aren't touched.
+ */
+export function lighten(items: TempoItem[], d: Day, mainId?: string): Change | null {
+  const put: Put[] = [], skipped: string[] = [], later: string[] = [];
+  for (const i of items) {
+    if (!canMove(i) || i.id === mainId || (i.day != null && i.day !== d.day)) continue;
+    const moves = MOVES.test(i.title);
+    if (!moves && (isFree(i) || i.alongside || (i.category === "health" && i.dur <= 30))) continue;
+    if (moves || i.recurrenceId) { put.push({ id: i.id, state: "skipped" }); skipped.push(i.title); }
+    else { put.push({ id: i.id, start: null, plan: null, day: addDays(d.day, 1) }); later.push(i.title); }
+  }
+  return put.length ? { put, moved: [], off: [], skipped, later } : null;
 }
 
 const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-/** What it pushed, in a few words for the Undo line: "Lunch now 14:35", "3 others moved", "Read has no time now". */
-export function sayPushed(c: Pick<Change, "moved" | "off">): string {
-  const m = c.moved.length === 1 ? `${c.moved[0].title} now ${clock(c.moved[0].to)}` : c.moved.length ? `${c.moved.length} others moved` : "";
-  const o = c.off.length === 1 ? `${c.off[0]} has no time now` : c.off.length ? `${c.off.length} have no time now` : "";
-  return [m, o].filter(Boolean).join(", ");
+/** "Read", "Read and Walk", "Read, Walk and Mail", "Read, Walk and 3 more". */
+export const names = (l: string[]) => (l.length <= 1 ? l[0] ?? "" : l.length <= 3 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : `${l.slice(0, 2).join(", ")} and ${l.length - 2} more`);
+/** What it pushed, in a few words for the Undo line: "Lunch now 14:35", "3 others moved", "Read and Walk have no time
+ *  now". What lost its time is named: that's the one he has to know (PLAN 265). `every`: each new time too. */
+export function sayPushed(c: Pick<Change, "moved" | "off" | "skipped">, every = false): string {
+  const m = every && c.moved.length ? `${c.moved.slice(0, c.moved.length > 3 ? 2 : 3).map((x) => `${x.title} ${clock(x.to)}`).join(", ")}${c.moved.length > 3 ? ` and ${c.moved.length - 2} more` : ""}` : c.moved.length === 1 ? `${c.moved[0].title} now ${clock(c.moved[0].to)}` : c.moved.length ? `${c.moved.length} others moved` : "";
+  const o = c.off.length ? `${names(c.off)} ${c.off.length === 1 ? "has" : "have"} no time now` : "", s = c.skipped?.length ? `${names(c.skipped)} left out` : "";
+  return [m, o, s].filter(Boolean).join(", ");
 }
 
 /** The day with a change made. */

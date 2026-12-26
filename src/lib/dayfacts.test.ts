@@ -72,10 +72,44 @@ describe("slips: only what he logged", () => {
     expect(slips({ entries: beers }).reduce((a, s) => a + s.pts, 0)).toBeCloseTo(5);
   });
   it("scrolling past the time it was given", () => {
-    const s = it0("s", "Scroll", "slop", 900, 30, { state: "done", actualStart: iso(900), actualEnd: iso(975) });
-    expect(slips({ items: [s] })).toEqual([{ at: 975, pts: 3, why: "scrolling 45 min over" }]);
+    const s = it0("s", "Scroll", "slop", 900, 30, { planStart: 900, state: "done", actualStart: iso(900), actualEnd: iso(975) });
+    expect(slips({ items: [s] })).toEqual([{ at: 975, pts: 3, why: "45 min of scrolling the plan didn't have" }]);
     expect(slips({ items: [{ ...s, actualEnd: iso(935) }] })).toEqual([]);
   });
+  it("scrolling that was never on the plan counts from its first minute (PLAN 265)", () => {
+    const s = it0("s", "Scroll", "slop", 900, 40, { state: "done", actualStart: iso(900), actualEnd: iso(940) });
+    expect(slips({ items: [s] })).toEqual([{ at: 940, pts: 40 / 15, why: "40 min of scrolling the plan didn't have" }]);
+    expect(slips({ items: [{ ...s, actualEnd: iso(910) }] })).toEqual([]); // ten minutes is nothing
+  });
+});
+
+describe("a main thing paused and gone on with is one task (PLAN 265)", () => {
+  const worked = (id: string, start: number, min: number, o: Partial<TempoItem> = {}) => it0(id, "Client edit", "work", start, min, { state: "done", planStart: 540, planDur: min, est: min, actualStart: iso(start), actualEnd: iso(start + min), ...o });
+  const root = worked("a", 540, 35, { est: 120 }), rest = it0("r", "Client edit", "work", 640, 85, { parentId: "a", planStart: 575, planDur: 85, est: 85 }), other = it0("o", "Script", "work", 800, 100, { planStart: 800, planDur: 100 });
+  const main = (items: TempoItem[]) => dayFacts(D, base({ items }), at(1000)).items.filter((i) => i.main);
+  it("35 of 120 minutes is 35 of 120, not a finished main thing", () => {
+    expect(mainOf([other, root, rest])).toMatchObject({ item: { id: "r" }, starred: false });
+    expect(main([other, root, rest])).toMatchObject([{ id: "r", min: 120, doneAt: null, planEnd: 660, spans: [[540, 575]] }]);
+    const got = (items: TempoItem[]) => markAt(dayFacts(D, base({ items }), at(1000)), 1000)!.parts.find((p) => p.id === "main")!.got;
+    expect(got([root, rest])).toBeLessThan(got([worked("a", 540, 120)]) / 2);
+  });
+  it("starred by its first piece, the star goes with the rest", () => expect(mainOf([other, root, rest], { main: { id: "a", title: "Client edit" } })).toMatchObject({ item: { id: "r" }, starred: true }));
+  it("done when the rest is done", () => {
+    const end = { ...rest, state: "done" as const, actualStart: iso(640), actualEnd: iso(725) };
+    expect(main([root, end])).toMatchObject([{ min: 120, doneAt: 725, spans: [[540, 575], [640, 725]] }]);
+  });
+  it("the rest taken off: still not done, still 120 minutes", () => expect(main([root, { ...rest, state: "skipped" }])).toMatchObject([{ id: "a", min: 120, doneAt: null }]));
+  it("a 2nd run after it was done doesn't undo it", () => {
+    const again = it0("b", "Client edit", "work", 900, 30, { parentId: "a", state: "running", actualStart: iso(900) });
+    expect(main([worked("a", 540, 120), again])).toMatchObject([{ min: 120, doneAt: 660 }]);
+  });
+  it("ten minutes of gym before a phone call isn't a workout", () => {
+    const gym = it0("g", "Gym", "health", 600, 10, { state: "done", planStart: 600, planDur: 10, est: 60, actualStart: iso(600), actualEnd: iso(610) });
+    expect(dayFacts(D, base({ items: [gym] }), at(1000)).workoutAt).toBeNull();
+    expect(dayFacts(D, base({ items: [{ ...gym, dur: 60, planDur: 60 }] }), at(1000)).workoutAt).toBe(610);
+  });
+  it("something started off the plan has no planned end: starting it never makes him on plan", () =>
+    expect(dayFacts(D, base({ items: [it0("x", "Emails", "work", 700, 30, { state: "running", actualStart: iso(700) })] }), at(710)).items[0].planEnd).toBeNull());
 });
 
 describe("the rest", () => {

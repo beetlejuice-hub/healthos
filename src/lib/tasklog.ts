@@ -10,7 +10,9 @@
  *   length — in the next free spot today, as a piece of the same task; with the estimate spent, a fresh 15–60 min;
  * - "Continue" (a 2nd run) is a new piece of the same task, now;
  * - a task's runs are its first piece and every piece pointing at it;
- * - the timer is the block's length from its start, plus the breaks taken: "12 min left", "over by 4".
+ * - the timer is the block's length from its start, plus the breaks taken: "12 min left", "over by 4";
+ * - starting something else pauses a planned task that isn't finished (PLAN 265): what was worked is kept as a done piece
+ *   and the rest goes back on the day. Only Done says done.
  * Pure.
  */
 
@@ -42,12 +44,33 @@ export function splitPartial(it: { planDur?: number | null; dur: number }, worke
   return { kept: Math.max(1, worked), remainder: fresh ? Math.max(15, Math.min(planned, 60)) : Math.ceil(left / 5) * 5, fresh };
 }
 
+/** Started without being on the plan: it never had a planned time. */
+export const isUnplanned = (i: TempoItem) => i.planStart == null && !!i.actualStart;
+/** A piece he switched away from: what was worked is its whole length, less than the task was meant to take. */
+export const isPaused = (i: TempoItem) => i.state === "done" && !!i.actualStart && i.est != null && i.planDur != null && i.planDur === i.dur && i.est > i.planDur;
+
+export const AWAY = { /** Barely begun: as if it never started. */ justBegun: 2, /** This little left is finished. */ left: 10, share: 0.2 } as const;
+export type Away = { how: "done" | "back" | "pause"; worked: number; /** What's left of it, in fives. */ left: number };
+/**
+ * He starts something else while this runs. It used to become done, whatever was left (35 minutes of a 2-hour task gave
+ * the whole task's points and lost the other 85). Now: barely begun goes back as it was; a planned task with a real part
+ * left is paused, that part kept for later; nearly finished, never planned, fixed or free time is done.
+ */
+export function switchAway(r: TempoItem, worked: number, free = false): Away {
+  const planned = r.planDur ?? r.dur, left = planned - worked;
+  if (r.locked || free || r.planStart == null || left < AWAY.left || left < planned * AWAY.share) return { how: "done", worked, left: 0 };
+  return { how: worked < AWAY.justBegun ? "back" : "pause", worked, left: worked < AWAY.justBegun ? planned : Math.ceil(left / 5) * 5 };
+}
+
 /** The first piece of a task (a piece points at it with parentId). */
 export const rootOf = (item: TempoItem, items: TempoItem[]): TempoItem => {
   let cur = item;
   for (let k = 0; k < 10 && cur.parentId; k++) { const p = items.find((i) => i.id === cur.parentId); if (!p) break; cur = p; }
   return cur;
 };
+
+/** The same for every piece of a task, also when its first piece is on another day. */
+export const taskId = (item: TempoItem, items: TempoItem[]) => { const r = rootOf(item, items); return r.parentId ?? r.id; };
 
 /** A task's pieces in order, which run this one is ("2nd run"), and the minutes worked across all of them. */
 export function runsOf(item: TempoItem, items: TempoItem[], intervals: TempoInterval[], now: number): { pieces: TempoItem[]; nth: number; total: number } {

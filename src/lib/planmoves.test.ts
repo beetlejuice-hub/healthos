@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, dropAt, fitRest, movedBy, nudge, placeOn, pushRest, sayPushed, swap, undoOf, type Change, type Day } from "./planmoves";
+import { apply, comeBack, dropAt, lighten, fitRest, movedBy, nudge, placeOn, pushRest, sayPushed, swap, undoOf, type Change, type Day } from "./planmoves";
 import type { TempoItem } from "./tempoday";
 
 const T = (id: string, start: number | null, dur = 30, x: Partial<TempoItem> = {}): TempoItem => ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", planStart: start, planDur: dur, ...x });
@@ -114,13 +114,73 @@ describe("fitting in what was missed", () => {
   });
   it("what can't fit loses its time and is named", () => {
     const c = fitRest(day, today(at(21, 15)), "main")!;
-    expect(c.off).toContain("main");
-    expect(starts(day, c).main).toBeNull();
+    expect(c.off).toEqual(["mail", "gym", "habit"]); // 45 minutes left: half of the main thing at least, so it gets them
+    expect(apply(day, c)[1]).toMatchObject({ start: at(21, 15), dur: 45, planDur: 90 });
+    expect(apply(day, c)[2]).toMatchObject({ start: null, planStart: at(10, 30) }); // it keeps its place in the plan
+    expect(starts(day, fitRest(day, today(at(21, 30)), "main")).main).toBeNull();
     expect(Object.values(starts(day, c)).every((x) => x == null || x + 15 <= at(22))).toBe(true);
+  });
+  it("the evening of a slipped day: work goes in, breakfast and the morning routine don't (PLAN 265)", () => {
+    const b = T("Breakfast", at(8), 20, { category: "health" }), m = T("Morning routine", at(7, 30), 30, { category: "health" }), read = T("Read", at(21, 15), 40, { category: "health", recurrenceId: "r" });
+    const list = [m, b, T("script", at(10), 60), T("client", at(9), 90, {}), read], c = fitRest(list, today(at(18, 50)), "client")!, s = starts(list, c);
+    expect(s.client).toBe(at(18, 50)); expect(s.script).toBe(at(20, 25));
+    expect(c.skipped).toEqual(["Morning routine", "Breakfast"]);
+    expect(overlaps(apply(list, c))).toBe(false);
+    expect(s.Read).toBeNull(); expect(c.off).toEqual(["Read"]);
+    expect(apply(apply(list, c), undoOf(list, c))).toEqual(list);
+  });
+  it("a lunch missed by an hour still fits; one missed by three is left out", () => {
+    const l = [T("Lunch", at(12), 30, { category: "rest" })];
+    expect(starts(l, fitRest(l, today(at(13, 30)))).Lunch).toBe(at(13, 30));
+    expect(fitRest(l, today(at(15, 30)))!.skipped).toEqual(["Lunch"]);
+  });
+  it("500 random slipped days: nothing on top of anything, nothing in the past or past the end, the main thing first", () => {
+    let seed = 3; const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 7) % n; };
+    for (let k = 0; k < 500; k++) {
+      const items: TempoItem[] = []; let cur = at(7) + rnd(6) * 5;
+      for (let n = 0; n < 10 && cur < at(21); n++) { const dur = 10 + rnd(20) * 5; items.push(T(`t${n}`, cur, dur, { locked: rnd(6) === 0, category: ["work", "health", "rest"][rnd(3)] })); cur += dur + rnd(8) * 5; }
+      const now = at(9) + rnd(140) * 5, d = today(now), c = fitRest(items, d, "t1");
+      if (!c) continue;
+      const left = apply(items, c).filter((i) => i.state === "planned" && i.start != null && !(i.locked && i.start + i.dur <= now));
+      expect(overlaps(left)).toBe(false);
+      for (const p of c.put) if (p.start != null) { expect(p.start).toBeGreaterThanOrEqual(now); expect(p.start + (p.dur ?? items.find((i) => i.id === p.id)!.dur)).toBeLessThanOrEqual(at(22)); expect(items.find((i) => i.id === p.id)!.locked).toBeFalsy(); }
+      expect(apply(apply(items, c), undoOf(items, c))).toEqual(items);
+    }
   });
   it("nothing missed: nothing to do; another day: nothing is missed", () => {
     expect(fitRest(day, today(at(7)))).toBeNull();
     expect(fitRest(day, tomorrow)).toBeNull();
+  });
+});
+
+describe("time comes free", () => {
+  const read = T("Read", null, 30, { planStart: at(16), category: "health" }), day = [T("a", at(15), 60), read, T("list", null, 30, { planStart: null })];
+  it("what lost its time gets one again, at its own time if that's free; the list stays the list", () => {
+    expect(comeBack(day, today(at(14)))!).toMatchObject({ put: [{ id: "Read", start: at(16, 5) }], moved: [{ title: "Read", to: at(16, 5) }] });
+  });
+  it("no room, or its moment is over: it stays off", () => {
+    expect(comeBack(day, today(at(21, 40)))).toBeNull();
+    expect(comeBack([T("Breakfast", null, 20, { planStart: at(8) })], today(at(16)))).toBeNull();
+  });
+});
+
+describe("a sick day made smaller", () => {
+  const day = [T("main", at(9), 90), T("Gym", at(17), 60, { category: "health" }), T("Lunch", at(12), 30, { category: "rest" }), T("Meditate", at(21), 10, { category: "health", recurrenceId: "r" }), T("Script", at(14), 60),
+    T("Emails", at(16), 30, { recurrenceId: "e" }), T("Call", at(11), 30, { locked: true }), T("Walk the dog", at(18), 20, { category: "health" }), T("on", at(8), 60, { state: "running" })];
+  it("main thing, meals, easy habits and fixed ones stay; the rest is off or tomorrow; undo is exact", () => {
+    const c = lighten(day, today(at(9)), "main")!;
+    expect(c.skipped).toEqual(["Gym", "Emails", "Walk the dog"]); expect(c.later).toEqual(["Script"]);
+    expect(apply(day, c)[4]).toMatchObject({ start: null, planStart: null, day: expect.not.stringMatching(day[4].day ?? "x") });
+    expect(apply(apply(day, c), undoOf(day, c))).toEqual(day.map((i) => ({ ...i })));
+    expect(lighten(apply(day, c), today(at(9)), "main")).toBeNull();
+  });
+});
+
+describe("what it says", () => {
+  it("names what lost its time (PLAN 265)", () => {
+    expect(sayPushed({ moved: [], off: ["Read", "Walk"] })).toBe("Read and Walk have no time now");
+    expect(sayPushed({ moved: [], off: ["Read", "Walk", "Mail", "Call"] })).toBe("Read, Walk and 2 more have no time now");
+    expect(sayPushed({ moved: [{ title: "Script", to: 960 }, { title: "Mail", to: 1000 }], off: [], skipped: ["Breakfast"] }, true)).toBe("Script 16:00, Mail 16:40, Breakfast left out");
   });
 });
 
