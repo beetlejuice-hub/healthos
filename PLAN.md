@@ -5070,6 +5070,15 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      what loses its time is named, and comes back when time frees up · "Fit the missed in" puts work first, leaves meals out · the headline
      says the plan first, on every page · sick day: a smaller day to fill, no comparing, "Lighten today" · scrolling nobody planned counts
      against the day and gets no tick · a night with no sleep score starts everyone at 15 · messages show up to 5 lines.
+   - [x] Part 2, 26 Dec (C): Say it changes the plan too, alone or mixed with food and feelings, one Undo for the lot ("move gym to 7pm",
+     "push everything back 30 min", "done with the script", "skip reading", "add call mom tomorrow at 6", "remind me…", "what now";
+     `lib/sayplan` reads, `lib/dosay` does). Siri answers and it happens when the app opens · "smoked a cigarette" is a slip ·
+     quick add reads "11-12:30", and says when it picked the time · a day ahead fills in two taps: "Same as today" / "A usual Thursday",
+     each block can be left out (`lib/daycopy`); on an empty morning, "Same as yesterday" · the line-up holds no meals, breaks or
+     doubles · food logged around a planned meal ticks it, once (`lib/mealtick`).
+   - Part 3 waits on his pick. Calendar checked on 26 Dec: on the phone it starts 598 px down and "now" is two screens lower, it always
+     opens at 07:00, blocks can't be stretched, the block sheet has ~36 controls, the laptop has no week. Designs (calendar A/B/C,
+     Today 1/2, Insights 1/2): https://claude.ai/artifact/Vd7RNmZ5HoG8gV1CKDdaH9
    - A, the plan loses or fakes work: starting another task saves the running one as done (35 min of a 2 h main thing = full
      points, 85 min gone; `stopRunning` in `tempo-client.ts`) · "Fit the missed in" put Breakfast at 20:15 and left the script and
      the client edit with no time · a late start drops blocks and only says "2 have no time now", not which.

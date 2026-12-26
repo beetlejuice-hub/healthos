@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clauses, opsOf, partText, piecesSaid, readDid, readFeel, readSaying, wantsAi, type SayCtx } from "./say";
 import type { Entry, Supplement } from "./types";
 import { atMinute, localDay } from "./time";
+import { smokeAsk, smokeEntry, smokeSaid } from "./smoke";
 
 const NOW = atMinute("2026-12-17", 13 * 60);
 const supp = (id: string, name: string, slot: Supplement["slot"] = "midday"): Supplement => ({ id, name, dose: "1", slot, at: 12 * 60, active: true } as Supplement);
@@ -198,4 +199,50 @@ describe("what you did (PLAN 264)", () => {
   });
   it("didn't do it is a skip", () => expect(kinds("skipped gym 1h")).toEqual(["skip"]));
   it("a note the AI cut down to something done is that", () => expect(piecesSaid([{ kind: "note", text: "walked 40 min" }])).toEqual(["walked 40 min"]));
+});
+
+describe("plain reads with the AI off (PLAN 265, part 2)", () => {
+  it("cigarettes: a note at its time, and the day's count", () => {
+    expect(say("smoked a cigarette")).toEqual(["smoke: 1 cigarette"]);
+    expect(say("smoked")).toEqual(["smoke: 1 cigarette"]);
+    expect(say("had 3 cigs, feeling tired")).toEqual(["smoke: 3 cigarettes", "feel: energy 3/10"]);
+    const p = readSaying("had 2 cigarettes", ctx).parts[0];
+    const ops = opsOf(p, NOW, []);
+    expect(ops).toMatchObject([{ add: { kind: "notice", text: "Smoked 2 cigarettes" } }, { add: { kind: "answer", key: "smoke:2026-12-17", answer: "1-2", at: NOW } }]);
+    const had = ops.flatMap((o, k) => ("add" in o ? [{ ...o.add, id: `e${k}` } as Entry] : []));
+    expect(opsOf(readSaying("smoked another cigarette", ctx).parts[0], NOW, had)[1]).toEqual({ update: "e1", patch: { answer: "3-5" } });
+  });
+  it.each(["smoked weed", "smoked a joint", "craving a cigarette", "want a cigarette", "smoked salmon", "quit smoking", "no cigarettes today"])("%s isn't a cigarette", (s) => {
+    expect(kinds(s)).not.toContain("smoke");
+  });
+  it("said during the day, the whole day is still asked about, and that answer wins", () => {
+    const e = [{ id: "a", kind: "answer", key: "smoke:2026-12-17", answer: "1-2", question: "", at: NOW } as Entry];
+    expect(smokeAsk(e, NOW + 24 * 3600_000)).toEqual({ day: "2026-12-17", when: "yesterday" });
+    const both = [...e, { ...smokeEntry("2026-12-17", "3-5"), id: "b" } as Entry];
+    expect(smokeAsk(both, NOW + 24 * 3600_000)).toBeNull();
+    expect(smokeSaid(both).get("2026-12-17")).toBe("3-5");
+  });
+  it("gym with no length takes the usual one, and says so", () => {
+    expect(say("went to the gym")).toEqual(["did: Gym · 1 h (a guess)"]);
+    const past = [70, 80, 90].map((m, k) => ({ id: `d${k}`, kind: "doing", what: "Gym", cat: "health", at: NOW - (k + 2) * 86400_000, end: NOW - (k + 2) * 86400_000 + m * 60_000 } as Entry));
+    expect(say("worked out", { ...ctx, entries: past })).toEqual(["did: Gym · 1 h 20 min (your usual)"]);
+    expect(say("went for a walk")).toEqual(["did: Walk · 30 min (a guess)"]);
+    expect(kinds("going to the gym later")).toEqual(["note"]);
+  });
+  it("a food with its calories said", () => {
+    const p = readSaying("chicken rice 600 kcal", ctx).parts[0];
+    expect(p.kind === "food" && [p.lines[0].food.name, p.missing]).toEqual(["Chicken rice", []]);
+    expect(opsOf(p, NOW)[0]).toMatchObject({ add: { kind: "food", name: "Chicken rice", macros: { kcal: 600 } } });
+    expect(kinds("burned 300 kcal")).toEqual(["note"]);
+    expect(kinds("had 2 eggs and pizza about 800 calories")).toEqual(["food"]);
+  });
+  it("a meal and nothing about it is a note, not a food", () => {
+    expect(readSaying("had breakfast", ctx).parts).toEqual([{ kind: "note", text: "Had breakfast", meal: "breakfast" }]);
+    expect(kinds("breakfast was good")).not.toContain("smoke");
+  });
+  it("last night is yesterday evening, unless it's about sleep", () => {
+    expect(new Date(readSaying("a few beers last night", ctx).at).getHours()).toBe(22);
+    expect(localDay(readSaying("smoked weed last night", ctx).at)).toBe("2026-12-16");
+    expect(localDay(readSaying("slept badly last night", ctx).at)).toBe("2026-12-17");
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findTask, parseLine, saysMore } from "./smartline";
+import { findTask, isMoment, parseLine, saysMore, type LineCtx } from "./smartline";
 
 const ctx = { nowMin: 10 * 60, dayEnd: 23 * 60, weekday: 2, today: true }; // a Tuesday, 10:00
 const p = (t: string) => parseLine(t, ctx);
@@ -67,5 +67,42 @@ describe("findTask", () => {
     expect(findTask("barbre", pools)).toMatchObject({ kind: "past" });
     expect(findTask("dentist", pools)).toEqual({ kind: "new" });
     expect(findTask("smart new 17", { ...pools, day: [{ title: "smart X 17" }] })).toEqual({ kind: "new" });
+  });
+});
+
+describe("times of day in words, and from–to (PLAN 265, part 2)", () => {
+  const at10: LineCtx = { nowMin: 600, dayEnd: 23 * 60, weekday: 2, today: true };
+  const at20: LineCtx = { ...at10, nowMin: 20 * 60 };
+  const p = (t: string, c = at10) => { const r = parseLine(t, c); return [r.title, r.at, r.dur, r.dayOffset]; };
+  it.each([
+    ["deep work 11:00-12:00", ["deep work", 660, 60, null]],
+    ["edit 11-12", ["edit", 660, 60, null]],
+    ["edit from 2 to 4", ["edit", 840, 120, null]],
+    ["gym 5-7pm", ["gym", 1020, 120, null]],
+    ["call 11-1pm", ["call", 660, 120, null]],
+    ["edit between 3 and 4:30", ["edit", 900, 90, null]],
+    ["edit 9am - 11 tomorrow", ["edit", 540, 120, 1]],
+    ["read chapter 11-12", ["read chapter 11-12", null, null, null]],
+    ["3-4 sets of squats", ["3-4 sets of squats", null, null, null]],
+    ["read before bed", ["read", 22 * 60 + 30, null, null]],
+    ["walk after lunch", ["walk", 810, null, null]],
+    ["gym this evening", ["gym", 1140, null, 0]],
+    ["gym tomorrow morning", ["gym", 540, null, 1]],
+    ["call mom tonight", ["call mom", 1200, null, 0]],
+    ["call mom at 7 tonight", ["call mom", 1140, null, 0]],
+    ["gym friday evening at 6", ["gym", 1080, null, 3]],
+    ["Morning stack", ["Morning stack", null, null, null]],
+    ["Evening routine 20 min", ["Evening routine", null, 20, null]],
+  ])("%s", (t, want) => expect(p(t)).toEqual(want));
+  it("late in the day", () => {
+    expect(p("run in the morning", at20)).toEqual(["run", 540, null, 1]);
+    expect(p("walk after lunch", at20)).toEqual(["walk", null, null, null]);
+    expect(p("walk this evening", at20)).toEqual(["walk", 1200, null, 0]);
+    expect(p("wake up 7:30", at20)).toEqual(["wake up", 450, null, 1]);
+    expect(p("wake up at 7", at20)).toEqual(["wake up", 420, null, 1]);
+  });
+  it("getting up and going to bed are moments", () => {
+    for (const t of ["Wake up", "go to bed", "bedtime", "alarm"]) expect(isMoment(t)).toBe(true);
+    expect(isMoment("Bed frame")).toBe(false);
   });
 });

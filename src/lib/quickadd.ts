@@ -60,7 +60,7 @@ const DRINK_WORDS: Record<string, string[]> = {
   froccs: ["frocs", "spritzer", "frocc"], prosecco: ["prosecco", "pezsgo", "champagne", "sparkling wine"], "long-drink": ["long drink", "rum coke", "gin tonic", "vodka tonic", "whisky cola", "cuba libre"],
   espresso: ["espresso", "eszpresszo", "presszo"], double: ["double espresso", "dupla espresso", "dupla eszpresszo", "doppio"],
   cappuccino: ["cappuccino", "kapucsino"], latte: ["latte", "flat white", "tejeskave"],
-  redbull: ["red bull", "redbull"], "redbull-sf": ["red bull sugarfree", "sugarfree red bull", "red bull zero"], monster: ["monster", "energy drink", "energiaital"],
+  redbull: ["red bull", "redbull"], "redbull-sf": ["red bull sugarfree", "sugarfree red bull", "red bull zero"], monster: ["monster", "monster energy", "monster energy drink", "energy drink", "energiaital"],
   cola: ["coke", "cola", "coca cola", "kola"], "cola-zero": ["coke zero", "cola zero", "pepsi max", "diet coke"],
   "black-tea": ["tea", "black tea", "tea black"], "green-tea": ["green tea", "zold tea"], preworkout: ["pre workout", "preworkout"],
   beer: ["beer", "sor", "pint", "korso"], "beer-small": ["small beer", "kis sor"], wine: ["wine", "bor", "red wine", "white wine", "voros bor", "feher bor", "rose"],

@@ -142,7 +142,7 @@ export function dayFacts(day: string, x: FactsIn, now: number): DayFacts {
 function slipsOf(day: string, es: Entry[], plan: TempoItem[], by: Map<string, MarkItem>, x: FactsIn): Slip[] {
   const out: Slip[] = [], m = (ms: number) => minOf(day, ms), n = (v: number) => Math.round(v).toLocaleString("en-GB");
   const smoke = smokeSaid(x.entries).get(day);
-  if (smoke && FACTS.smoke[smoke] > 0) out.push({ at: 21 * 60, pts: FACTS.smoke[smoke], why: `${smoke.replace("-", "–")} cigarettes` });
+  if (smoke && FACTS.smoke[smoke] > 0) out.push({ at: Math.min(...x.entries.flatMap((e) => (e.kind === "answer" && e.key === `smoke:${day}` ? [m(e.at)] : []))), pts: FACTS.smoke[smoke], why: `${smoke.replace("-", "–")} cigarettes` });
 
   let left: number = FACTS.alcoholMax;
   for (const e of es) if (e.kind === "drink" && e.alcoholG > 0 && left > 0) { const pts = Math.min(left, e.alcoholG / FACTS.alcoholPer); left -= pts; out.push({ at: m(e.at), pts, why: e.name }); }

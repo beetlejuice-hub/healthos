@@ -3,11 +3,13 @@
  * a sentence"). One box at the top of Today: type, use the keyboard's dictation, or hold the mic. Whatever is said is read
  * (lib/say) and logged at once — food, drinks, how you feel, last night, weight, the stack, what you skipped, notes — and
  * the box shows what it understood, one line each. Undo takes the lot back. Food the parser doesn't know is looked up in
- * the background (the food database, then the AI) and lands logged too, marked as an estimate. Nothing to confirm.
+ * the background (the food database, then the AI) and lands logged too, marked as an estimate. Nothing to confirm: the
+ * list is the receipt, with its own Undo, and goes by itself. What's about the plan ("move gym to 7", "done with the edit",
+ * "remind me at 5", "what now") is done on the plan (PLAN 265; lib/sayplan reads, lib/dosay does).
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { act, getState, newId, offerUndo } from "../lib/store";
+import { act, clearUndo, getState, newId, undoThis } from "../lib/store";
 import { opsOf, partText, piecesSaid, readSaying, wantsAi, foodEntry, drinkEntry, lineText, type SayPart } from "../lib/say";
 import { fromDatabase } from "../lib/fillin";
 import { readAmount, tokens } from "../lib/quickadd";
@@ -17,14 +19,21 @@ import { askAi, useAiStatus } from "../lib/ai/client";
 import { aiDescribe } from "../screens/Log";
 import { pushSayCtx, takeSaid } from "../lib/health-client";
 import type { Found } from "../lib/said";
-import { tempoAddDone, tempoConnected, tempoDelete } from "../lib/tempo-client";
+import { tempoAddDone, tempoConnected, tempoDelete, tempoNow, tempoOther, tempoReady } from "../lib/tempo-client";
+import { aboutPlan, splitPlan, type PlanDo } from "../lib/sayplan";
+import { doPlan, type DidRow } from "../lib/dosay";
+import { startBlock } from "../lib/dayactions";
+import { knownTasks } from "../lib/taskadd";
 import { onSyncSettled, syncSettled } from "../lib/session";
 import type { Entry } from "../lib/types";
 import "./SayBox.css";
 
-const NAME: Record<SayPart["kind"], string> = { food: "Food", feel: "Feeling", sleep: "Sleep", weight: "Weight", supp: "Stack", did: "Done", skip: "Skipped", note: "Note" };
-const COLOR: Record<SayPart["kind"], string> = { food: "var(--kcal)", feel: "var(--mood)", sleep: "var(--wt)", weight: "var(--ok)", supp: "var(--supp)", did: "var(--ok)", skip: "var(--warn)", note: "var(--c-dim)" };
-type Row = { kind: SayPart["kind"]; text: string; busy?: boolean; est?: boolean };
+type Kind = SayPart["kind"] | "plan";
+const NAME: Record<Kind, string> = { plan: "Plan", smoke: "Smoking", food: "Food", feel: "Feeling", sleep: "Sleep", weight: "Weight", supp: "Stack", did: "Done", skip: "Skipped", note: "Note" };
+const COLOR: Record<Kind, string> = { plan: "var(--c-ink)", smoke: "var(--warn)", food: "var(--kcal)", feel: "var(--mood)", sleep: "var(--wt)", weight: "var(--ok)", supp: "var(--supp)", did: "var(--ok)", skip: "var(--warn)", note: "var(--c-dim)" };
+type Row = { kind: Kind; text: string; busy?: boolean; est?: boolean; start?: DidRow["start"] };
+/** How long the list stays once everything on it is done. */
+const STAY_MS = 30_000;
 
 /** Saves one food piece nobody here knew: the food database's median, else the AI (saved as your food, free next time), else a note. */
 async function lookUp(piece: string, at: number, ai: boolean): Promise<{ ids: string[]; row: Row; lines?: Line[] }> {
@@ -92,6 +101,9 @@ export function SayBox() {
   const { on: aiOn } = useAiStatus();
 
   const [head, setHead] = useState<string | null>(null);
+  /** Takes back what the list shows; null: nothing on it can be. */
+  const [undo, setUndo] = useState<{ run: () => void } | null>(null);
+  const close = () => { setRows(null); setHead(null); setUndo(null); setMeal({ lines: [], name: null }); };
   /** The foods just logged (2+ offer "Save as a meal"), the name being typed, and the name it was saved under. */
   const [meal, setMeal] = useState<{ lines: Line[]; name: string | null; saved?: string }>({ lines: [], name: null });
   /** Reads and logs what was said — typed, from the mic, or a few things said to Siri, each at its own time — as one Undo. */
@@ -104,6 +116,19 @@ export function SayBox() {
       return texts.length ? texts.map((t) => ({ text: t.trim(), at: x.at ?? now, found, split: true })) : [{ text: x.text.trim(), at: x.at ?? now, found }];
     });
     if (!said.length) return;
+    clearUndo(); // the list has its own
+    // What's about the plan goes to the plan; the rest of the sentence is logged as ever
+    const plans: { dos: PlanDo[]; at: number }[] = [];
+    const st0 = getState(), ctx = (at: number) => ({ now: at, foods: st0.foods, drinks: st0.drinks, supps: st0.supplements, entries: st0.entries });
+    if (tempoConnected() || (said.some((x) => aboutPlan(x.text, ctx(x.at)).length) && await tempoReady())) {
+      const known = knownTasks([...tempoNow(), ...tempoOther()], st0.entries);
+      said = said.flatMap((x) => {
+        const { dos, rest } = splitPlan(x.text, { now: x.at, today: tempoNow(), other: tempoOther(), known, say: ctx(x.at) });
+        if (!dos.length) return [x];
+        plans.push({ dos, at: x.at });
+        return rest ? [{ ...x, text: rest }] : [];
+      });
+    }
     // What it can only keep as a note goes to the AI first (on, and a few words at least), to be split into pieces it knows
     if (aiOn) {
       const st = getState();
@@ -138,27 +163,52 @@ export function SayBox() {
         } else out.push({ kind: p.kind, text: partText(p) });
       }
     }
-    const label = (rs: Row[]) => `Logged ${rs.length === 1 ? `${NAME[rs[0].kind]}: ${rs[0].text}` : `${rs.length} things ${from ? `you said to ${from}` : "from what you said"}`}`;
     // Undo takes the lot back and clears what the box showed; a lookup still running then drops what it finds.
     let undone = false;
     // what was done goes on the plan too, as done; Undo takes it off again, also one still on its way there
     const placed: string[] = [];
-    const back = () => { undone = true; setRows(null); for (const id of placed) void tempoDelete(id).catch(() => undefined); };
-    offerUndo(ids, label(out), put, back);
-    setRows(out); setHead(from ? `Said to ${from}` : null); setMeal({ lines: eaten, name: null });
+    let planBack: (() => Promise<unknown>) | null = null;
+    const undoAll = (all: string[]) => ({ run: () => {
+      undone = true; close(); undoThis({ ids: all, put });
+      for (const id of placed) void tempoDelete(id).catch(() => undefined);
+      void planBack?.().catch(() => undefined);
+    } });
+    const more: string[] = [];
+    setUndo(ids.length || put.length ? undoAll(ids) : null);
+    let shown = out;
+    const plan = plans.length ? (async () => {
+      const did: DidRow[] = [], backs: (() => Promise<unknown>)[] = [];
+      for (const p of plans) { const r = await doPlan(p.dos, p.at); did.push(...r.rows); if (r.back) backs.unshift(r.back); }
+      planBack = backs.length ? async () => { for (const b of backs) await b(); } : null;
+      if (undone) { await planBack?.(); return; }
+      shown = [...did.map((d): Row => ({ kind: "plan", text: d.text, start: d.start })), ...shown.filter((x) => x.kind !== "plan")];
+      setRows((r) => (r ? shown : r));
+      if (planBack) setUndo(undoAll([...ids, ...more]));
+    })() : null;
+    if (plan) shown = [{ kind: "plan", text: "", busy: true }, ...shown];
+    setRows(shown); setHead(from ? `Said to ${from}` : null); setMeal({ lines: eaten, name: null });
     if (tempoConnected()) for (const d of onPlan) {
       void tempoAddDone(d.what, d.cat, d.from, d.to).then((id) => { if (undone) return tempoDelete(id); placed.push(id); act.updateEntry(d.id, { tempoId: id }); }).catch(() => undefined);
     }
-    if (!pending.length) return;
+    if (!pending.length) { await plan; return; }
     const got = await Promise.all(pending.map((x) => lookUp(x.piece, x.at, !!aiOn)));
     if (undone) { for (const id of got.flatMap((g) => g.ids)) act.removeEntry(id); return; }
     let i = 0;
-    const done = out.map((row) => (row.busy ? got[i++].row : row));
-    offerUndo([...ids, ...got.flatMap((g) => g.ids)], label(done), put, back);
-    setRows((r) => (r ? done : r));   // OK pressed meanwhile: stays hidden
-    const more = got.flatMap((g) => g.lines ?? []);
-    if (more.length) setMeal((m) => (m.saved ? m : { ...m, lines: [...eaten, ...more] }));
+    more.push(...got.flatMap((g) => g.ids));
+    shown = shown.map((row) => (row.busy && row.kind !== "plan" ? got[i++].row : row));
+    setUndo(undoAll([...ids, ...more]));
+    setRows((r) => (r ? shown : r));   // closed meanwhile: stays hidden
+    const found = got.flatMap((g) => g.lines ?? []);
+    if (found.length) setMeal((m) => (m.saved ? m : { ...m, lines: [...eaten, ...found] }));
+    await plan;
   };
+  // the receipt goes by itself once it's all done; a meal being named keeps it there
+  const settled = !!rows?.length && !rows.some((x) => x.busy) && (meal.name == null || !!meal.saved);
+  useEffect(() => {
+    if (!settled) return;
+    const t = setTimeout(() => { setRows(null); setHead(null); setUndo(null); setMeal({ lines: [], name: null }); }, STAY_MS);
+    return () => clearTimeout(t);
+  }, [settled, rows]);
   const sayTyped = (raw: string) => { setText(""); void say([{ text: raw }]); };
 
   // What was said to Siri while the app was closed: taken when Today opens and when the app comes back, once this phone
@@ -209,7 +259,8 @@ export function SayBox() {
       {rows && rows.length > 0 && <ul className="say-got" aria-label="What it logged" aria-live="polite">
         {head && <li className="say-head">{head}</li>}
         {rows.map((r, i) => <li key={i} style={{ "--c": COLOR[r.kind] } as React.CSSProperties} data-busy={r.busy || undefined}>
-          <b>{NAME[r.kind]}</b><span>{r.busy ? `${r.kind === "note" ? "Reading" : "Looking up"} “${r.text}”…` : r.text}</span>
+          <b>{NAME[r.kind]}</b><span>{r.busy && r.kind === "plan" ? "Changing the plan…" : r.busy ? `${r.kind === "note" ? "Reading" : "Looking up"} “${r.text}”…` : r.text}</span>
+          {r.start && <button type="button" className="say-start" onClick={() => { const it = r.start!; close(); void startBlock(it).then((e) => { if (e) setRows([{ kind: "plan", text: e }]); }); }}>Start</button>}
         </li>)}
         {meal.saved ? <li className="say-meal" role="status">Saved “{meal.saved}”. Next time just say “had {meal.saved.toLowerCase()}”.</li>
           : meal.name != null ? <li className="say-meal"><form onSubmit={(e) => { e.preventDefault(); const n = (meal.name ?? "").trim(); if (!n) return; saveMeal(n, meal.lines); setMeal({ ...meal, saved: n }); }}>
@@ -219,7 +270,8 @@ export function SayBox() {
         <li className="say-end">
           {meal.lines.length >= 2 && meal.name == null && !meal.saved && !rows.some((r) => r.busy) &&
             <button type="button" className="linkish" onClick={() => setMeal({ ...meal, name: "" })}>Save these {meal.lines.length} as a meal</button>}
-          <button type="button" className="linkish" onClick={() => { setRows(null); setHead(null); setMeal({ lines: [], name: null }); }}>OK</button>
+          {undo && <button type="button" className="linkish say-undo" onClick={undo.run}>Undo</button>}
+          <button type="button" className="say-x" aria-label="Close" onClick={close}>×</button>
         </li>
       </ul>}
     </div>

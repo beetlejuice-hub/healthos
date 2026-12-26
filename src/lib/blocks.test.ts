@@ -40,6 +40,11 @@ describe("trayOf", () => {
     const tray = trayOf(items, [T("w", null), T("n", null)], [T("old", 600, 30, { day: "2026-12-08" })], 600);
     expect(tray.map((x) => `${x.item.id}:${x.why}`)).toEqual(["h:habit", "n:no time", "w:no time", "m:missed", "old:earlier"]);
   });
+  it("one chip a name, none for what's on that day, no missed lunch, no rest of a habit (PLAN 265)", () => {
+    const today = [T("e1", 500, 30, { title: "Emails" }), T("lunch", 500, 40, { title: "Lunch" }), T("h", 500, 30, { recurrenceId: "r" }), T("h2", 560, 10, { parentId: "h" }), T("g", 500, 30, { title: "Gym" })];
+    const tray = trayAhead([T("g2", 1080, 60, { title: "gym " })], today, [T("e0", null, 30, { title: "emails" })], [T("e2", 500, 30, { title: "Emails" })], 600);
+    expect(tray.map((x) => x.item.id)).toEqual(["e0"]);
+  });
 });
 
 describe("trayAhead", () => {

@@ -29,6 +29,23 @@ const DAYS: Array<[RegExp, number]> = [
   [/^thu(?:r|rs|rsday)?$/, 4], [/^fri(?:day)?$/, 5], [/^sat(?:urday)?$/, 6],
 ];
 
+// A length — "1h30m", "1.5h", "90 min", "half an hour", "an hour and a half". Before times, so
+// "1.5h" is never read as 01:05.
+export const lengthOf = (str: string): number | null => {
+  const t = str.toLowerCase().trim();
+  if (/^(?:an?|one)\s+hour\s+and\s+a\s+half$|^hour\s+and\s+a\s+half$/.test(t)) return 90;
+  if (/^half\s+(?:an\s+)?hour$/.test(t)) return 30;
+  if (/^(?:a\s+)?quarter(?:\s+of\s+an)?\s+hour$/.test(t)) return 15;
+  if (/^(?:an?|one)\s+hour$/.test(t)) return 60;
+  let m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${H}\\s*(?:(\\d+)\\s*${M}?)?$`));
+  if (m) return Math.round(parseFloat(m[1].replace(",", ".")) * 60) + (m[2] ? Number(m[2]) : 0);
+  m = t.match(new RegExp(`^(\\d+)\\s*${M}$`));
+  if (m) return Number(m[1]);
+  return null;
+};
+export const LEN = `(?:(?:an?|one)\\s+hour\\s+and\\s+a\\s+half|hour\\s+and\\s+a\\s+half|half\\s+(?:an\\s+)?hour|(?:a\\s+)?quarter(?:\\s+of\\s+an)?\\s+hour|(?:an?|one)\\s+hour|\\d+(?:[.,]\\d+)?\\s*${H}(?:\\s*\\d+\\s*${M}?)?|\\d+\\s*${M})`;
+
+
 /** An hour said without am/pm: the next time it comes round, so "at 3" at 10:00 is 15:00. */
 function hourFor(h: number, m: number, ctx: LineCtx, sameDay: boolean): number {
   if (h >= 13 || h === 0) return h * 60 + m;
@@ -37,6 +54,28 @@ function hourFor(h: number, m: number, ctx: LineCtx, sameDay: boolean): number {
   if (am >= ctx.nowMin - 30) return am;
   return (h % 12 + 12) * 60 + m;
 }
+
+/** "after lunch", "before bed": a time of day said in words, and the half of the clock it means. */
+const AROUND: Array<[RegExp, (ctx: LineCtx) => number, "am" | "pm"]> = [
+  [/\s(?:right\s+)?before\s+(?:going\s+to\s+)?(?:bed(?:time)?|sleep)(?=[\s,.!-])/i, (c) => c.dayEnd - 30, "pm"],
+  [/\safter\s+breakfast(?=[\s,.!-])/i, () => 9 * 60, "am"],
+  [/\sbefore\s+lunch(?=[\s,.!-])/i, () => 11 * 60 + 30, "am"],
+  [/\safter\s+lunch(?=[\s,.!-])/i, () => 13 * 60 + 30, "pm"],
+  [/\sbefore\s+dinner(?=[\s,.!-])/i, () => 18 * 60, "pm"],
+  [/\safter\s+work(?=[\s,.!-])/i, () => 18 * 60, "pm"],
+  [/\safter\s+dinner(?=[\s,.!-])/i, () => 19 * 60 + 30, "pm"],
+];
+const PART: Record<string, [number, "am" | "pm"]> = {
+  morning: [9 * 60, "am"], afternoon: [15 * 60, "pm"], evening: [19 * 60, "pm"], night: [20 * 60, "pm"],
+};
+/** From here on a part of the day is the evening: said late, it's now, never tomorrow. */
+const EVENING = 18 * 60;
+
+/** Moments, not work: getting up and going to bed take no time from the day. */
+const MOMENT = /^(?:wake(?:\s+up)?|get\s+up|getting\s+up|alarm|(?:go(?:ing)?\s+to\s+)?bed(?:time)?|go\s+to\s+sleep|sleep\s+time)$/i;
+export const isMoment = (title: string) => MOMENT.test(title.trim());
+export const MOMENT_MIN = 5;
+const RISE = /^(?:wake(?:\s+up)?|get\s+up|getting\s+up|alarm)$/i;
 
 export function parseLine(text: string, ctx: LineCtx): Parsed {
   let s = ` ${text} `;
@@ -53,9 +92,34 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
 
   take(/\s(?:locked|lock|fixed)(?=[\s,.!-])/i, () => { locked = true; });
 
+  // "tomorrow evening", "this afternoon", "in the morning", "after lunch": used when no clock time is
+  // said, and it settles which 7 "at 7" is. "Morning stack" stays a name: a part of the day only
+  // counts after a day, "this" or "in the".
+  let part: number | null = null;
+  let half: "am" | "pm" | null = null;
+  const setPart = (at0: number, h: "am" | "pm") => { part = at0; half = h; };
+  take(/\s(?:(this)|in\s+the)\s+(morning|afternoon|evening)(?=[\s,.!-])/i, (m) => {
+    const w = m[2].toLowerCase();
+    setPart(...PART[w]);
+    if (m[1]) dayOffset = 0;
+    // "in the morning", said once the morning is over, is the next one
+    else if (w === "morning" && ctx.today && ctx.nowMin >= 12 * 60 && !/\s(?:today|tomorrow|tmrw|tmr)(?=[\s,.!-])/i.test(s)) dayOffset = 1;
+  });
+  if (part === null) {
+    const m = s.match(/\s(today|tomorrow|tmrw|tmr|sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)\s+(morning|afternoon|evening|night)(?=[\s,.!-])/i);
+    if (m && m.index !== undefined) {
+      setPart(...PART[m[2].toLowerCase()]);
+      s = `${s.slice(0, m.index)} ${m[1]} ${s.slice(m.index + m[0].length)}`;
+    }
+  }
+  if (part === null) for (const [re, when, h] of AROUND) {
+    take(re, () => setPart(when(ctx), h));
+    if (part !== null) break;
+  }
+
   take(/\s(today|tonight|tomorrow|tmrw|tmr|sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)(?=[\s,.!-])/i, (m) => {
     const w = m[1].toLowerCase();
-    if (w === "today" || w === "tonight") dayOffset = 0;
+    if (w === "today" || w === "tonight") { dayOffset = 0; if (w === "tonight" && part === null) setPart(...PART.night); }
     else if (w.startsWith("tom") || w.startsWith("tm")) dayOffset = 1;
     else {
       const d = DAYS.find(([re]) => re.test(w))![1];
@@ -64,35 +128,52 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
   });
   // no day said on another day's page is that day: "8:00" there is the morning
   const sameDay = dayOffset === 0 || (dayOffset === null && ctx.today);
-
-  // A length — "1h30m", "1.5h", "90 min", "half an hour", "an hour and a half". Before times, so
-  // "1.5h" is never read as 01:05.
-  const lengthOf = (str: string): number | null => {
-    const t = str.toLowerCase().trim();
-    if (/^(?:an?|one)\s+hour\s+and\s+a\s+half$|^hour\s+and\s+a\s+half$/.test(t)) return 90;
-    if (/^half\s+(?:an\s+)?hour$/.test(t)) return 30;
-    if (/^(?:a\s+)?quarter(?:\s+of\s+an)?\s+hour$/.test(t)) return 15;
-    if (/^(?:an?|one)\s+hour$/.test(t)) return 60;
-    let m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*${H}\\s*(?:(\\d+)\\s*${M}?)?$`));
-    if (m) return Math.round(parseFloat(m[1].replace(",", ".")) * 60) + (m[2] ? Number(m[2]) : 0);
-    m = t.match(new RegExp(`^(\\d+)\\s*${M}$`));
-    if (m) return Number(m[1]);
-    return null;
+  /** The hour as said, with "tonight" or "in the morning" settling which one. */
+  const hour = (h: number, m: number): number => {
+    if (half === "pm" && h >= 5 && h < 12) return (h + 12) * 60 + m;
+    if (half === "pm" && h === 12 && part !== null && part >= EVENING) return 1440 + m;
+    if (half === "am" && h < 12) return h * 60 + m;
+    return hourFor(h, m, ctx, sameDay);
   };
-  const LEN = `(?:(?:an?|one)\\s+hour\\s+and\\s+a\\s+half|hour\\s+and\\s+a\\s+half|half\\s+(?:an\\s+)?hour|(?:a\\s+)?quarter(?:\\s+of\\s+an)?\\s+hour|(?:an?|one)\\s+hour|\\d+(?:[.,]\\d+)?\\s*${H}(?:\\s*\\d+\\s*${M}?)?|\\d+\\s*${M})`;
+
+  // "11:00-12:00", "from 2 to 4", "5-7pm": a start and an end. Bare numbers only at the end of the
+  // line, and never after words that count something ("chapter 11-12").
+  take(new RegExp(`\\s(?:(from|at|@|between)\\s*)?(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?\\s*(?:-|–|—|to|till?|until|and)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm)?(?=[\\s,.!-])(?!\\s*(?:${H}|${M})\\b)`, "i"), (m) => {
+    const [h1, m1, h2, m2] = [Number(m[2]), Number(m[3] ?? 0), Number(m[5]), Number(m[6] ?? 0)];
+    if (h1 > 24 || h2 > 24 || m1 > 59 || m2 > 59) return false;
+    if (/\sand\s/i.test(m[0]) && m[1]?.toLowerCase() !== "between") return false;
+    const bare = !m[1] && !m[3] && !m[6] && !m[4] && !m[7];
+    const before = s.slice(0, m.index).trim();
+    if (bare && (s.slice(m.index! + m[0].length).trim() !== "" || before === ""
+      || /\b(?:chapters?|ch|ep|episodes?|pages?|parts?|sets?|reps?|levels?|units?|lessons?|scenes?|score|v|version)$/i.test(before))) return false;
+    const clock = (h: number, mm: number, ap: string) => (h % 12 + (ap.toLowerCase() === "pm" ? 12 : 0)) * 60 + mm;
+    const plain24 = (h: number, raw: string) => h >= 13 || h === 0 || raw.length === 2 && raw[0] === "0";
+    let from: number;
+    if (m[4]) from = clock(h1, m1, m[4]);
+    else if (plain24(h1, m[2])) from = h1 * 60 + m1;
+    else if (m[7]) { from = clock(h1, m1, m[7]); if (from >= clock(h2, m2, m[7])) from = (from + 720) % 1440; }
+    else from = hour(h1, m1);
+    let to = m[7] ? clock(h2, m2, m[7]) : plain24(h2, m[5]) ? h2 * 60 + m2 : h2 % 12 * 60 + m2;
+    const step = m[7] || plain24(h2, m[5]) ? 1440 : 720;
+    while (to <= from) to += step;
+    if (to - from > (bare ? 8 : 12) * 60) return false;
+    at = from; dur = to - from;
+  });
 
   // "in 20m" — a when, from now.
-  take(new RegExp(`\\sin\\s+(${LEN})(?=[\\s,.!-])`, "i"), (m) => {
+  if (at === null) take(new RegExp(`\\sin\\s+(${LEN})(?=[\\s,.!-])`, "i"), (m) => {
     const n = lengthOf(m[1]);
     if (n === null) return false;
     at = ctx.nowMin + n;
   });
-  take(new RegExp(`\\s(?:for\\s+)?(${LEN})(?=[\\s,.!-])`, "i"), (m) => {
+  if (dur === null) take(new RegExp(`\\s(?:for\\s+)?(${LEN})(?=[\\s,.!-])`, "i"), (m) => {
     const n = lengthOf(m[1]);
     if (n === null || n <= 0) return false;
     dur = n;
   });
 
+  /** The hour could be either half of the clock. */
+  let unsure = false;
   if (at === null) {
     take(/\s(?:at\s+|@\s*|by\s+)?(midnight|noon|midday|eod|end\s+of\s+(?:the\s+)?day|right\s+now|now|rn|asap)(?=[\s,.!-])/i, (m) => {
       const w = m[1].toLowerCase().replace(/\s+/g, " ");
@@ -105,7 +186,8 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
       const h = Number(m[1]); const mm = Number(m[2]);
       if (h > 24 || mm > 59) return false;
       // "07:30", with its 0, is a 24-hour clock: as said
-      at = m[3] ? (h % 12 + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 + mm : m[1].length === 2 && m[1][0] === "0" ? h * 60 + mm : hourFor(h, mm, ctx, sameDay);
+      at = m[3] ? (h % 12 + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 + mm : m[1].length === 2 && m[1][0] === "0" ? h * 60 + mm : hour(h, mm);
+      unsure = !m[3] && h < 12;
     });
   }
   if (at === null) {
@@ -119,7 +201,8 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
     take(/\s(?:at|@)\s*(\d{1,2})(?=[\s,.!-])/i, (m) => {
       const h = Number(m[1]);
       if (h > 24) return false;
-      at = hourFor(h, 0, ctx, sameDay);
+      at = hour(h, 0);
+      unsure = h < 12;
     });
   }
   const title = s
@@ -128,6 +211,18 @@ export function parseLine(text: string, ctx: LineCtx): Parsed {
     .replace(/^(?:at|for|on|by)\s+|\s+(?:at|for|on|by|from|to)$/i, "")
     .replace(/\s+[,–—-]\s+/g, " ")
     .trim();
+  // a part of the day, when no clock time was said: gone by, the evening is now, the rest is "next free"
+  if (at === null && part !== null) {
+    const p = part as number;
+    const today = dayOffset === 0 || (dayOffset === null && ctx.today);
+    if (!today || p >= ctx.nowMin) at = p;
+    else if (p >= EVENING) at = Math.ceil(ctx.nowMin / 5) * 5;
+  }
+  // "wake up 7:30" said in the evening is tomorrow morning, never 19:30
+  if (typeof at === "number" && unsure && dayOffset === null && ctx.today && RISE.test(title)) {
+    at = (at as number) % 720;
+    if (at < ctx.nowMin) dayOffset = 1;
+  }
   return { title, at, dur, locked, dayOffset };
 }
 

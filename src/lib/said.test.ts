@@ -23,6 +23,14 @@ function fakes(over: Partial<ChewDeps> = {}) {
 }
 
 describe("Siri, worked out at once (owner: \"i ate a burger from ler, log it — right calories, fires ai if it doesnt know\")", () => {
+  it("a plan sentence is kept for the app, and Siri says so; the food beside it is still logged (PLAN 265)", async () => {
+    const { deps, asked } = fakes();
+    const r = await chewSaid("add call the dentist tomorrow at 9:30", empty, deps);
+    expect(r.reply).toMatch(/dentist goes on your plan when HealthOS opens\.$/i);
+    expect(asked).toEqual({ search: [], describe: [], split: [] });
+    const both = await chewSaid("I ate a burger from Ler, remind me to buy milk at 18:00", empty, fakes().deps);
+    expect(both.reply).toMatch(/burger/i); expect(both.reply).toMatch(/buy milk/i);
+  });
   it("a food nobody knows: the database first, then the AI's estimate — and Siri says the calories", async () => {
     const { deps, asked } = fakes();
     const r = await chewSaid("I ate a burger from Ler", empty, deps);

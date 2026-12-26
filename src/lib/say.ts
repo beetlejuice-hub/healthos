@@ -10,6 +10,8 @@
  *   - supplements in your stack: "took magnesium", "took my vitamins" (the slot's ones);
  *   - what you did, with how long: "walked 30 min", "worked on the edit for 2h", "scrolled 40 min" → on the day as done,
  *     ending now unless a time was said (PLAN 264);
+ *     ("went to the gym", with no length, takes your usual one, and says so);
+ *   - cigarettes: "smoked", "had 2 cigs" → a note at its time and the day's count (PLAN 265);
  *   - what you skipped or avoided: "skipped gym", "no coffee today", "didn't eat breakfast" → a note, marked skipped;
  *   - anything else → a note, which the AI already reads.
  * "yesterday" / "tegnap" and a clock time ("at 9", "8:30") move it. Pure; the box (components/SayBox) does the saving.
@@ -21,6 +23,7 @@ import { extractTime, parseMeal, type DrinkLine } from "./quickadd";
 import { gramsOf, macrosOfLine, countText, amountText, type Line } from "./units";
 import { addDays, atMinute, localDay } from "./time";
 import { catOf } from "./dayline";
+import { SMOKE_BANDS, smokeEntry, smokeKey, type SmokeBand } from "./smoke";
 
 export type FeelVals = { mood?: number; energy?: number; focus?: number; stress?: number; anxiety?: number };
 export type SayPart =
@@ -29,9 +32,10 @@ export type SayPart =
   | { kind: "sleep"; text: string; rating?: number; slow?: boolean; tags: string[] }
   | { kind: "weight"; text: string; kg: number }
   | { kind: "supp"; text: string; supps: Supplement[] }
-  | { kind: "did"; text: string; what: string; cat: string; min: number; from: number }
+  | { kind: "did"; text: string; what: string; cat: string; min: number; from: number; /** No length was said: "usual" is the middle of his last ones, "guess" a plain default. */ how?: "usual" | "guess" }
+  | { kind: "smoke"; text: string; n: number }
   | { kind: "skip"; text: string }
-  | { kind: "note"; text: string };
+  | { kind: "note"; text: string; /** "had breakfast" and no more: which meal. */ meal?: string };
 export type Saying = { text: string; at: number; parts: SayPart[] };
 
 export type SayCtx = { foods?: Food[]; drinks?: Drink[]; supps?: Supplement[]; entries?: Entry[]; now: number };
@@ -189,6 +193,47 @@ export function readDid(clause: string): { what: string; cat: string; min: numbe
   if (SCROLLED.test(what)) return { what: "Scrolling", cat: "rest", min };
   return { what: (what[0].toUpperCase() + what.slice(1)).slice(0, 60), cat: catOf(what), min };
 }
+/** Went, with no length said: "went to the gym", "worked out", "went for a walk". */
+const WENT: [RegExp, string, number][] = [
+  [/^(?:went to (?:the )?gym|hit the gym|did (?:the )?gym|worked out|trained|edzettem|voltam edzeni)\b/, "Gym", 60],
+  [/^went (?:for|on) an? (?:\w+ )?walk\b/, "Walk", 30], [/^went (?:for|on) an? (?:\w+ )?(?:run|jog)\b/, "Run", 30],
+  [/^went (?:for|on) an? (?:\w+ )?(?:swim)\b|^went swimming\b/, "Swim", 45], [/^went (?:for|on) an? (?:\w+ )?(?:bike )?ride\b/, "Bike ride", 45],
+];
+function readWent(clause: string, entries: Entry[]): { what: string; cat: string; min: number; how: "usual" | "guess" } | null {
+  const t = fold(clause).replace(/\s+/g, " ").trim().replace(/^i\s+/, "").replace(/^(?:just|then)\s+/, "");
+  if (NOT_YET.test(t)) return null;
+  const w = WENT.find(([re]) => re.test(t)); if (!w) return null;
+  const past = entries.flatMap((e) => (e.kind === "doing" && e.what.toLowerCase() === w[1].toLowerCase() && e.end ? [Math.round((e.end - e.at) / 60_000)] : []))
+    .filter((m) => m >= 5 && m <= 300).slice(-15).sort((a, b) => a - b);
+  return { what: w[1], cat: "health", ...(past.length >= 3 ? { min: past[Math.floor(past.length / 2)], how: "usual" as const } : { min: w[2], how: "guess" as const }) };
+}
+
+const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, another: 1, "1 more": 1, "one more": 1, two: 2, "a couple": 2, "a couple of": 2, three: 3, "a few": 3, few: 3, some: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, "half a pack": 10, "half a pack of": 10, "a pack": 20, "a pack of": 20, egy: 1, ket: 2, harom: 3 };
+const CIG = "(?:cigs?|ciggies|ciggy|cigarettes?|smokes?|cigit?|cigarettat?|szal cigit?)";
+/** Cigarettes, and how many. Wanting one, quitting, or weed isn't one. */
+export function readSmoke(clause: string): number | null {
+  const t = fold(clause).replace(/\s+/g, " ").trim().replace(/^i\s+/, "").replace(/^(?:just|also|then)\s+/, "");
+  if (NOT_YET.test(t) || SKIP.test(t) || /\b(crav\w*|quit\w*|stop\w*|weed|joint|blunt|vape|vaped|spliff|hash|smoke[- ]?free|wanted|almost|nearly|smell\w*)\b/.test(t)) return null;
+  const m = new RegExp(`^(?:(?:had|smoked|have|having|smoking|szivtam|elszivtam)\\s+)?(\\d{1,2}(?: more)?|${Object.keys(COUNT).sort((a, b) => b.length - a.length).join("|")})\\s+${CIG}(?=$|[ ,])`).exec(t);
+  if (m) { const n = COUNT[m[1]] ?? parseInt(m[1], 10); return n > 0 && n <= 60 ? n : null; }
+  if (/^(?:smoked|cigiztem|dohanyoztam)(?: (?:again|outside|today|once|one|on the balcony))?$/.test(t)) return 1;
+  const k = /^smoked (\d{1,2}|two|three|four|five|six)(?: today| times)?$/.exec(t);
+  return k ? COUNT[k[1]] ?? +k[1] : null;
+}
+
+/** "chicken rice 600 kcal": a food with the calories he said. Burning them, or a goal, isn't food. */
+function readKcal(clause: string): Line | null {
+  const m = /(?:\b(?:about|around|like|~)\s*)?\b(\d{2,4})\s*(?:kcal|cals?|calories|kaloria)\b/i.exec(clause);
+  if (!m || /\b(burn\w*|goal|target|left|deficit|surplus|under|over|limit|remaining|budget|minus|total)\b/i.test(clause)) return null;
+  const kcal = +m[1]; if (kcal < 10 || kcal > 5000) return null;
+  const name = food(`${clause.slice(0, m.index)} ${clause.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim()).replace(/^(?:an?|some|of|with)\s+|[\s,:(]+(?:for|of|with|at)?[\s,:)]*$/gi, "").trim();
+  const title = name ? name[0].toUpperCase() + name.slice(1) : "Food";
+  const f = { id: `custom:said-${fold(title).replace(/[^a-z0-9]+/g, "-")}-${kcal}`, name: title, per100: { kcal, p: 0, c: 0, f: 0 }, units: [{ name: "portion", g: 100 }], source: "custom" } as Food;
+  return { food: f, count: 1, unit: "portion" };
+}
+/** "had lunch", "breakfast": the meal, with nothing said about what it was. */
+const MEAL = /^(?:(?:my|a|some)\s+)?(breakfast|lunch|dinner|snack|brunch|supper)$/;
+
 const SCROLLED = /^(?:scrolling|tiktok|youtube|instagram|reels|phone)$/;
 
 const SKIP = /^(?:i\s+)?(?:skipped|skip|skipping|didn'?t|did not|didnt|haven'?t|have not|never|avoided|avoiding|missed|no|without|zero|nem|kihagytam)\b/;
@@ -240,6 +285,9 @@ function when(text: string, now: number): { text: string; at: number; said: bool
   const back = y.test(text);
   const { text: rest, minute } = extractTime(text.replace(y, " ").replace(/\s{2,}/g, " ").trim());
   const today = localDay(now), day = back ? addDays(today, -1) : today;
+  // "a few beers last night": yesterday evening, unless it's about sleep
+  const late = /(?<!\babout )\blast night\b|\btegnap este\b/i;
+  if (minute == null && late.test(text) && !SLEEP.test(fold(text))) return { text: text.replace(late, " ").replace(/\s{2,}/g, " ").trim(), at: atMinute(addDays(today, -1), 22 * 60), said: true };
   if (minute != null) return { text: rest, at: atMinute(day, minute), said: true };
   if (back) return { text: rest, at: now - 24 * 3600_000, said: false };
   return { text: rest, at: now, said: false };
@@ -254,7 +302,7 @@ type Kind = SayPart["kind"];
 export function readSaying(raw: string, ctx: SayCtx): Saying {
   const { text, at, said } = when(plainScores(raw.trim()).replace(/\b(?:an|one) hour and a half\b|\bone and a half hours?\b/gi, "90 min"), ctx.now);
   const foods = ctx.foods ?? [], drinks = ctx.drinks ?? [], supps = ctx.supps ?? [], entries = ctx.entries ?? [];
-  const read: { kind: Kind; text: string; part?: SayPart }[] = [];
+  const read: { kind: Kind; text: string; part?: SayPart; line?: Line }[] = [];
   for (const c of clauses(text)) {
     const kg = readWeight(c);
     if (kg != null) { read.push({ kind: "weight", text: c, part: { kind: "weight", text: c, kg } }); continue; }
@@ -263,6 +311,14 @@ export function readSaying(raw: string, ctx: SayCtx): Saying {
     const t = fold(c).trim();
     const did = SKIP.test(t) ? null : readDid(c);
     if (did) { read.push({ kind: "did", text: c, part: { kind: "did", text: c, ...did, from: at } }); continue; }
+    const went = did || SKIP.test(t) ? null : readWent(c, entries);
+    if (went) { read.push({ kind: "did", text: c, part: { kind: "did", text: c, ...went, from: at } }); continue; }
+    const cigs = readSmoke(c);
+    if (cigs != null) { read.push({ kind: "smoke", text: c, part: { kind: "smoke", text: c, n: cigs } }); continue; }
+    const said600 = SKIP.test(t) ? null : readKcal(c);
+    if (said600) { read.push({ kind: "food", text: said600.food.name, line: said600 }); continue; }
+    const meal = MEAL.exec(fold(food(c)).trim());
+    if (meal && !foods.some((f) => fold(f.name) === meal[1])) { const text = `Had ${meal[1]}`; read.push({ kind: "note", text, part: { kind: "note", text, meal: meal[1] } }); continue; }
     // "had a good workout", "had a shower" aren't meals; "had a rough day" is a feeling
     const eats = EAT.test(t) && !NOT_FOOD.test(t);
     const fv = readFeel(c);
@@ -281,20 +337,26 @@ export function readSaying(raw: string, ctx: SayCtx): Saying {
   // join neighbours of the same kind: a meal said in pieces is one meal, one feeling, one note
   const parts: SayPart[] = [];
   const allNotes = read.length > 0 && read.every((r) => r.kind === "note");
+  if (allNotes && read.length === 1 && read[0].part) return { text: raw.trim(), at, parts: [read[0].part] };
   if (allNotes) return { text: raw.trim(), at, parts: [{ kind: "note", text: raw.trim() }] };
   for (const r of read) {
     const last = parts[parts.length - 1];
-    if (r.kind === "food") {
-      if (last?.kind === "food") { last.text = `${last.text}, ${r.text}`; continue; }
+    if (r.kind === "food" && r.line) {
+      if (last?.kind === "food") last.lines.push(r.line);
+      else parts.push({ kind: "food", text: "", lines: [r.line], drinks: [], missing: [] });
+    } else if (r.kind === "food") {
+      if (last?.kind === "food") { last.text = last.text ? `${last.text}, ${r.text}` : r.text; continue; }
       parts.push({ kind: "food", text: r.text, lines: [], drinks: [], missing: [] });
     } else if (r.kind === "feel" && last?.kind === "feel" && r.part?.kind === "feel") { last.text += `, ${r.text}`; last.values = { ...last.values, ...r.part.values }; }
     else if (r.kind === "sleep" && last?.kind === "sleep" && r.part?.kind === "sleep") { last.text += `, ${r.text}`; last.rating ??= r.part.rating; last.slow ??= r.part.slow; last.tags.push(...r.part.tags); }
     else if (r.kind === "note" && last?.kind === "note") last.text += `, ${r.text}`;
+    else if (r.kind === "smoke" && last?.kind === "smoke" && r.part?.kind === "smoke") last.n += r.part.n;
+    else if (r.kind === "note" && r.part) parts.push(r.part);
     else if (r.kind === "skip" || r.kind === "note") parts.push({ kind: r.kind, text: r.text });
     else if (r.part) parts.push(r.part);
   }
   for (const p of parts) {
-    if (p.kind !== "food") continue;
+    if (p.kind !== "food" || !p.text) continue;
     for (const x of parseMeal(p.text, foods, drinks)) {
       if (x.drink) p.drinks.push(x.drink);
       else if (x.line) p.lines.push(x.line);
@@ -355,6 +417,7 @@ export function opsOf(p: SayPart, at: number, entries: Entry[] = []): Op[] {
     case "did": return [{ add: { kind: "doing", at: p.from, what: p.what, cat: p.cat, end: p.from + p.min * 60_000 } as New }];
     case "skip": return [{ add: { kind: "notice", at, text: `Skipped: ${partText(p)}` } as New }];
     case "note": return [{ add: { kind: "notice", at, text: p.text } as New }];
+    case "smoke": return smokeOps(p.n, at, entries);
     case "sleep": {
       const day = localDay(at);
       const had = entries.find((e) => e.kind === "sleep" && localDay(e.at) === day) as Extract<Entry, { kind: "sleep" }> | undefined;
@@ -362,6 +425,20 @@ export function opsOf(p: SayPart, at: number, entries: Entry[] = []): Op[] {
       return had ? [{ update: had.id, patch }] : [{ add: { kind: "sleep", at, ...patch } as New }];
     }
   }
+}
+
+/** The cigarette at its time, and the day's count: what he said today added up, never lower than an answer already there. */
+function smokeOps(n: number, at: number, entries: Entry[]): Op[] {
+  const day = localDay(at), key = smokeKey(day);
+  const before = entries.reduce((s, e) => s + (e.kind === "notice" && localDay(e.at) === day ? +(/^Smoked (\d+) cigarettes?$/.exec(e.text)?.[1] ?? 0) : 0), 0);
+  const total = before + n, band: SmokeBand = total >= 6 ? "6+" : total >= 3 ? "3-5" : "1-2";
+  const had = entries.filter((e): e is Extract<Entry, { kind: "answer" }> => e.kind === "answer" && e.key === key).sort((a, b) => b.at - a.at)[0];
+  const rank = (b: string) => SMOKE_BANDS.indexOf(b as SmokeBand);
+  const out: Op[] = [{ add: { kind: "notice", at, text: `Smoked ${n} cigarette${n === 1 ? "" : "s"}` } as New }];
+  // before 21:00, so tomorrow's question about the whole day is still asked, and its answer wins
+  if (!had) out.push({ add: { ...smokeEntry(day, band), at: Math.min(at, atMinute(day, 21 * 60 - 1)) } as New });
+  else if (rank(band) > rank(had.answer)) out.push({ update: had.id, patch: { answer: band } as Partial<Entry> });
+  return out;
 }
 
 const lenText = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
@@ -373,9 +450,10 @@ export function partText(p: SayPart): string {
     case "sleep": return [p.rating != null ? `last night ${p.rating}/10` : "last night", p.slow ? "slow to fall asleep" : "", ...p.tags].filter(Boolean).join(" · ");
     case "weight": return `${p.kg} kg`;
     case "supp": return p.supps.map((s) => s.name).join(", ");
-    case "did": return `${p.what} · ${lenText(p.min)}`;
+    case "did": return `${p.what} · ${lenText(p.min)}${p.how === "usual" ? " (your usual)" : p.how === "guess" ? " (a guess)" : ""}`;
     // under the "Skipped" label: "skipped gym" says "gym"; "didn't drink", "no coffee" stay as said
     case "skip": return p.text.replace(/^(?:i\s+)?(?:skipped|skip|skipping|kihagytam)\s+/i, "") || p.text;
     case "note": return p.text;
+    case "smoke": return `${p.n} cigarette${p.n === 1 ? "" : "s"}`;
   }
 }

@@ -98,6 +98,25 @@ export function pushRest(items: TempoItem[], by: number, d: Day): Change | null 
   return next ? dropAt(items, next.id, roundUp5(Math.max(next.start!, d.nowMin ?? 0) + by), d) : null;
 }
 
+/** "Push everything back 30 min": every later block by that much, gaps kept. Fixed ones and the running one stay and are gone
+ *  around. A last block with no room to go later stays as late as it can; with no room at all it loses its time, by name. */
+export function shiftAll(items: TempoItem[], by: number, d: Day): Change | null {
+  const now = d.nowMin ?? 0, w = walls(items, [], d);
+  const rest = items.filter((i) => canMove(i) && i.start != null && !isMissed(i, d.nowMin)).sort((p, q) => p.start! - q.start!);
+  const c: Change = { put: [], moved: [], off: [] };
+  let free = 0;
+  for (const i of rest) {
+    const end = Math.max(d.planEndMin, endOf(i)), want = roundUp5(Math.max(i.start!, now) + by);
+    if (i.alongside) { if (want + i.dur <= end) { c.put.push({ id: i.id, start: want, plan: want }); c.moved.push({ title: i.title, to: want }); } continue; }
+    let s = clear(Math.max(want, free), i.dur, w);
+    if (s + i.dur > end) s = clear(Math.max(end - i.dur, free, now), i.dur, w);
+    if (s + i.dur > end) { c.put.push({ id: i.id, start: null }); c.off.push(i.title); continue; }
+    free = s + i.dur;
+    if (s !== i.start) { c.put.push({ id: i.id, start: s, plan: s }); c.moved.push({ title: i.title, to: s }); }
+  }
+  return c.put.length ? c : null;
+}
+
 /** A meal or a break long past its time, or the morning routine in the afternoon: doing it now makes no sense. */
 const MORNING = /\bmorning\b/i;
 const overNow = (i: TempoItem, at: number, now: number) => (isFree(i) ? now - (at + i.dur) > 120 : MORNING.test(i.title) && now >= 12 * 60);

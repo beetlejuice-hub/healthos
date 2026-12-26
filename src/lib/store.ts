@@ -447,12 +447,18 @@ let undo: Undo | null = null;
 const undoListeners = new Set<() => void>();
 const emitUndo = () => undoListeners.forEach((l) => l());
 export const offerUndo = (ids: string[], label: string, put?: Entry[], back?: () => void) => { undo = { ids, label, at: Date.now(), ...(put?.length ? { put } : {}), ...(back ? { back } : {}) }; emitUndo(); };
+/** The Undo on offer, taken off the screen by someone who shows it their own way (Say it's list). */
+export const takeUndo = (): Undo | null => { const u = undo; if (u) clearUndo(); return u; };
 export const clearUndo = () => { undo = null; emitUndo(); };
+/** What was logged comes off, what was changed or deleted goes back as it was. */
+export const undoThis = (u: Pick<Undo, "ids" | "put" | "back">) => {
+  u.back?.();
+  const ids = new Set([...u.ids, ...(u.put ?? []).map((e) => e.id)]);
+  commit({ ...state, entries: [...state.entries.filter((e) => !ids.has(e.id)), ...(u.put ?? [])].sort(byTime) });
+};
 export const runUndo = () => {
   if (!undo) return;
-  undo.back?.();
-  const ids = new Set([...undo.ids, ...(undo.put ?? []).map((e) => e.id)]);
-  commit({ ...state, entries: [...state.entries.filter((e) => !ids.has(e.id)), ...(undo.put ?? [])].sort(byTime) });
+  undoThis(undo);
   clearUndo();
 };
 export function useUndo(): Undo | null {

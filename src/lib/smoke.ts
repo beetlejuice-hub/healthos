@@ -24,8 +24,11 @@ export const smokeKey = (day: string) => `smoke:${day}`;
 export const SMOKE_UNSURE = "don't remember";
 export const SMOKE_QUESTION = "Cigarettes that day?";
 
+/** Said during the day ("smoked a cigarette", PLAN 265): what's known so far, not the day's answer, so it's still asked. */
+const partWay = (e: Entry) => e.kind === "answer" && minuteOfDay(e.at) < 21 * 60;
+
 /** The days with an answer of any kind, "don't remember" too: not asked again. */
-export const smokeAnswered = (entries: Entry[]) => new Set(entries.flatMap((e) => (e.kind === "answer" && e.key.startsWith("smoke:") ? [e.key.slice(6)] : [])));
+export const smokeAnswered = (entries: Entry[]) => new Set(entries.flatMap((e) => (e.kind === "answer" && e.key.startsWith("smoke:") && !partWay(e) ? [e.key.slice(6)] : [])));
 
 /** What you said, by day (the latest answer wins). */
 export function smokeSaid(entries: Entry[]): Map<string, SmokeBand> {

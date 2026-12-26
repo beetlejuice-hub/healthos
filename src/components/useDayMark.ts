@@ -33,6 +33,9 @@ function askLook(now: number) {
 }
 
 const DAYS = 14, STEP = 15;
+/** The 14 days before today, once they're read; null until then. `useDay` tells when they land. */
+export const pastItems = () => look?.items ?? null;
+
 export type Pt = [number, number];
 
 function useDayMark(tick: number) {

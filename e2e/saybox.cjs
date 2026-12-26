@@ -67,8 +67,8 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const note = today(s).find((e) => e.kind === 'notice');
   check(`not food or a feeling → a note, his words (${note && note.text})`, note && note.text === 'went downstairs and forgot why' && today(s).length === 1);
   check(`…after asking the AI, which found only a note (${calls.filter((c) => c.task === 'say').length} asks)`, calls.filter((c) => c.task === 'say').length === 1);
-  await pg.locator('.say-got').getByRole('button', { name: 'OK' }).click();
-  check('OK hides the lines', await pg.locator('.say-got').count() === 0);
+  await pg.locator('.say-got').getByRole('button', { name: 'Close' }).click();
+  check('× hides the lines', await pg.locator('.say-got').count() === 0);
 
   // 3b. a sentence the reader can't split: the AI cuts it into pieces, each logged as what it is
   const had = today(s).length;
@@ -107,14 +107,14 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`…and says how to use it (${savedTxt})`, /had protein breakfast/.test(savedTxt));
   const w390 = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`…fits a phone (${w390} px)`, w390 <= 390);
-  await pg.locator('.say-got').getByRole('button', { name: 'OK' }).click();
+  await pg.locator('.say-got').getByRole('button', { name: 'Close' }).click();
   const n0 = today(await st()).length;
   await box.fill('had protein breakfast'); await box.press('Enter');
   await pg.waitForSelector('.say-got li:has-text("Protein breakfast")', { timeout: 3000 }).catch(() => {});
   const plate = today(await st()).slice(n0).find((e) => e.kind === 'food');
   check(`next time its name logs the plate (${plate && plate.name}, ${plate && plate.count} ${plate && plate.unit})`, !!plate && plate.name === 'Protein breakfast' && plate.unit === 'plate' && today(await st()).length === n0 + 1);
   check('one food: no meal offer', await pg.getByRole('button', { name: /as a meal/ }).count() === 0);
-  await pg.locator('.say-got').getByRole('button', { name: 'OK' }).click();
+  await pg.locator('.say-got').getByRole('button', { name: 'Close' }).click();
   await pg.setViewportSize({ width: 1280, height: 900 });
 
   // 4. food nobody knows: the AI looks it up after, logged as an estimate
@@ -132,12 +132,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.waitForSelector('.say-got li:has-text("kept as a note")', { timeout: 5000 }).catch(() => {});
   s = await st();
   check(`AI off: kept as a note (${today(s).filter((e) => e.kind === 'notice').map((e) => e.text).join(' / ')})`, today(s).some((e) => e.kind === 'notice' && /^Ate: a decent lunch$/.test(e.text)));
-  const toast = await pg.getByRole('button', { name: /undo/i }).first().locator('..').innerText();
-  check(`the undo says what it became, not what was guessed first (${toast.replace(/\s+/g, ' ')})`, /Note/.test(toast) && !/Food: a decent lunch/.test(toast));
+  const toast = await pg.locator('.say-got').innerText();
+  check(`the list says what it became, not what was guessed first (${toast.replace(/\s+/g, ' ')})`, /Note/.test(toast) && !/Food: a decent lunch/.test(toast));
   await pg.locator('.say').screenshot({ path: OUT + 'saybox-note.png' });
 
   // 6. said to Siri while the app was shut: taken when the app comes back, each at the time it was said, one Undo
-  await pg.locator('.say-got').getByRole('button', { name: 'OK' }).click().catch(() => {});
+  await pg.locator('.say-got').getByRole('button', { name: 'Close' }).click().catch(() => {});
   siri = [{ id: 'siri-1', at: new Date('2026-12-17T07:10:00').getTime(), text: 'slept badly' }, { id: 'siri-2', at: new Date('2026-12-17T07:40:00').getTime(), text: 'had 2 eggs, feeling great' }];
   const before = today(await st()).length;
   await pg.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

@@ -5,7 +5,10 @@
  * hours, each block's place in it, and the tray of what's lined up without a time.
  */
 import { lanesOf } from "./daycal";
+import { isFree } from "./dayfacts";
 import type { TempoItem } from "./tempoday";
+
+const key = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Pixels per minute on the column: an hour is 64 px, so a 15-minute block still holds its name. */
 export const PX = 64 / 60;
@@ -57,9 +60,15 @@ export type Tray = { item: TempoItem; why: "no time" | "missed" | "earlier" | "h
 /** Planning a day ahead (PLAN 264: "me at night"): what's lined up there, what waits with no time, and what today and the
  *  days before left undone — habits stay out, they have their own copy each day. */
 export function trayAhead(there: TempoItem[], todays: TempoItem[], waiting: TempoItem[], left: TempoItem[], nowMin: number): Tray[] {
-  const has = new Set(there.map((i) => i.id)), not = (l: TempoItem[]) => l.filter((i) => !has.has(i.id) && !i.recurrenceId);
+  const has = new Set(there.map((i) => i.id)), habits = new Set(todays.filter((i) => i.recurrenceId).map((i) => i.id));
+  // a lunch or a break missed today isn't work left over, and the rest of a habit belongs to its own day
+  const not = (l: TempoItem[]) => l.filter((i) => !has.has(i.id) && !i.recurrenceId && !(i.parentId && habits.has(i.parentId)) && !isFree(i));
   const over = trayOf(not(todays), [], [], nowMin).map((x): Tray => ({ item: x.item, why: "today" }));
-  return [...trayOf(there, not(waiting), [], -1), ...over, ...trayOf([], [], not(left), -1)];
+  // one chip a name, and none for what's on that day already
+  const names = new Set(there.filter((i) => i.start != null || i.state !== "planned").map((i) => key(i.title)));
+  const own = trayOf(there, [], [], -1);
+  own.forEach((x) => names.add(key(x.item.title)));
+  return [...own, ...[...trayOf([], not(waiting), [], -1), ...over, ...trayOf([], [], not(left), -1)].filter((x) => { const k = key(x.item.title); if (names.has(k)) return false; names.add(k); return true; })];
 }
 export function trayOf(items: TempoItem[], waiting: TempoItem[], left: TempoItem[], nowMin: number): Tray[] {
   const out: Tray[] = [], seen = new Set<string>();

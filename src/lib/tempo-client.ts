@@ -452,6 +452,18 @@ export async function tempoLog(title: string, category: string, at = new Date(),
 
 /** Today's items as they stand now, outside a component. */
 export const tempoNow = () => state.items;
+/** Told of every change to the plan, outside React. */
+export const onTempo = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
+/** What's not on today: waiting for a time, left behind in the last week, and the days ahead. */
+export const tempoOther = (): TempoItem[] => [...(state.waiting ?? []), ...(state.left ?? []), ...(state.ahead ?? [])];
+/** Whether it's connected, once that's known: a sentence said while the app is still opening waits for the plan, `ms` at most. */
+export function tempoReady(ms = 6000): Promise<boolean> {
+  if (state.status !== "loading") return Promise.resolve(tempoConnected());
+  return new Promise((ok) => {
+    const end = () => { clearTimeout(t); subs.delete(see); ok(tempoConnected()); }, see = (s: TempoDayState) => { if (s.status !== "loading") end(); };
+    const t = setTimeout(end, ms); subs.add(see);
+  });
+}
 export const tempoConnected = () => state.status === "ok" || state.status === "error";
 
 /** Something that already happened, put in the plan as done (a block the band spotted, PLAN 231 idea 6). */
@@ -488,6 +500,20 @@ export async function tempoPlan(title: string, category: string, startMin: numbe
   }
   await refreshTempo();
   return { id, pushed, back: pushed && undoOf(items, pushed) };
+}
+/** Several blocks on a day at once, where they were worked out to go (lib/daycopy). Returns their ids, for Undo. */
+export async function tempoPlanMany(rows: { title: string; cat: string; start: number; dur: number }[], day: string): Promise<string[]> {
+  const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
+  const { data, error } = await db().from("items").insert(rows.map((r) => ({ user_id: uid, day, title: r.title, category: r.cat, kind: "task", locked: false, state: "planned",
+    plan_start_min: r.start, plan_dur_min: r.dur, start_min: r.start, dur_min: r.dur, estimate_min: r.dur, priority: 2 }))).select("id");
+  if (error) throw error;
+  await refreshTempo();
+  return (data ?? []).map((r) => String((r as { id: string }).id));
+}
+export async function tempoDeleteMany(ids: string[]): Promise<void> {
+  const { error } = await db().from("items").delete().in("id", ids);
+  if (error) throw error;
+  await refreshTempo();
 }
 /** An added block taken off again, and what it pushed put back. */
 export async function tempoUnplan(id: string, back: Change | null): Promise<void> { await tempoDelete(id); if (back?.put.length) await tempoArrange(back); }
@@ -659,9 +685,16 @@ export async function tempoUnskip(it: TempoItem): Promise<void> { await patch(it
 /** To tomorrow, without a time (Tempo's strip places it). */
 /* ------------------------------------------------------------------ reminders (PLAN 240 item 5) */
 
-export async function tempoRemind(text: string, day: string, timeMin: number | null): Promise<void> {
+export async function tempoRemind(text: string, day: string, timeMin: number | null): Promise<string> {
   const uid = await userId(); if (!uid) throw new Error("Tempo isn't connected");
-  const { error } = await db().from("reminders").insert({ user_id: uid, text: text.trim(), day, time_min: timeMin });
+  const { data, error } = await db().from("reminders").insert({ user_id: uid, text: text.trim(), day, time_min: timeMin }).select("id").single();
+  if (error) throw error;
+  await refreshTempo();
+  return String((data as { id: string }).id);
+}
+/** Taken off again (Undo of one just made). */
+export async function tempoRemindDelete(id: string): Promise<void> {
+  const { error } = await db().from("reminders").delete().eq("id", id);
   if (error) throw error;
   await refreshTempo();
 }

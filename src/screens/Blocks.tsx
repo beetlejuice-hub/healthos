@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RME, type PointerEvent as RPE } from "react";
 import { errText } from "../lib/errtext";
 import { PickMain } from "../components/DaySheets";
+import { DayCopy } from "../components/DayCopy";
 import { EditSheet } from "../components/EditSheet";
 import { StepsNow, TaskSearch, type Sugg } from "../components/Plan";
 import { QuickAdd } from "../components/QuickAdd";
@@ -162,6 +163,9 @@ export function PlanScreen() {
         onPlace={(it, m) => (m == null ? void run(wrap(() => tempoNoTime(it))) : place(it, m))}
         onAdd={(title, m, l, d, c) => add(title, c, m, l, d)}
         onStart={(title, c, l) => void run(() => logDoing(title, c, [...t.items, ...(t.waiting ?? []), ...(t.left ?? [])], l))} />}
+
+      {on && items != null && view >= today && <DayCopy key={`copy ${view}`} view={view} today={today} nowMin={nowMin} todays={t.items} there={items} dayEnd={cfg?.planEndMin ?? 22 * 60} run={run}
+        landed={() => { if (!isToday) changed.current++; }} reload={() => (isToday ? Promise.resolve() : loadDayPlan(view, now).then((x) => setGot({ day: view, items: x ?? [] })))} />}
 
       {on && tray.length > 0 && <section className="bp-tray" aria-label="Lined up">
         <h2>Lined up <small>{pick ? "now tap a time on the day" : "tap one, then tap a time"}</small></h2>

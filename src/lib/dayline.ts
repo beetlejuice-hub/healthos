@@ -133,7 +133,7 @@ export function catOf(title: string): string {
   if (/\b(gym|workout|run|walk|lift|train|cardio|swim|bike|yoga|stretch|sauna|doctor|physio)/.test(t)) return "health";
   if (/\b(email|admin|bank|tax|errand|shop|clean|chore|laundry|call|bills)/.test(t)) return "admin";
   if (/\b(friend|family|mum|mom|dad|date|party|dinner with|drinks)/.test(t)) return "social";
-  if (/\b(rest|nap|read|lunch|dinner|breakfast|cook|eat|tv|game|chill|wind)/.test(t)) return "rest";
+  if (/\b(rest|nap|read|lunch|dinner|breakfast|cook|eat|tv|game|chill|wind|wake|get up|bed|sleep|shower|medit)/.test(t)) return "rest";
   return "work";
 }
 

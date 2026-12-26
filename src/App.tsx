@@ -19,6 +19,7 @@ import { useNow } from "./screens/Today";
 import { DayBar, DayTab } from "./components/DayLine";
 import { DayMarkProvider } from "./components/useDayMark";
 import { startBand } from "./lib/band-client";
+import { startMealTick } from "./lib/mealtick-client";
 import { startUsage } from "./lib/usage-client";
 import { startHealth } from "./lib/health-client";
 
@@ -103,6 +104,7 @@ export function App() {
   const signedIn = !!auth.session;
   useClaudeSnap(signedIn);
   useEffect(() => { if (signedIn) { startBand(); startHealth(); startUsage(); } }, [signedIn]);
+  useEffect(() => (signedIn ? startMealTick() : undefined), [signedIn]);
 
   // Forgotten workouts close themselves: on open, when the app comes back, and every few minutes.
   useEffect(() => {

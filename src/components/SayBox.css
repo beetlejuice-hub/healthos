@@ -20,7 +20,7 @@
 .say-got li[data-busy] span { color: var(--c-dim); }
 .say-got .say-end { justify-content: flex-end; min-height: 0; }
 .say-got li.say-head { min-height: 0; font: 700 11px var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }
-.say-got .say-end { gap: 16px; }
+.say-got .say-end { gap: 16px; margin-top: -8px; }
 .say-got li.say-meal { min-height: 0; font-size: 13.5px; color: var(--c-dim); }
 .say-meal form { display: flex; gap: 8px; width: 100%; }
 /* 16px: smaller and the iPhone zooms in on tap */
@@ -28,3 +28,8 @@
 .say-meal input:focus { border-color: var(--c-dim); }
 .say-meal .say-go { height: 40px; border-radius: 12px; }
 .say-meal .say-go:disabled { opacity: .4; cursor: default; }
+.say-got .say-end { align-items: center; }
+.say-got .say-x { all: unset; cursor: pointer; display: grid; place-items: center; width: 44px; height: 40px; font-size: 20px; line-height: 1; color: var(--c-dim); }
+.say-got .say-undo { min-height: 40px; color: var(--c-ink); font-weight: 700; }
+.say-start { all: unset; cursor: pointer; flex: none; margin-left: auto; padding: 0 16px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--c-ink); color: var(--c-bg); font: 700 14px var(--f-sans); }
+.say-x:focus-visible, .say-start:focus-visible { outline: 2px solid var(--c-ink); outline-offset: 2px; }

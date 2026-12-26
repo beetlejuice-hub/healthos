@@ -36,7 +36,7 @@ function sayStarted(before: TempoItem[], id: string, title: string, left: Switch
   });
 }
 /** A planned one back where it stood before it was started. */
-const unstart = (item: TempoItem) => async () => {
+export const unstart = (item: TempoItem) => async () => {
   for (const e of doingOf(item.id)) act.removeEntry(e.id);
   await tempoUnstart(item);
   await tempoArrange({ put: [{ id: item.id, start: item.start, dur: item.dur, plan: item.planStart ?? null, planDur: item.planDur ?? null, day: item.day ?? null }], moved: [], off: [] });
@@ -69,8 +69,7 @@ export async function lightenToday(day: string): Promise<string | null> {
 }
 
 /** Done with what's running now. */
-export async function finishNow(item?: TempoItem): Promise<string | null> {
-  const at = Date.now();
+export async function finishNow(item?: TempoItem, at = Date.now()): Promise<string | null> {
   closeOpen(at);
   if (!item) return null;
   try { await tempoDone(item, new Date(at)); if (item.day == null || item.day === localDay(at)) await fillFreed(localDay(at), at).catch(() => undefined); return null; } catch (e) { return msg(e); }

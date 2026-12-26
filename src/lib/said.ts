@@ -9,6 +9,7 @@
  * Pure apart from what it's given: the lookups come in as `deps`, so it's tested with fakes.
  */
 
+import { splitPlan, type PlanDo } from "./sayplan";
 import type { Drink, Food, Supplement } from "./types";
 import type { DrinkLine } from "./quickadd";
 import { readAmount, tokens } from "./quickadd";
@@ -71,7 +72,8 @@ function partSaid(p: SayPart): string {
     case "supp": return `took ${partText(p)}`;
     case "did": return partText(p).replace(" · ", ", ");
     case "skip": return `skipped ${partText(p)}`;
-    case "note": return "a note";
+    case "note": return p.meal ? p.meal : "a note";
+    case "smoke": return partText(p);
   }
 }
 
@@ -83,18 +85,29 @@ export function replyOf(phrases: string[], open: string[]): string {
   return said.length ? `Logged ${list}.${later}` : open.length ? `Got it.${later}` : "Got it.";
 }
 
+/** Plan sentences, for Siri: what will happen, and that it needs the app open. No clock times: the server's clock isn't his. */
+function planSaid(dos: PlanDo[]): string {
+  const bits = dos.map((d) => (d.k === "add" ? `${d.title} goes on your plan` : d.k === "remind" ? `your reminder, ${d.text}, is set` : ""));
+  const said = bits.filter(Boolean), rest = bits.length > said.length ? ["your plan changes"] : [];
+  return `Got it. ${cap([...said, ...rest].join(", and "))} when HealthOS opens.`;
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** Reads what was said and works out everything it can before the reply (see the top of the file). */
 export async function chewSaid(text: string, ctx: SaidCtx, deps: ChewDeps): Promise<Chewed> {
   const read = (t: string) => readSaying(t, { now: deps.now, foods: ctx.foods, drinks: ctx.drinks, supps: ctx.supps, entries: [] });
   let texts = [text];
-  if (deps.split && wantsAi(read(text))) {
+  // the plan isn't here: a plan sentence is done when the app opens, and is said so; only the rest is read now
+  const plan = splitPlan(text, { now: deps.now, today: [], other: [], say: { now: deps.now, foods: ctx.foods, drinks: ctx.drinks, supps: ctx.supps, entries: [] } });
+  if (plan.dos.length && !plan.rest) return { texts, found: [], reply: planSaid(plan.dos), open: [] };
+  if (!plan.dos.length && deps.split && wantsAi(read(text))) {
     const pieces = await deps.split(text).catch(() => null);
     const said = pieces ? piecesSaid(pieces) : null;
     if (said) texts = said;
   }
   const found: Found[] = [], open: string[] = [], phrases: string[] = [];
   let n = 0;
-  for (const t of texts) {
+  for (const t of plan.dos.length ? [plan.rest] : texts) {
     for (const p of read(t).parts) {
       phrases.push(partSaid(p));
       if (p.kind !== "food") continue;
@@ -107,7 +120,7 @@ export async function chewSaid(text: string, ctx: SaidCtx, deps: ChewDeps): Prom
       });
     }
   }
-  return { texts, found, reply: replyOf(phrases, open), open };
+  return { texts, found, reply: [replyOf(phrases, open), plan.dos.length ? planSaid(plan.dos).replace(/^Got it\. /, "") : ""].filter(Boolean).join(" "), open };
 }
 
 /** Your foods, drinks and stack, trimmed to what reading needs (nutrients and notes stay in the app). */

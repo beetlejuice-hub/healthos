@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, comeBack, dropAt, lighten, fitRest, movedBy, nudge, placeOn, pushRest, sayPushed, swap, undoOf, type Change, type Day } from "./planmoves";
+import { apply, comeBack, dropAt, lighten, fitRest, movedBy, nudge, placeOn, pushRest, sayPushed, shiftAll, swap, undoOf, type Change, type Day } from "./planmoves";
 import type { TempoItem } from "./tempoday";
 
 const T = (id: string, start: number | null, dur = 30, x: Partial<TempoItem> = {}): TempoItem => ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", planStart: start, planDur: dur, ...x });
@@ -102,6 +102,28 @@ describe("the rest of the day later", () => {
   it("nothing ahead: nothing to move", () => expect(pushRest([T("a", at(9), 30, { state: "done" })], 15, today(at(12)))).toBeNull());
 });
 
+describe("push everything back", () => {
+  it("every later block by that much, the gaps kept; done and missed ones stay", () => {
+    const day = [T("done", at(8), 30, { state: "done" }), T("missed", at(9), 30), T("a", at(12), 60), T("b", at(13), 30), T("late", at(18), 30)];
+    expect(starts(day, shiftAll(day, 30, today(at(11, 50))))).toEqual({ done: at(8), missed: at(9), a: at(12, 30), b: at(13, 30), late: at(18, 30) });
+  });
+  it("fixed ones stay and nothing lands on them", () => {
+    const day = [T("a", at(12), 30), T("call", at(13), 60, { locked: true }), T("b", at(14), 30)];
+    expect(starts(day, shiftAll(day, 45, today(at(11))))).toEqual({ a: at(14), call: at(13), b: at(14, 45) });
+  });
+  it("one that was due already goes from now", () => {
+    const day = [T("a", at(12), 60)];
+    expect(starts(day, shiftAll(day, 30, today(at(12, 10))))).toEqual({ a: at(12, 40) });
+  });
+  it("the last one stays by the day's end if there's room, else it's named", () => {
+    const room = [T("a", at(18), 60), T("read", at(21, 30), 30)];
+    expect(starts(room, shiftAll(room, 60, today(at(17))))).toEqual({ a: at(19), read: at(21, 30) });
+    const full = [T("a", at(20, 30), 60), T("read", at(21, 30), 30)], c = shiftAll(full, 30, today(at(17)))!;
+    expect(c.off).toEqual(["read"]); expect(starts(full, c)).toEqual({ a: at(21), read: null });
+  });
+  it("nothing ahead: nothing to move", () => expect(shiftAll([T("a", at(9), 30, { state: "done" })], 15, today(at(12)))).toBeNull());
+});
+
 describe("fitting in what was missed", () => {
   const day = [T("habit", at(8), 15, { recurrenceId: "r" }), T("main", at(9), 90), T("mail", at(10, 30), 30), T("gym", at(17), 60), T("dinner", at(18, 30), 45, { locked: true })];
   it("main thing first, then tasks, then habits, in the free time, nothing planned moves", () => {
@@ -189,7 +211,7 @@ describe("putting it back", () => {
     const buf = T("buf", at(13, 35), 20, { kind: "buffer" });
     const day = [T("a", at(9), 30), T("b", at(13), 30), buf, T("c", at(14), 60), T("d", at(21, 30), 30), T("list", null, 30, { planStart: null })];
     const d = today(at(8));
-    for (const c of [dropAt(day, "a", at(13), d), dropAt(day, "c", at(21), d), dropAt(day, "list", at(9), d), swap(day, "a", "c", d), pushRest(day, 30, d), fitRest(day, today(at(15)))]) {
+    for (const c of [dropAt(day, "a", at(13), d), dropAt(day, "c", at(21), d), dropAt(day, "list", at(9), d), swap(day, "a", "c", d), pushRest(day, 30, d), shiftAll(day, 30, d), fitRest(day, today(at(15)))]) {
       expect(c).not.toBeNull();
       expect(apply(apply(day, c!), undoOf(day, c!))).toEqual(day);
     }
@@ -202,7 +224,7 @@ describe("putting it back", () => {
       const now = at(7) + rnd(80) * 5, d = today(now), free = items.filter((i) => !i.locked && i.start! >= now);
       if (free.length < 2) continue;
       const a = free[rnd(free.length)], b = free[rnd(free.length)];
-      for (const c of [dropAt(items, a.id, now + rnd(60) * 5, d), swap(items, a.id, b.id, d), pushRest(items, 15 + rnd(4) * 15, d), fitRest(items, d)]) {
+      for (const c of [dropAt(items, a.id, now + rnd(60) * 5, d), swap(items, a.id, b.id, d), pushRest(items, 15 + rnd(4) * 15, d), shiftAll(items, 15 + rnd(4) * 15, d), fitRest(items, d)]) {
         if (!c) continue;
         const after = apply(items, c);
         // blocks he laid on top of the past stay as they were: look only at what's ahead
