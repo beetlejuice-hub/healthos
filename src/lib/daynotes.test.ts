@@ -40,6 +40,9 @@ describe("missing", () => {
   it("counts how far behind the plan is, by its blocks that should be over", () => {
     const items = [{ id: "a", min: 90, planEnd: 700 }, { id: "b", min: 60, planEnd: 800, doneAt: 800 }, { id: "c", min: 200, planEnd: 1200 }];
     expect(missing(x({ facts: facts({ noPlan: false, items }) }))[0].text).toBe("1 h 30 behind on your plan");
+    const last = facts({ noPlan: false, items: items.slice(0, 2) });
+    expect(missing(x({ facts: last }))[0].fix).toBe("one thing from it still counts"); // nothing left to start next
+    expect(ids(x({ facts: last, now: 1300 }))).not.toContain("plan"); // two hours before bed it's let go
     expect(ids(x({ facts: facts({ noPlan: false, items: items.map((i) => (i.id === "a" ? { ...i, doneAt: 700 } : i)) }) }))).toEqual([]);
   });
 });

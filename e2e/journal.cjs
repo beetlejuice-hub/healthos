@@ -2,7 +2,7 @@
 // note, every part of the day, ai reads it and analyzes from time to tme"). Today's Journal button opens one long page:
 // earlier days above, today below, saved as you type, the time put in when you come back to it. With enough written, the
 // AI reads it on its own (once, not again within 12 h) and says what it noticed; its context carries the journal.
-const { chromium, APP, OUT, handle } = require('./harness.cjs');
+const { chromium, APP, OUT, handle, tables } = require('./harness.cjs');
 
 (async () => {
   const b = await chromium.launch(); const errs = [];
@@ -55,6 +55,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.evaluate(() => window.scrollTo(0, 0)); await pg.screenshot({ path: OUT + 'journal.png' });
   const wide = await pg.evaluate(() => document.documentElement.scrollWidth);
   check(`phone: nothing wider than the screen (${wide} px)`, wide <= 390);
+  // two devices wrote on the same day before they synced: one page with both, and typing on leaves nothing out
+  const mineRow = [...tables.entries.values()].find((r) => JSON.stringify(r).includes('lunch heavy')), swap = (o) => JSON.parse(JSON.stringify(o), (k, v) => (k === 'text' ? 'typed on the laptop' : k === 'id' ? 'zz' : k === 'at' && typeof v === 'number' ? v + 3600e3 : v));
+  check('today\'s page is on the server', !!mineRow);
+  tables.entries.set(`${mineRow.user_id}|zz`, { ...swap(mineRow), updated_at: new Date(Date.parse(mineRow.updated_at) + 60e3).toISOString() });
+  await pg.reload(); await pg.waitForSelector('.journal'); await pg.waitForFunction(() => /typed on the laptop/.test(document.querySelector('.jr-day[data-today] textarea').value), null, { timeout: 8000 }).catch(() => {});
+  const both = await box.inputValue(), top = await pg.locator('.jr-day[data-today] h2').boundingBox(), head = await pg.locator('.jr-head').boundingBox();
+  check('a second page of the same day is in the same box', /lunch heavy/.test(both) && /typed on the laptop/.test(both));
+  check(`opens on today, its title under the header (${Math.round(top.y)} after ${Math.round(head.y + head.height)})`, top.y >= head.y + head.height - 1 && top.y < 300);
+  await box.click(); await box.evaluate((e) => e.setSelectionRange(e.value.length, e.value.length)); await box.pressSequentially(' and on'); await pg.waitForTimeout(900);
+  const today = await pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test')).entries.filter((e) => e.kind === 'journal' && e.day === '2026-12-02'));
+  check(`written on: one page, both kept (${today.length})`, today.length === 1 && /lunch heavy[\s\S]*typed on the laptop[\s\S]*and on/.test(today[0].text));
   console.log('errors: ' + JSON.stringify(errs));
   check('no page errors', errs.length === 0);
   await b.close();

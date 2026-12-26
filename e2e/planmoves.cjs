@@ -112,7 +112,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`Tomorrow: the same time there (${it('lunch').day} ${say('lunch')}; ${await toast()})`, it('lunch').day === TOM && it('lunch').start_min === 780 && await block('Lunch').count() === 0);
   await undo(); check(`…Undo: today again (${it('lunch').day})`, it('lunch').day === D && await block('Lunch').count() === 1);
   await sheet('Lunch');
-  await es.getByRole('button', { name: '15 min later' }).click(); await pg.waitForTimeout(600);
+  await es.getByRole('button', { name: /^More/ }).click(); await es.getByRole('button', { name: '15 min later' }).click(); await pg.waitForTimeout(600);
   check(`sheet +15 (${say('lunch')})`, it('lunch').start_min === 795);
   await pg.screenshot({ path: OUT + 'planmoves-sheet.png' });
   await es.getByRole('button', { name: '15 min earlier' }).click(); await pg.waitForTimeout(600);

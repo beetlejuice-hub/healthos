@@ -141,7 +141,10 @@ function Col({ d, isToday, from, px, week, sel, held, other, carried, nowMin, pu
     return own.id.startsWith(DRAFT) ? { put: [{ id: own.id, start: own.at }] } : dropAt(d.items, own.id, own.at, d.frame, own.dur);
   }, [own, guest?.item, guest?.at, d.items, d.frame, d.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const laid = useMemo(() => {
-    const all = [...d.items, ...(drafts ?? []).filter((i) => !d.out?.has(i.id))], now = layOut(all, from, px), off = layOut((drafts ?? []).filter((i) => d.out?.has(i.id)), from, px);
+    const kept = [...d.items, ...(drafts ?? []).filter((i) => !d.out?.has(i.id))], gone = (drafts ?? []).filter((i) => d.out?.has(i.id));
+    // one he left out that something else covers stands beside it: under it, it couldn't be put back
+    const under = (i: TempoItem) => kept.some((k) => k.start != null && k.state !== "skipped" && k.start < i.start! + i.dur && i.start! < k.start + k.dur);
+    const all = [...gone.filter(under), ...kept], now = layOut(all, from, px), off = layOut(gone.filter((i) => !under(i)), from, px);
     if (!moved) return [...off, ...now];
     const base = guest && !all.some((i) => i.id === guest.item.id) ? [...all, { ...guest.item, start: null, state: "planned" as const }] : all;
     const then = new Map(layOut(apply(base, moved), from, px).map((l) => [l.item.id, l]));
@@ -158,8 +161,8 @@ function Col({ d, isToday, from, px, week, sel, held, other, carried, nowMin, pu
         const style = { top, height, left: `calc(100% * ${lane / lanes})`, width: `calc(100% / ${lanes} - ${lanes > 1 ? 4 : 0}px)`, "--c": colOf(i) } as CSSProperties;
         const on = sel === i.id && !draft;
         return [
-          <button key={i.id} type="button" className="bp-b" data-s={st} data-kind={i.kind} data-draft={draft || undefined} data-out={out || undefined} data-drag={dragging || undefined} data-left={left || undefined} data-short={height < 40 || undefined} data-thin={height < 22 || undefined} data-side={lanes > 1 || undefined} data-on={on || undefined}
-            style={style} {...(guestHere ? { tabIndex: -1 } : {})} aria-pressed={draft ? !out : undefined}
+          <button key={i.id} type="button" className="bp-b" data-s={st} data-kind={i.kind} data-draft={draft || undefined} data-out={out || undefined} data-drag={dragging || undefined} data-left={left || undefined} data-short={height < 40 || undefined} data-thin={height < 22 || undefined} data-tiny={height < 11 || undefined} data-side={lanes > 1 || undefined} data-on={on || undefined}
+            title={week && height < 40 ? `${i.title}, ${when}` : undefined} style={style} {...(guestHere ? { tabIndex: -1 } : {})} aria-pressed={draft ? !out : undefined}
             aria-label={`${i.title}, ${hm(i.start!)} to ${hm(i.start! + i.dur)}${draft ? (out ? ", left out" : ", offered") : st === "done" ? ", done" : st === "running" ? ", on now" : st === "missed" ? ", missed" : ""}${star ? ", main thing" : ""}`}
             onPointerDown={(e) => { if (!guestHere && !out) down(e, i, d.day); }} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
             onContextMenu={(e) => { if (pressed()) e.preventDefault(); }}

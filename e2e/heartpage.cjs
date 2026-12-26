@@ -210,7 +210,7 @@ function world({ seed = 7, everyMin = 1 } = {}) {
   await pg.locator('.hp-st').screenshot({ path: OUT + 'heartpage-checkins-phone.png' });
   await pg.locator('.hp').screenshot({ path: OUT + 'heartpage-phone.png' });
   const pm = pg.locator('.hp-morn svg'); await pm.scrollIntoViewIfNeeded(); const pb = await pm.boundingBox();
-  await pg.touchscreen.tap(pb.x + 8 + (pb.width - 56) * (25.5 / 30), pb.y + 60); await pg.waitForTimeout(250);
+  await pg.touchscreen.tap(pb.x + 8 + (pb.width - 66) * (25.5 / 30), pb.y + 60); await pg.waitForTimeout(250);
   check(`phone: a tap on a morning opens that day (${await pg.locator('.hp-day .sl-title').innerText()})`, /Sun · 4 Oct/.test(await pg.locator('.hp-day .sl-title').innerText()));
   await ctx.close();
 

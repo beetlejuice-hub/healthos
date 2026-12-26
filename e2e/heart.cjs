@@ -51,10 +51,11 @@ function world({ days, everyMin = 1, seed = 1 }) {
     await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
+    await pg.waitForLoadState('networkidle'); 
     await pg.evaluate(([doses, workouts]) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}');
       s.entries = doses.map((at, i) => ({ id: 'c' + i, kind: 'drink', at, name: 'Coffee', ml: 250, caffeineMg: 95, alcoholG: 0, kcal: 2 }));
-      s.workouts = workouts; localStorage.setItem(k, JSON.stringify(s)); }, [w.doses, w.workouts]);
-    await pg.goto(APP + '#insights/timeline'); await pg.reload(); await pg.waitForSelector('.master');
+      s.workouts = workouts; history.replaceState(null, '', '#insights/timeline'); localStorage.setItem(k, JSON.stringify(s)); location.reload(); }, [w.doses, w.workouts]).catch(() => {}); // in one go: a save in between puts the empty account back
+    await pg.waitForSelector('.master');
     await pg.waitForFunction(() => /usual|learning/.test(document.querySelector('.mg-canvas')?.getAttribute('data-hr') ?? ''), null, { timeout: 8000 }).catch(() => {});
     await pg.waitForTimeout(400);
     return { ctx, pg };

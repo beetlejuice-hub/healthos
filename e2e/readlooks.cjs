@@ -45,6 +45,7 @@ const FINAL = { greeting: 'Morning.', items: [{ type: 'pattern', title: 'Beer ni
     await pg.goto(APP + '#today');
     await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
     await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
+    await pg.waitForLoadState('networkidle'); // the first sync saves over what's planted (harness seed)
     await pg.evaluate((es) => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k) || '{}'); s.entries = es; s.workouts = []; s.ai = { ...(s.ai || {}), digest: null, chat: [] }; localStorage.setItem(k, JSON.stringify(s)); }, log(plant));
     await pg.goto(APP + '#today'); await pg.reload(); await pg.waitForSelector('#feel');
     for (let i = 0; i < 200 && calls.filter((c) => c.task === 'digest').length < 2; i++) await pg.waitForTimeout(100);

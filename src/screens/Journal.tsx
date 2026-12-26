@@ -8,7 +8,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { askAi, chatContext, useAiStatus } from "../lib/ai/client";
-import { JOURNAL_ASK, journalChars, journalDay, journalDays, readDue, stampFor } from "../lib/journal";
+import { JOURNAL_ASK, journalChars, journalDay, journalDays, journalPages, readDue, stampFor } from "../lib/journal";
 import { act, getState, useStore } from "../lib/store";
 import { addDays, dayLabel, localDay } from "../lib/time";
 import { Md } from "../components/Md";
@@ -51,7 +51,9 @@ export function Journal() {
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setShown((n) => Math.min(n + 7, days.length)); });
     io.observe(el); return () => io.disconnect();
   }, [days.length]);
-  useLayoutEffect(() => { window.scrollTo(0, document.body.scrollHeight); }, []);
+  // today's page to the top, below the header that stays put (scrolling to the very end hid its first line behind it)
+  const past = useRef(days.length > 0);
+  useLayoutEffect(() => { if (past.current) document.querySelector(".jr-day[data-today]")?.scrollIntoView({ block: "start" }); }, []);
   const last = reads.at(-1);
   return (
     <div className="calm journal">
@@ -77,18 +79,21 @@ export function Journal() {
 }
 
 function Day({ day, today }: { day: string; today: string }) {
-  const entry = useStore((s) => journalDay(s.entries, day));
+  const entries = useStore((s) => s.entries), entry = useMemo(() => journalDay(entries, day), [entries, day]);
+  // the stored pages whose words are in the box: saving writes over these and no others (another device may have added one)
+  const mine = useRef<string[]>(journalPages(entries, day).map((p) => p.id));
   const [text, setText] = useState(entry?.text ?? ""), ref = useRef<HTMLTextAreaElement>(null), saveT = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isToday = day === today;
   // grow with the words: one long page, no inner scrolling
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }, [text]);
-  useEffect(() => { if (entry && entry.text !== text && document.activeElement !== ref.current) setText(entry.text); }, [entry?.text]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (entry && entry.text !== text && document.activeElement !== ref.current && !saveT.current) { mine.current = journalPages(getState().entries, day).map((p) => p.id); setText(entry.text); } }, [entry?.text]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (t: string) => {
     if (saveT.current) clearTimeout(saveT.current);
     saveT.current = setTimeout(() => {
-      const e = journalDay(getState().entries, day), at = Date.now();
-      if (e) act.updateEntry(e.id, { text: t, edited: at } as never);
-      else if (t.trim()) act.addEntry({ kind: "journal", at, day, text: t, edited: at });
+      saveT.current = null;
+      const at = Date.now(), [page, ...rest] = journalPages(getState().entries, day).filter((p) => mine.current.includes(p.id));
+      if (page) { act.updateEntry(page.id, { text: t, edited: at } as never); rest.forEach((p) => act.removeEntry(p.id)); mine.current = [page.id]; }
+      else if (t.trim()) mine.current = [act.addEntry({ kind: "journal", at, day, text: t, edited: at }).id];
     }, 600);
   };
   // the time goes in when writing starts again after a pause (or the day's first words)

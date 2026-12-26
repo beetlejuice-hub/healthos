@@ -79,6 +79,8 @@ class ScreenFailed extends Component<{ children: ReactNode; route: string }, { f
 /** Once the first screen has drawn, the others come down in the background, so a tab opens at once. */
 const fetchTheRest = () => { for (const k of Object.keys(IMPORTS) as (keyof Loads)[]) load.quiet(k); };
 
+const INS_SEEN = "healthos.insightsSeen";
+
 /**
  * Four screens, one job each (owner, 29 Sept): Today = what needs you now; Log = add things;
  * Workout = bold logging at the gym; Insights = every metric (built for the laptop); AI = the chat, which can also write first. Settings
@@ -87,13 +89,20 @@ const fetchTheRest = () => { for (const k of Object.keys(IMPORTS) as (keyof Load
 export function App() {
   const auth = useAuth();
   const unseen = useScoutUnseen();
-  const aiUnread = useAiUnread();
+  const [insSeen, setInsSeen] = useState(() => { try { return Number(localStorage.getItem(INS_SEEN)) || 0; } catch { return 0; } });
+  const aiUnread = useAiUnread(insSeen);
   useAiAuto(auth.session?.user.id);
   useInbox();
   useEnergyGoal();
   useDayKeeper(useNow(60_000));
   const [route, setRoute] = useState<Route>(() => readRoute()[0]);
   useEffect(fetchTheRest, []);
+  // the tab's red number is for news since he last looked: opening Insights is looking (its Ask AI button still says how many)
+  useEffect(() => {
+    if (route !== "insights" && route !== "ai") return;
+    const seen = () => { const at = Date.now(); setInsSeen(at); try { localStorage.setItem(INS_SEEN, String(at)); } catch { /* private mode */ } };
+    seen(); return seen;
+  }, [route]);
   useEffect(() => {
     const on = () => { setRoute(readRoute()[0]); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", on);
@@ -149,7 +158,7 @@ export function App() {
           <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") || (r === "insights" && route === "ai") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
             {r === "today" ? <DayTab /> : <i />}
             {r[0].toUpperCase() + r.slice(1)}
-            {r === "insights" && aiUnread > 0 && route !== "ai" && <b className="tabbadge" aria-label={`${aiUnread} new from AI`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
+            {r === "insights" && aiUnread > 0 && route !== "ai" && route !== "insights" && <b className="tabbadge" aria-label={`${aiUnread} new from AI`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
             {r === "insights" && !aiUnread && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
           </a>
         ))}

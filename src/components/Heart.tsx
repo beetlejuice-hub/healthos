@@ -289,7 +289,7 @@ function Mornings({ band, awake, ns, evs, today, span, sel, onSel, w }: { band: 
     // Today's is only part of a day, so it waits until the day's done.
     { id: "awake", name: "Awake average · workouts left out", unit: "bpm", color: SERIES.awake, vals: days.map((d) => (d < today ? awake.get(d)?.avg ?? null : null)) },
   ];
-  const phone = w < 640, ch = phone ? 112 : 132, gap = 22, x0 = 8, x1 = w - 2 - 48, cw = (x1 - x0) / span, cx = (k: number) => x0 + (k + 0.5) * cw;
+  const phone = w < 640, ch = phone ? 112 : 132, gap = 22, x0 = 8, x1 = w - 2 - 58, cw = (x1 - x0) / span, cx = (k: number) => x0 + (k + 0.5) * cw;
   const r = span > 45 ? 2 : 3, markTop = 3 * (ch + gap) + 6, H = markTop + 4 * 11 + 34;
   const k = hov ?? days.indexOf(sel);
   const colOf = (e: PointerEvent<SVGRectElement> | MouseEvent<SVGRectElement>) => { const b = e.currentTarget.getBoundingClientRect(), i = Math.floor(((e.clientX - b.left) / b.width) * span); return i >= 0 && i < span ? i : null; };

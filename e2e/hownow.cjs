@@ -34,6 +34,8 @@ const { chromium, APP, OUT, handle, rate } = require('./harness.cjs');
   check(`later: the row stays, last values faint, no slider open (${await pg.locator('#feel .t3-lab').innerText()})`, /last 13:00/.test(await pg.locator('#feel .t3-lab').innerText()) && await cellSays('mood') === 'Mood, last 4' && await pg.locator('#feel [role=slider]').count() === 0);
 
   // A gym session at 15:00, logged.
+  // after the first sync, or its save writes over the planted workout
+  await pg.waitForLoadState('networkidle'); await pg.waitForTimeout(300);
   await pg.evaluate(() => { const k = 'healthos.v1:u-test', s = JSON.parse(localStorage.getItem(k)); s.workouts = [...(s.workouts || []), { id: 'gw', template: 'Upper A', startedAt: new Date('2026-10-02T15:00:00').getTime(), endedAt: new Date('2026-10-02T16:00:00').getTime() }]; localStorage.setItem(k, JSON.stringify(s)); });
   // 17:10 — more than 2 h later: it asks again.
   await pg.clock.setFixedTime(new Date('2026-10-02T17:10:00')); await pg.reload(); await pg.waitForSelector('text=Settings');

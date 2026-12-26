@@ -30,9 +30,14 @@ export function hoursOf(items: TempoItem[], dayStartMin: number, planEndMin: num
 export type Laid = { item: TempoItem; top: number; height: number; lane: number; lanes: number };
 /** Each block's top and height in px from the column's first hour; overlaps side by side; an alongside block keeps its own lane. */
 export function layOut(items: TempoItem[], from: number, px = PX): Laid[] {
-  // one too short to hold its name takes the room it's drawn in: the block right after it goes beside it, not over it
-  const spans = onColumn(items).map((b) => ({ b, a: b.start!, z: b.start! + Math.max(Math.floor((THIN - 1) / px), b.dur) }));
-  return lanesOf(spans).map((p) => ({ item: p.b, top: (p.a - from) * px, height: Math.max(THIN, Math.max(5, p.b.dur) * px - 2), lane: p.lane, lanes: p.lanes }));
+  // one too short to hold its name takes the room it's drawn in: the block right after it goes beside it, not over it.
+  // A quarter of an hour is always room enough: in the week's small scale it's drawn thinner instead of halving its neighbour
+  const on = onColumn(items), starts = on.map((b) => b.start!).sort((a, b) => a - b);
+  const spans = on.map((b) => ({ b, a: b.start!, z: b.start! + Math.max(Math.min(15, Math.floor((THIN - 1) / px)), b.dur) }));
+  return lanesOf(spans).map((p) => {
+    const next = starts.find((s) => s >= p.b.start! + Math.max(15, p.b.dur)), room = next == null ? THIN : Math.max(9, (next - p.b.start!) * px - 1);
+    return { item: p.b, top: (p.a - from) * px, height: Math.max(Math.min(THIN, room), Math.max(5, p.b.dur) * px - 2), lane: p.lane, lanes: p.lanes };
+  });
 }
 
 /** A tap at `y` px down the column → minutes of the day, on the 5 minutes. */
@@ -86,6 +91,7 @@ export function nowCard(items: TempoItem[], nowMin: number): NowCard {
   return next ? { k: "next", item: next, inMin: next.start! - nowMin } : { k: "free" };
 }
 
+const ROUTINE = /\b(morning|evening|night)\b.*\broutine\b|\bwind(ing)?[ -]?down\b/i;
 export type Tray = { item: TempoItem; why: "no time" | "missed" | "earlier" | "habit" | "today" };
 /**
  * What's lined up without a time: today's tasks with no set time and earlier days' waiting ones, habits not yet placed,
@@ -111,8 +117,10 @@ export function trayOf(items: TempoItem[], waiting: TempoItem[], left: TempoItem
   for (const i of items) if (open(i) && i.start == null && i.recurrenceId) add(i, "habit");
   for (const i of items) if (open(i) && i.start == null) add(i, "no time");
   for (const i of waiting) if (open(i)) add(i, "no time");
-  for (const i of items) if (open(i) && i.start != null && !i.alongside && i.start + Math.max(i.dur, 15) <= nowMin) add(i, "missed");
-  for (const i of left) if (open(i)) add(i, "earlier");
+  for (const i of items) if (open(i) && i.start != null && !i.alongside && !isFree(i) && i.start + Math.max(i.dur, 15) <= nowMin) add(i, "missed");
+  // an old day's lunch or morning routine isn't work left over, and one lined up already isn't lined up twice
+  const names = new Set([...out.map((x) => x.item), ...items].map((i) => key(i.title)));
+  for (const i of left) if (open(i) && !isFree(i) && !ROUTINE.test(i.title) && !names.has(key(i.title))) { names.add(key(i.title)); add(i, "earlier"); }
   return out;
 }
 

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, getState, useStore } from "../lib/store";
 import { makeSample } from "../lib/sample";
 import { signOut, useSyncStatus, currentSyncer } from "../lib/session";
@@ -19,12 +20,30 @@ import { bandExport } from "../lib/band-client";
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
+/** The page is long (PLAN 266): a row at the top jumps to its parts. "#settings/tempo" opens at one. */
+const PARTS: [string, string][] = [["set-you", "You"], ["set-ai", "AI"], ["set-notify", "Notifications"], ["band", "Band"], ["tempo", "Plan"], ["claude", "Claude"], ["set-body", "Body"], ["set-data", "Data"]];
+const jumpTo = (id: string, smooth = true) => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+
 export function Settings({ tester, email }: { tester: boolean; email: string }) {
   const sync = useSyncStatus();
   const st = useStore((s) => s.settings);
   const weighIn = latestWeighIn(useStore((s) => s.entries), Date.now());
   const hasSample = useStore((s) => s.entries.some((e) => e.id.startsWith("sample:")));
   const num = (v: string) => Number(v.replace(",", ".")) || 0;
+
+  useEffect(() => {
+    let a = 0, b = 0;
+    const stop = () => { clearTimeout(a); clearTimeout(b); };
+    // the cards above fill in after a moment and push it down: once now, once more when they have
+    const start = () => {
+      stop(); const id = location.hash.split("/")[1]; if (!id) return;
+      const go = () => jumpTo(id, false); a = window.setTimeout(go, 60); b = window.setTimeout(go, 700);
+    };
+    start();
+    window.addEventListener("hashchange", start); // a link to a part, tapped on Settings itself
+    window.addEventListener("wheel", stop, { passive: true }); window.addEventListener("touchstart", stop, { passive: true });
+    return () => { stop(); window.removeEventListener("hashchange", start); window.removeEventListener("wheel", stop); window.removeEventListener("touchstart", stop); };
+  }, []);
 
   // The band's data lives on the server, not in the app's store: added here so the file has everything.
   const exportJson = async () => {
@@ -39,6 +58,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
   return (
     <div className="calm">
       <div className="head"><span>Settings</span><a href="#today">Done</a></div>
+      <nav className="set-jump" aria-label="Parts of Settings">{PARTS.map(([id, name]) => <button key={id} type="button" onClick={() => jumpTo(id)}>{name}</button>)}</nav>
 
       <div className="card">
         <h3>Account <span>{tester ? "tester" : "personal"}</span></h3>
@@ -51,10 +71,13 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
         </div>
       </div>
 
+      <i id="set-you" className="set-at" aria-hidden="true" />
       <DailyGoals />
       <AboutMe />
+      <i id="set-ai" className="set-at" aria-hidden="true" />
       <AiSettings />
 
+      <i id="set-notify" className="set-at" aria-hidden="true" />
       <Notifications />
       <Band />
       <AppleHealth />
@@ -64,7 +87,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
       <WidgetSetup />
       <UsageCard now={Date.now()} />
 
-      <div className="card">
+      <div className="card" id="set-body">
         <h3>Sleep and body</h3>
         <div className="row2">
           <label className="field">Planned bedtime<input type="time" value={hhmm(st.bedMinute)} onChange={(e) => { const [h, m] = e.target.value.split(":").map(Number); act.setSettings({ bedMinute: h * 60 + m }); }} /></label>
@@ -84,7 +107,7 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
         <p className="note">Planned bedtime is what caffeine is measured against for now; your real bedtime will come from the wearable. Body weight (your latest weigh-in) sets how fast alcohol clears. How fast you clear caffeine and how much bothers your sleep aren't settings: they'll be learned from your own data.</p>
       </div>
 
-      <div className="card">
+      <div className="card" id="set-data">
         <h3>Sample data <span>{hasSample ? "loaded" : "not loaded"}</span></h3>
         <p className="note">60 made-up days shaped like your answers, so Insights has something to show. Everything sample is marked and removed in one tap; your own entries are never touched.</p>
         <div className="row2">

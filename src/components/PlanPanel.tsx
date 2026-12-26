@@ -46,7 +46,7 @@ export function NowPanel({ card, now, nowMin, intervals, busy, run, onFocus, onO
     );
   }
   const late = card.k === "due" && card.late > 2, n = it.steps?.length ?? 0;
-  const say = late ? `Was at ${hm(it.start!)}, ${short(it.dur)}` : card.k === "due" ? `Now, ${short(it.dur)}` : card.k === "open" ? `Good time for it, ${short(it.dur)}` : `Next, at ${hm(it.start!)}, ${short(it.dur)}`;
+  const say = late ? `Was at ${hm(it.start!)}, ${short(it.dur)}` : card.k === "due" ? `Now, ${short(it.dur)}` : card.k === "open" ? (it.start != null ? `Main thing, was at ${hm(it.start)}, ${short(it.dur)}` : `Good time for it, ${short(it.dur)}`) : `Next, at ${hm(it.start!)}, ${short(it.dur)}`;
   return (
     <section className="bp-now" data-k={card.k} aria-label={card.k === "next" ? "Next" : "Now"}>
       <div className="pp-top"><div className="pp-it"><span className="bp-lab" data-late={late || undefined}>{say}{n ? `, ${n} step${n > 1 ? "s" : ""}` : ""}</span>{title}</div>

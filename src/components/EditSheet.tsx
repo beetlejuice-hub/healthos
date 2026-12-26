@@ -3,8 +3,8 @@
  * edit things like length, category, etc. rn this feels rushed and out of place pls make it better and easier to use").
  * Tempo's 1A sheet: tap any block — on the dial, the day, No set time, a missed one — and it slides up. The verbs are one
  * switch (Start / Done / Skip, or Done / Partial / Break while it runs); every field is a row of chips that writes at once
- * (no Save): when it starts, its length, its category, whether it repeats, whether it's fixed. Notes, steps, fixing times
- * and the rest stay one tap away under "More". Delete at the bottom.
+ * (no Save): when it starts, which day, how long, its steps and a note. Nudging and swapping, its category, whether it
+ * repeats or is fixed, and fixing times stay one tap away under "More" (PLAN 266: ten rows were too many). Delete at the bottom.
  */
 
 import { useEffect, useState, type CSSProperties } from "react";
@@ -103,17 +103,6 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
           </form>}
         </div>}
 
-        {planned && item.start != null && !missed && <div className="es-f" role="group" aria-label="Move it">
-          <span>Move</span>
-          <div className="es-opts">
-            {[-15, 15, 30].map((n) => <button key={n} type="button" disabled={!moves.can(n)} aria-label={`${Math.abs(n)} min ${n < 0 ? "earlier" : "later"}`} onClick={() => moves.by(n)}>{n < 0 ? "−" : "+"}{Math.abs(n)}</button>)}
-            {moves.with.length > 0 && <button type="button" aria-pressed={swapping} aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Swap with…</button>}
-          </div>
-          {swapping && <div className="es-swap" role="group" aria-label={`Swap ${item.title} with`}>
-            {moves.with.map((i) => <button key={i.id} type="button" style={{ "--c": colorOf({ cat: i.category, title: i.title, state: "plan" }) } as CSSProperties} onClick={() => { moves.swap(i.id); onClose(); }}><b>{i.title}</b><small>{hm(i.start!)}–{hm(i.start! + i.dur)}</small></button>)}
-          </div>}
-        </div>}
-
         {/* which day (owner, 5 Dec: "clickable and addable to the day (either today or tomorrow or whatever day)") */}
         {(planned || item.state === "skipped") && !item.recurrenceId && <div className="es-f" role="group" aria-label="Day">
           <span>Day</span>
@@ -146,6 +135,18 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
             placeholder="Where you left off, links, what done looks like…" aria-label={`Note on ${item.title}`} maxLength={2000} />
         </div>
 
+        {more && <>
+        {planned && item.start != null && !missed && <div className="es-f" role="group" aria-label="Move it">
+          <span>Move</span>
+          <div className="es-opts">
+            {[-15, 15, 30].map((n) => <button key={n} type="button" disabled={!moves.can(n)} aria-label={`${Math.abs(n)} min ${n < 0 ? "earlier" : "later"}`} onClick={() => moves.by(n)}>{n < 0 ? "−" : "+"}{Math.abs(n)}</button>)}
+            {moves.with.length > 0 && <button type="button" aria-pressed={swapping} aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Swap with…</button>}
+          </div>
+          {swapping && <div className="es-swap" role="group" aria-label={`Swap ${item.title} with`}>
+            {moves.with.map((i) => <button key={i.id} type="button" style={{ "--c": colorOf({ cat: i.category, title: i.title, state: "plan" }) } as CSSProperties} onClick={() => { moves.swap(i.id); onClose(); }}><b>{i.title}</b><small>{hm(i.start!)}–{hm(i.start! + i.dur)}</small></button>)}
+          </div>}
+        </div>}
+
         <div className="es-f" role="group" aria-label="Category">
           <span>Category</span>
           <div className="es-opts">{list.map((c) => (
@@ -168,12 +169,13 @@ export function EditSheet({ item, items, intervals, now, nowMin, today, busy, ru
             <button type="button" aria-pressed={!!item.locked} disabled={busy || !!item.locked || item.start == null} onClick={() => both("fixed time", () => tempoLock(item, true), { locked: true })}>Fixed · stays at {item.start != null ? hm(item.start) : "its time"}</button>
           </div>
         </div>}
+        </>}
 
+        {more && <TaskSheet item={item} items={items} intervals={intervals} now={now} busy={busy} run={run} onClose={() => setMore(false)} />}
         <div className="es-more">
-          <button type="button" className="linkish" aria-expanded={more} onClick={() => setMore(!more)}>More · {item.state === "done" ? "Fix times · Continue" : running ? "Break · Started earlier" : "Timer"} {more ? "▴" : "▾"}</button>
+          <button type="button" className="linkish" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Less ▴" : <>More: {item.state === "done" ? "fix times, continue, category" : running ? "break, started earlier, category" : "swap, category, repeat, timer"} ▾</>}</button>
           {item.state !== "running" && <button type="button" className="linkish es-del" disabled={busy} onClick={() => { if (window.confirm(`Delete "${item.title}"?`)) act(wrap(() => tempoDelete(item.id))); }}>Delete</button>}
         </div>
-        {more && <TaskSheet item={item} items={items} intervals={intervals} now={now} busy={busy} run={run} onClose={() => setMore(false)} />}
       </section>
       {popup}
     </div>

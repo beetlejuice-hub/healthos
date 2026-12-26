@@ -25,6 +25,12 @@ describe("layOut", () => {
     expect(layOut([T("a", 480, 5), T("b", 485, 60)], 420).map((x) => x.lanes)).toEqual([2, 2]);
     expect(layOut([T("a", 480, 15), T("b", 495, 60)], 420).map((x) => x.lanes)).toEqual([1, 1]);
   });
+  it("in the week's small scale a quarter of an hour still keeps the whole width, drawn thin enough not to cover the next", () => {
+    const l = layOut([T("a", 480, 15), T("b", 495, 60)], 420, .62);
+    expect(l.map((x) => x.lanes)).toEqual([1, 1]);
+    expect(l[0].top + l[0].height).toBeLessThanOrEqual(l[1].top);
+    expect(layOut([T("a", 480, 15)], 420, .62)[0].height).toBe(14);
+  });
   it("a tap turns back into a time on the 5 minutes", () => expect([minAt(130 * PX, 420), minAt(131.5 * PX, 420), minAt(130, 420, 1)]).toEqual([550, 550, 550]));
 });
 
@@ -71,6 +77,12 @@ describe("trayOf", () => {
     const tray = trayOf(items, [T("w", null), T("n", null)], [T("old", 600, 30, { day: "2026-12-08" })], 600);
     expect(tray.map((x) => `${x.item.id}:${x.why}`)).toEqual(["h:habit", "n:no time", "w:no time", "m:missed", "old:earlier"]);
   });
+  it("an earlier day's lunch, routine or a task lined up again isn't left over", () => {
+    const old = (id: string, p: Partial<TempoItem> = {}) => T(id, 600, 30, { day: "2026-12-08", ...p });
+    expect(trayOf([T("Edit video", 900)], [], [old("Lunch"), old("Morning routine"), old("edit  Video"), old("Call Anna"), { ...old("Call Anna"), id: "2" }], 600).map((x) => x.item.title)).toEqual(["Call Anna"]);
+  });
+  it("today's missed lunch isn't waiting for a time, today's missed work is", () =>
+    expect(trayOf([T("Lunch", 500, 30), T("Script", 540, 30)], [], [], 700).map((x) => x.item.title)).toEqual(["Script"]));
   it("one chip a name, none for what's on that day, no missed lunch, no rest of a habit (PLAN 265)", () => {
     const today = [T("e1", 500, 30, { title: "Emails" }), T("lunch", 500, 40, { title: "Lunch" }), T("h", 500, 30, { recurrenceId: "r" }), T("h2", 560, 10, { parentId: "h" }), T("g", 500, 30, { title: "Gym" })];
     const tray = trayAhead([T("g2", 1080, 60, { title: "gym " })], today, [T("e0", null, 30, { title: "emails" })], [T("e2", 500, 30, { title: "Emails" })], 600);

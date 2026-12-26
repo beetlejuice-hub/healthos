@@ -202,7 +202,7 @@ const focusOf = (d: DayView): TempoItem | null => {
 function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
   const { busy, err, run } = useRun(), it = focusOf(d);
   if (!d.linked) return d.status === "off"
-    ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><button type="button" className="dl-go" onClick={() => go("settings")}>Open Settings</button></div>
+    ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><button type="button" className="dl-go" onClick={() => go("settings", "tempo")}>Open Settings</button></div>
     : d.status === "error" ? <p className="dl-quiet">Your plan didn't load, so the score leaves it out for now.</p> : null;
   if (!it && d.over) return <p className="dl-quiet">That's the day. Sleep is the next thing that counts.</p>;
   if (!it) return (

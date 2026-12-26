@@ -5031,7 +5031,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - **Tests**: his real 16 Dec is 61 (81 with a main thing), 13 Dec 37, the day he'd call 90 and the one he'd call 30 land
      near those; planted usual found, a normal day reads "on track" every hour. e2e suite with the screens.
    - **Phases**: 1 score, bar, 7 days, why sheet · 2 planning (add, move, swap, start anything untimed, star the main thing at
-     night) · 3 lock screen fresh from the server, and 3 pushes a day at most in place of today's (6 a day plus one per late
+     night) · 3 (lock screen dropped, his words 26 Dec: "i dont want lock  screen point") 3 pushes a day at most in place of today's (6 a day plus one per late
      block) · 4 simpler Insights, then the points adjusted after two weeks of real days.
    - **Phase 1 live, 25 Dec** (fb98645): on top of Today the number, the two gaps, up to three small notes (what's missing
      and the one step that fixes it, or what's going well), the day as a line against his usual with where the next thing takes
@@ -5040,7 +5040,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      `lib/dayfacts` (real logs → facts), `daynotes`, `daywhy`, `daymarks`; `useDayMark`, `DayLine`, `DaySheets`; `e2e/daymark.cjs`.
      "Your plan" is the time he set by hand (`planStart`), so a block pushed later by a late start still reads as behind. The
      score day runs to 04:00; past midnight nothing new is offered to start.
-   - **Next**: phase 2 is 264; phase 3 (lock screen, 3 pushes a day) and 4 (Insights) wait for his OK.
+   - **Next**: phase 2 is 264; phase 3 (3 pushes a day) waits for his OK; the lock screen score is dropped (26 Dec: he doesn't want it, don't offer it again); 4 is in 265.
    - **Open**: how the points feel after two weeks of real days. Phone tracking stays out (246), so scrolling only counts
      when he times or logs it.
 264. [x] **A plan that's easy to change** (owner, 25 Dec: "it should be easy to change and add tasks, and move them around,
@@ -5058,7 +5058,7 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      morning vitamins were still asked for at 20:30; Say it sits right under the score. "missed" reads "not started".
    - **Tests**: planmoves, startnext, errtext, say, quickadd, taskadd; e2e `planmoves`.
      Full e2e 25 Dec: `top` and `heartpage` (phone: the coffee and workout notes never come) fail the same on the build before this; to look at.
-   - **Ideas sent to him 25 Dec, waiting for his pick**: score on the lock screen · 3 pushes a day · "I got pulled in" (a
+   - **Ideas sent to him 25 Dec, waiting for his pick** (score on the lock screen: no, 26 Dec): 3 pushes a day · "I got pulled in" (a
      10-minute version of the next task) · 2-minute night planning · "Save my day" · a weekly personal brand goal · easy return
      after days away · real task lengths · Sunday look back · evening wind-down · Insights down to 3 things · a shorter Today ·
      sick mode shrinks the plan too.
@@ -5102,3 +5102,17 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - E, small: "Main thing" beside "Pick today's main thing" · thin overlapping blocks lose their name · "Move or skip" is ten rows ·
      new account: Plan is one line pointing to Settings.
    - Good, keep: score + one next thing + Start, Undo everywhere, fast food logging, the see-why sheet, no page errors.
+266. [x] **The leftovers, and the whole app checked once more** (owner, 26 Dec: "i dont want lock  screen point, fix everything, may be
+     ableother check then deploy fix bugs"). Every page walked with 60 days of sample and with an empty account, at 320, 390 and 1280, morning,
+     afternoon and evening: no crash, no page error, nothing wider than the screen.
+   - The 265 leftovers (D, E): short blocks keep their name in the week · the line-up leaves out breaks, routines, doubles and today's missed
+     meals · a late plan start is one note · the block sheet opens short, "More" has the rest · a new account gets a proper Plan start
+     (`components/PlanStart`) · the red 1 on Insights goes once the page is seen · Settings has a row that jumps to its parts, `#settings/tempo`
+     opens at one.
+   - Bugs found: **the journal lost words from sight when two devices wrote on the same day before they synced** (one page now, both kept,
+     `journalPages`) · the Journal opened past today's first line, and on the laptop its title sat under the top bar · an empty "Morning read"
+     card on a new account · labels cut at the edge of the HRV, sleep and VO2 charts · the Insights side list slid under the top bar · the
+     Tempo sign-in had bare browser boxes · 9 to 10 px words are 10.5 to 11 · buttons 17 to 29 px tall are 38 to 40 on the phone.
+   - Tests: `journal` plants a second device's page on the fake server; `heart`, `today2`, `readlooks` planted data before the first sync, which
+     sometimes saved over it (they wait for it now). `heartpage` passes again.
+   - Not looked at: his own account and phone. **Next, if he asks**: 3 pushes a day · the points after about two weeks of real days.

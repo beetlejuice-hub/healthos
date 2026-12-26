@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journalContext, readDue, stampFor, JOURNAL } from "./journal";
+import { journalContext, journalDay, journalDays, readDue, stampFor, JOURNAL } from "./journal";
 import type { Entry } from "./types";
 
 const T = (d: string, hm: string) => new Date(`${d}T${hm}:00`).getTime();
@@ -19,6 +19,12 @@ describe("the journal", () => {
     const long = journalContext([j("2026-12-01", "a".repeat(9000)), j("2026-12-02", "b".repeat(100))], "2026-12-02", (d) => d);
     expect(long.join("").length).toBeLessThan(JOURNAL.contextChars + 200);
     expect(long.at(-1)).toMatch(/b{100}/);
+  });
+  it("a day written on two devices before they synced is one page with both, oldest first", () => {
+    const es: Entry[] = [{ ...j("2026-12-02", "from the laptop"), id: "b", at: T("2026-12-02", "11:00") }, { ...j("2026-12-02", "from the phone"), id: "a" }, j("2026-12-01", "before")];
+    expect(journalDay(es, "2026-12-02")).toMatchObject({ id: "a", text: "from the phone\n\nfrom the laptop" });
+    expect(journalDays(es).map((d) => d.day)).toEqual(["2026-12-01", "2026-12-02"]);
+    expect(journalDay(es, "2026-12-03")).toBeUndefined();
   });
   it("read again when there's 200+ new characters and 12 hours have passed", () => {
     const es = [j("2026-12-02", "x".repeat(300))], now = T("2026-12-02", "20:00");

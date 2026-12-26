@@ -19,6 +19,7 @@ export const NOTES = {
   /** Quiet this long after waking. */ quietMin: 150,
   /** Too late to walk it off or eat it in: this close to bed. */ lateMin: 90,
   /** Steps a minute of walking. */ stepsPerMin: 100, walkMax: 40,
+  /** This close to bed the plan is what it is: tomorrow's is worth more than a push. */ planLateMin: 120,
   greatSleep: 85, planGap: 45,
 } as const;
 
@@ -50,7 +51,8 @@ export function missing(x: NotesIn): DayNote[] {
     const rest = f.items.filter((i) => !i.free && !i.main), part = markAt(f, now)!.parts.find((p) => p.id === "plan")!;
     const target = planTarget(f), done = part.max > 0 ? (part.got / part.max) * target : 0;
     const due = Math.min(target, rest.filter((i) => i.planEnd != null && i.planEnd <= now).reduce((a, i) => a + i.min, 0));
-    if (due - done >= NOTES.planGap) out.push({ id: "plan", w: 3 + (due - done) / 120, text: `${short(due - done)} behind on your plan`, fix: "start the next block now", act: "plan" });
+    const open = f.items.some((i) => !i.free && i.doneAt == null && i.planEnd != null && i.planEnd > now);
+    if (due - done >= NOTES.planGap && now <= bed - NOTES.planLateMin) out.push({ id: "plan", w: 3 + (due - done) / 120, text: `${short(due - done)} behind on your plan`, fix: open ? "start the next block now" : "one thing from it still counts", act: "plan" });
   }
   if (f.steps && !f.sick && f.workoutAt == null && !late) {
     const have = f.steps.at(-1)!.total, p = pace("atLeast", have, f.stepGoal, now, o);

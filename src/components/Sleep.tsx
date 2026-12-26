@@ -124,7 +124,7 @@ function LastNight({ n, e, ns, band, data, wide, w, score }: { n: Night; e: Even
 }
 
 function NightChart({ n, ns, band, data, w, wide }: { n: Night; ns: Night[]; band: BandData; data: Lanes; w: number; wide: boolean }) {
-  const L = wide ? 62 : 48, R = wide ? 44 : 30, t0 = atMinute(n.eve, (wide ? 13 : 18) * 60), t1 = n.up + 20 * MIN;
+  const L = wide ? 62 : 48, R = wide ? 44 : 36, t0 = atMinute(n.eve, (wide ? 13 : 18) * 60), t1 = n.up + 20 * MIN;
   const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (w - L - R);
   const ey0 = 44, ey1 = 128, hy0 = 168, RW = wide ? 24 : 19, ry0 = hy0 + 4 * RW + 48, ry1 = ry0 + (wide ? 210 : 160), H = ry1 + 28;
   const inWin = (t: number) => t >= t0 && t <= t1;

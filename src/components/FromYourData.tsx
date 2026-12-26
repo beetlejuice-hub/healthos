@@ -52,7 +52,7 @@ export function FromYourData({ now }: { now: number }) {
       <button type="button" aria-label="Hide this" onClick={(e) => { e.preventDefault(); setHidden(topKey); try { localStorage.setItem(HIDDEN, topKey); } catch { /* private mode */ } }}>✕</button>
     </a>
   ) : next ? (
-    <a className="nextanswer" href="#insights">
+    <a className="nextanswer" href="#insights/connections">
       <span><small>Next answer</small>{next.question}<em>needs {next.missing}</em></span>
       <span className="bar" aria-label={`${Math.round(next.progress * 100)}% there`}><i style={{ width: `${Math.round(next.progress * 100)}%` }} /></span>
     </a>

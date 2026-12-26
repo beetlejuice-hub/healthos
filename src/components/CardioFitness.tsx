@@ -46,7 +46,7 @@ export function CardioFitness({ vo2, entries, today, w }: { vo2: Record<string, 
         <path d={line} stroke={COLOR} strokeWidth="2" fill="none" strokeLinejoin="round" />
         {vals.map((v, i) => (v == null ? null : <circle key={i} cx={cx(i)} cy={Y(v)} r={i === k ? 4 : 2.2} fill={vo2![days[i]].est ? "var(--i-panel)" : COLOR} stroke={COLOR} strokeWidth="1.2" />))}
         <text x={x1 + 6} y={Y(lastV) + 4} className="hp-last" style={{ fill: COLOR }}>{f1(lastV)}</text>
-        {c8 && <text x={cx(SPAN - 1 - 7 * c8.weeks) + 4} y={y1 + 14} className="hp-t">{c8.weeks} weeks ago</text>}
+        {c8 && <text x={cx(SPAN - 1 - 7 * c8.weeks) + (x1 - cx(SPAN - 1 - 7 * c8.weeks) < 120 ? -4 : 4)} y={y1 + 14} textAnchor={x1 - cx(SPAN - 1 - 7 * c8.weeks) < 120 ? "end" : "start"} className="hp-t">{c8.weeks} weeks ago</text>}
         <text x={x1} y={y1 + 14} textAnchor="end" className="hp-t">Today</text>
         <rect x={x0} y={0} width={x1 - x0} height={H} fill="transparent" onPointerMove={(e) => setHov(at(e))} onPointerDown={(e) => setHov(at(e))} onPointerLeave={(e) => { if (e.pointerType === "mouse") setHov(null); }} />
       </svg>

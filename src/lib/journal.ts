@@ -11,10 +11,18 @@ import type { Entry, EntryOf } from "./types";
 
 export const JOURNAL = { stampAfterMin: 20, readEveryMs: 12 * 3600_000, minNewChars: 200, contextDays: 7, contextChars: 7000 } as const;
 
-export const journalDay = (entries: Entry[], day: string): EntryOf<"journal"> | undefined =>
-  entries.find((e): e is EntryOf<"journal"> => e.kind === "journal" && e.day === day);
+/** A day's pages as they're stored: one, or one per device when two were written on before they synced. */
+export const journalPages = (entries: Entry[], day: string): EntryOf<"journal">[] =>
+  entries.filter((e): e is EntryOf<"journal"> => e.kind === "journal" && e.day === day).sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+/** Several pages of a day read as one, oldest first; nothing written is left out. */
+const asOne = (pages: EntryOf<"journal">[]): EntryOf<"journal"> | undefined => {
+  if (pages.length < 2) return pages[0];
+  const texts = [...new Set(pages.map((p) => p.text.trim()).filter(Boolean))], edits = pages.flatMap((p) => p.edited ?? []);
+  return { ...pages[0], text: texts.join("\n\n"), ...(edits.length ? { edited: Math.max(...edits) } : {}) };
+};
+export const journalDay = (entries: Entry[], day: string): EntryOf<"journal"> | undefined => asOne(journalPages(entries, day));
 export const journalDays = (entries: Entry[]): EntryOf<"journal">[] =>
-  entries.filter((e): e is EntryOf<"journal"> => e.kind === "journal").sort((a, b) => a.day.localeCompare(b.day));
+  [...new Set(entries.flatMap((e) => (e.kind === "journal" ? [e.day] : [])))].sort().map((d) => asOne(journalPages(entries, d))!);
 
 const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 

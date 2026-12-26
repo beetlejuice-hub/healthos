@@ -80,7 +80,10 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.goto(APP + '#plan'); await pg.waitForTimeout(400);
-  check(`Plan: the plan lives here now — bring Tempo over, once (${(await pg.locator('.bp-empty').innerText().catch(() => '')).trim()})`, /bring Tempo over in Settings/i.test(await pg.locator('.bp-empty').innerText().catch(() => '')));
+  { const t = (await pg.locator('.pl-start').innerText().catch(() => '')).replace(/\n+/g, ' | '), a = pg.locator('.pl-start a');
+    check(`Plan, before there is one: what it's for, start empty or bring Tempo over (${t.slice(0, 40)}…)`, /Start with an empty day/.test(t) && /plan in Tempo, bring it over/.test(t));
+    await a.click(); await pg.waitForSelector('#tempo'); await pg.waitForTimeout(1000);
+    const y = await pg.locator('#tempo').evaluate((e) => e.getBoundingClientRect().top); check(`its link opens Settings at the plan (${Math.round(y)} px from the top)`, y >= 0 && y < 200); }
   check('no "Connect Tempo" anywhere', await pg.getByText(/Connect Tempo/i).count() === 0);
 
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');

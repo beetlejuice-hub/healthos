@@ -17,6 +17,7 @@ import { DRAFT, PlanGrid, colOf, type GridDay, type GridHand } from "../componen
 import { DayStrip, ScorePill, dayNum, underDay, wkday, type Under } from "../components/PlanHead";
 import { BlockPanel, DraftPanel, NowPanel, Waiting, type Btn } from "../components/PlanPanel";
 import { AddSheet, Focus } from "../components/PlanSheets";
+import { PlanStart } from "../components/PlanStart";
 import { QuickAdd } from "../components/QuickAdd";
 import { TempoHabits } from "../components/TempoHabits";
 import { useDay } from "../components/useDayMark";
@@ -390,8 +391,10 @@ export function PlanScreen() {
     onTap={tapBlock} onFree={tapFree} onMove={(id, day, m, to2) => moveTo(id, day, m, to2)} onLen={setLen} onScroll={(top, end) => setAway(Math.abs(top - Math.min(home.current, end)) * px > 80)} /> : <p className="bp-empty">Loading…</p>;
   const editItem = edit ? [...(listOf(edit.day) ?? []), ...t.items, ...(t.waiting ?? []), ...(t.left ?? [])].find((i) => i.id === edit.id) ?? null : null;
   const ed = edit?.day ?? vd, edList = listOf(ed) ?? [], edFrame = frameOf(ed);
-  const say = <div className="ph-say"><span>{new Date(`${view}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</span><h1>{dayWord(view, today)}</h1></div>;
-  const notOn = !on && <p className="bp-empty">{t.status === "loading" ? "Loading your day…" : <>Your plan lives in Tempo's tables. <a href="#settings">Bring Tempo over in Settings</a>, once.</>}</p>;
+  // the weekday once: "Tuesday" over "8 December", or "Tomorrow" over "Sunday 27 December"
+  const viewAt = new Date(`${view}T12:00:00`), dayGap = Math.round((viewAt.getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
+  const say = <div className="ph-say"><span>{viewAt.toLocaleDateString("en-GB", { ...(Math.abs(dayGap) <= 1 ? { weekday: "long" as const } : {}), day: "numeric", month: "long" })}</span><h1>{Math.abs(dayGap) <= 1 ? dayWord(view, today) : viewAt.toLocaleDateString("en-GB", { weekday: "long" })}</h1></div>;
+  const notOn = !on && (t.status === "loading" ? <p className="bp-empty">Loading your day…</p> : <PlanStart />);
   const error = err && <p className="bp-err" role="alert">{err} <button type="button" className="linkish" onClick={() => setErr(null)}>OK</button></p>;
 
   return (

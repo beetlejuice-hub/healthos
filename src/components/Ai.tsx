@@ -395,12 +395,12 @@ export function useAiAuto(userId: string | undefined) {
  * there's new research or finding about me made by ai") — the deep dive, its own research, a new study or an experiment's
  * verdict in the chat, a new finding, the week or month read. Questions (a low morning) wait in the tab without one.
  */
-export function useAiUnread() {
-  const ai = useStore((s) => s.ai);
-  return (ai.dive && !ai.dive.seen ? 1 : 0) + ai.chat.filter((m) => m.unprompted && m.at > ai.seenAt).length
-    + (ai.inbox ?? []).filter((n) => n.kind === "finding" && n.at > ai.seenAt && !n.reply && !n.closed).length
-    + (ai.researched ?? []).filter((r) => !r.seen && r.at > ai.seenAt).length
-    + (ai.reviews ?? []).filter((r) => r.at > ai.seenAt).length;
+export function useAiUnread(/** Only what came after this: the tab's number, once Insights was opened. */ after = 0) {
+  const ai = useStore((s) => s.ai), since = Math.max(ai.seenAt, after);
+  return (ai.dive && !ai.dive.seen && ai.dive.at > after ? 1 : 0) + ai.chat.filter((m) => m.unprompted && m.at > since).length
+    + (ai.inbox ?? []).filter((n) => n.kind === "finding" && n.at > since && !n.reply && !n.closed).length
+    + (ai.researched ?? []).filter((r) => !r.seen && r.at > since).length
+    + (ai.reviews ?? []).filter((r) => r.at > since).length;
 }
 
 /* ------------------------------------------------------------------ Today: the morning read */
