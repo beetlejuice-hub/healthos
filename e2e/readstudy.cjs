@@ -72,6 +72,7 @@ const note = async (mr) => (await mr.locator('.rd-unlinked').count()) ? (await m
 
   // control: a study among the three, nothing left out
   ({ ctx, pg, errs, mr } = await open(b, 'control'));
+  await mr.locator('.mr-row').nth(2).waitFor({ timeout: 4000 }).catch(() => {}); // the rows come in one by one
   const k3 = await kinds(mr), titles = await mr.locator('.mr-row b').allInnerTexts();
   check(`control: a study already there — the three as written, the spare stays out, no note (${k3.join(' · ')})`, k3.length === 3 && titles[2].startsWith('try 2') && !titles.includes('Magnesium and deep sleep') && (await note(mr)) === '');
   console.log('errors: ' + JSON.stringify(errs)); check('no page errors', errs.length === 0);
