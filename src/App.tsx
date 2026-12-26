@@ -125,8 +125,8 @@ export function App() {
     <DayMarkProvider>
     <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route === "plan" ? "today r-plan" : route}`}>
       <main className="screen">
-        {/* PLAN 263: the day score, on every page (Today has the whole of it) */}
-        {route !== "today" && route !== "day" && route !== "settings" && route !== "dev" && <DayBar />}
+        {/* PLAN 263: the day score, on every page (Today has the whole of it, Plan its own in the header) */}
+        {route !== "today" && route !== "day" && route !== "settings" && route !== "dev" && route !== "plan" && <DayBar />}
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
         {route === "plan" && <PlanScreen />}
         {(route === "today" || route === "day") && <Today />}

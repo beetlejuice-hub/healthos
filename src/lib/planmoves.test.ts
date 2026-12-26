@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apply, comeBack, dropAt, lighten, fitRest, movedBy, nudge, placeOn, pushRest, sayPushed, shiftAll, swap, undoOf, type Change, type Day } from "./planmoves";
+import { apply, comeBack, dropAt, fitIn, fitRest, lighten, movedBy, nudge, placeOn, pushRest, sayPushed, shiftAll, swap, undoOf, type Change, type Day } from "./planmoves";
 import type { TempoItem } from "./tempoday";
 
 const T = (id: string, start: number | null, dur = 30, x: Partial<TempoItem> = {}): TempoItem => ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", planStart: start, planDur: dur, ...x });
@@ -287,5 +287,20 @@ describe("what a start moved", () => {
   });
   it("nothing else moved: null", () => {
     expect(movedBy(before, before.map((i) => i.id === "call" ? { ...i, state: "running" as const } : i), "call")).toBeNull();
+  });
+});
+
+describe("the waiting ones into free time", () => {
+  it("each takes the first gap it fits, around what's there, not before now", () => {
+    const items = [T("a", at(9), 60), T("b", at(10, 45), 60)], c = fitIn(items, [T("long", null, 60), T("short", null, 30)], today(at(9, 5)));
+    expect(c.put).toEqual([{ id: "long", start: at(11, 50), plan: at(11, 50), day: "2026-12-25" }, { id: "short", start: at(10, 5), plan: at(10, 5), day: "2026-12-25" }]);
+    expect(starts([...items, T("long", null, 60), T("short", null, 30)], c)).toMatchObject({ a: at(9), b: at(10, 45) }); // nothing there moves
+  });
+  it("what has no room before the day's end keeps waiting, and is named", () => {
+    const c = fitIn([T("a", at(20), 100)], [T("big", null, 60), T("small", null, 15)], today(at(19, 45)));
+    expect(c.left).toEqual(["big"]); expect(c.put.map((p) => [p.id, p.start])).toEqual([["small", at(19, 45)]]);
+  });
+  it("a missed one doesn't hold its old time", () => {
+    expect(fitIn([T("gone", at(8), 60)], [T("x", null, 30)], today(at(12))).put[0].start).toBe(at(12));
   });
 });

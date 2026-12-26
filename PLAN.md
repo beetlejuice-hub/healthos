@@ -5076,7 +5076,11 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
      quick add reads "11-12:30", and says when it picked the time · a day ahead fills in two taps: "Same as today" / "A usual Thursday",
      each block can be left out (`lib/daycopy`); on an empty morning, "Same as yesterday" · the line-up holds no meals, breaks or
      doubles · food logged around a planned meal ticks it, once (`lib/mealtick`).
-   - Part 3 waits on his pick. Calendar checked on 26 Dec: on the phone it starts 598 px down and "now" is two screens lower, it always
+   - [x] Part 3a, 26 Dec, the calendar (he picked "A, one screen"): Plan is one screen that doesn't scroll (`screens/Blocks`): the score, the
+     week, the day from now on, and one panel at the bottom (`PlanPanel`) for the next thing, a tapped block, what waits, adding, or
+     tomorrow's draft (`useDraft`). Late things in one tap or one by one · a tapped block: Start, +15 / -15, later, tomorrow, more · the
+     laptop shows the week. What a main thing is lets go 3 h after its time (`oneThing`).
+   - [ ] Part 3b (claimed 26 Dec): Today on one screen, Insights with three things first. Before the calendar's redesign: the day
      opens at 07:00, blocks can't be stretched, the block sheet has ~36 controls, the laptop has no week. Designs (calendar A/B/C,
      Today 1/2, Insights 1/2): https://claude.ai/artifact/Vd7RNmZ5HoG8gV1CKDdaH9
    - A, the plan loses or fakes work: starting another task saves the running one as done (35 min of a 2 h main thing = full

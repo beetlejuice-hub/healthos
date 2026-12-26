@@ -16,8 +16,8 @@ import { MinInput } from "./TaskSheet";
 const LENS = [15, 30, 45, 60, 90, 120];
 const clockMin = (t: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; };
 
-export function QuickAdd({ pool, now, today, view = today, nextFree, busy, onAdd, onPlace, onStart }: {
-  pool: Sugg[]; now: number; today: string; /** the day on screen: where a line that names no day goes */ view?: string; /** the first minute on that day free for `len` minutes, for a task with no time said */ nextFree: (len: number) => number; busy: boolean;
+export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto, onAdd, onPlace, onStart }: {
+  pool: Sugg[]; now: number; today: string; /** the day on screen: where a line that names no day goes */ view?: string; /** the first minute on that day free for `len` minutes, for a task with no time said */ nextFree: (len: number) => number; busy: boolean; /** Ready to type: it was opened to add one. */ auto?: boolean;
   /** Start it this minute, planned or not (PLAN 264). */ onStart: (title: string, cat: string, durMin: number | undefined) => void;
   onAdd: (title: string, startMin: number | null, durMin: number, day: string, cat: string) => void;
   onPlace: (it: TempoItem, startMin: number | null) => void;
@@ -57,9 +57,9 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, onAdd
     <form className="qa" data-open={open || undefined} onSubmit={(e) => { e.preventDefault(); save(); }} aria-label="Add a task">
       <div className="qa-row">
         <span className="qa-plus" aria-hidden="true">+</span>
-        <input className="qa-in" value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) reset(); }} maxLength={120}
+        <input className="qa-in" autoFocus={auto} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) reset(); }} maxLength={120}
           placeholder="Add a task · gym 1h at 17:00" aria-label="Add a task: name, and when or how long if you like"
-          onKeyDown={(e) => { if (e.key === "Escape") reset(); }} enterKeyHint="done" />
+          onKeyDown={(e) => { if (e.key === "Escape" && text) { e.stopPropagation(); reset(); } }} enterKeyHint="done" />
         {open && <button type="submit" className="pill-btn hi qa-go" disabled={!ok}>{moving ? "Move" : "Add"}</button>}
       </div>
       {open && <>

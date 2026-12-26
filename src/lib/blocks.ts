@@ -7,11 +7,14 @@
 import { lanesOf } from "./daycal";
 import { isFree } from "./dayfacts";
 import type { TempoItem } from "./tempoday";
+import { addDays } from "./time";
 
 const key = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Pixels per minute on the column: an hour is 64 px, so a 15-minute block still holds its name. */
-export const PX = 64 / 60;
+/** Pixels per minute on the phone's column (PLAN 265): from now to bedtime fits a screen, and a 15-minute block still holds its name. */
+export const PX = 0.88;
+/** The least height that still holds a name, in px. */
+const THIN = 14;
 
 /** Blocks on the column: tasks and breaks with a time, not skipped. */
 export const onColumn = (items: TempoItem[]) => items.filter((i) => i.start != null && i.state !== "skipped" && i.kind !== "buffer");
@@ -26,13 +29,44 @@ export function hoursOf(items: TempoItem[], dayStartMin: number, planEndMin: num
 
 export type Laid = { item: TempoItem; top: number; height: number; lane: number; lanes: number };
 /** Each block's top and height in px from the column's first hour; overlaps side by side; an alongside block keeps its own lane. */
-export function layOut(items: TempoItem[], from: number): Laid[] {
-  const spans = onColumn(items).map((b) => ({ b, a: b.start!, z: b.start! + Math.max(5, b.dur) }));
-  return lanesOf(spans).map((p) => ({ item: p.b, top: (p.a - from) * PX, height: Math.max(22, (p.z - p.a) * PX - 2), lane: p.lane, lanes: p.lanes }));
+export function layOut(items: TempoItem[], from: number, px = PX): Laid[] {
+  // one too short to hold its name takes the room it's drawn in: the block right after it goes beside it, not over it
+  const spans = onColumn(items).map((b) => ({ b, a: b.start!, z: b.start! + Math.max(Math.floor((THIN - 1) / px), b.dur) }));
+  return lanesOf(spans).map((p) => ({ item: p.b, top: (p.a - from) * px, height: Math.max(THIN, Math.max(5, p.b.dur) * px - 2), lane: p.lane, lanes: p.lanes }));
 }
 
 /** A tap at `y` px down the column → minutes of the day, on the 5 minutes. */
-export const minAt = (y: number, from: number) => Math.round((from + y / PX) / 5) * 5;
+export const minAt = (y: number, from: number, px = PX) => Math.round((from + y / px) / 5) * 5;
+
+/** The hour the column opens at: the one we're in (or the one a block that's still on began in); on another day its first block's. */
+export function openAt(items: TempoItem[], nowMin: number | null, dayStartMin: number): number {
+  const on = onColumn(items), hour = (m: number) => Math.floor(m / 60) * 60;
+  if (nowMin == null) return hour(Math.min(dayStartMin, ...on.map((i) => i.start!)));
+  const live = on.filter((i) => (i.state === "running" || i.state === "planned") && i.start! <= nowMin && nowMin < i.start! + i.dur).map((i) => i.start!);
+  // a long one that began hours ago doesn't push the rest of the day off the screen
+  return Math.max(hour(nowMin) - 120, hour(Math.min(nowMin, ...live)));
+}
+
+/** "4 done, 1 missed": what's above the hour the column opens at. */
+export function earlierOf(items: TempoItem[], nowMin: number): { done: number; missed: number } {
+  const t = items.filter((i) => i.kind === "task" && i.start != null && !i.alongside && i.start < nowMin);
+  return { done: t.filter((i) => i.state === "done").length, missed: t.filter((i) => i.state === "planned" && i.start! + Math.max(i.dur, 15) <= nowMin).length };
+}
+
+/** Monday to Sunday around `day`. */
+export function weekOf(day: string): string[] {
+  const back = (new Date(`${day}T12:00:00`).getDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, k) => addDays(day, k - back));
+}
+/** Two weeks back and two ahead, for the strip of days, whole weeks. */
+export const stripOf = (today: string): string[] => { const mon = weekOf(today)[0]; return Array.from({ length: 35 }, (_, k) => addDays(mon, k - 14)); };
+/** The strip's first day on screen: Monday, or later in the week when that's what it takes to show the day after too (planning Monday on a Sunday). */
+export function stripFrom(day: string): string {
+  const w = weekOf(day), k = w.indexOf(day);
+  return k < 6 ? w[0] : addDays(w[0], 1);
+}
+/** What he put on a day ahead: tasks with or without a time; a habit's own copy isn't a plan. */
+export const plannedOn = (items: TempoItem[]) => items.filter((i) => i.kind === "task" && i.state !== "skipped" && !i.recurrenceId && !i.parentId);
 
 export type NowCard =
   | { k: "running"; item: TempoItem }

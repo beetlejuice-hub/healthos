@@ -148,13 +148,14 @@ export type OneThing = NowCard | { k: "open"; item: TempoItem }; // could start 
  * The one thing to do now, the same on Today and on Plan (PLAN 264: they named different ones). What's running, then the
  * main thing once its time has come (late, it still comes before the rest: one thing done is the day), then what the
  * clock says is due, then a main thing with no time (a gap is the moment for it), then the next by the clock, then
- * anything without a time.
+ * anything without a time. Hours after its slot went by, it lets go: at 19:20 what's due is dinner, not the morning's work.
  */
 export function oneThing(items: TempoItem[], nowMin: number, mainId?: string | null): OneThing {
   const c = nowCard(items, nowMin);
   if (c.k === "running") return c;
   const main = items.find((i) => i.id === mainId && i.state === "planned");
-  if (main?.start != null && main.start <= nowMin) return nowMin < main.start + Math.max(main.dur, 15) ? { k: "due", item: main, late: nowMin - main.start } : { k: "open", item: main };
+  const gone = main?.start != null && nowMin >= main.start + main.dur + 180 && c.k === "due";
+  if (main?.start != null && main.start <= nowMin && !gone) return nowMin < main.start + Math.max(main.dur, 15) ? { k: "due", item: main, late: nowMin - main.start } : { k: "open", item: main };
   if (c.k === "due") return c;
   if (main && main.start == null) return { k: "open", item: main };
   if (c.k === "next") return c;

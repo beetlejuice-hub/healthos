@@ -22,7 +22,7 @@ import { MainSheet, WhySheet } from "./DaySheets";
 import { rereadLook, useDay, type DayView, type Pt } from "./useDayMark";
 import "./DayLine.css";
 
-const gapSay = (g: Gap | null, of: string) => (!g ? null : g.state === "on" ? `on track with ${of}` : `${g.by} ${g.state} ${g.state === "ahead" ? "of " : ""}${of}`);
+export const gapSay = (g: Gap | null, of: string) => (!g ? null : g.state === "on" ? `on track with ${of}` : `${g.by} ${g.state} ${g.state === "ahead" ? "of " : ""}${of}`);
 
 /** `children` sit between what to do next and the last 7 days. */
 export function DayLine({ children }: { children?: ReactNode }) {

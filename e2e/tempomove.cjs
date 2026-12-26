@@ -80,7 +80,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   await pg.goto(APP + '#plan'); await pg.waitForTimeout(400);
-  check(`Plan: the plan lives here now — bring Tempo over, once (${(await pg.locator('.bp-empty').innerText().catch(() => '')).trim()})`, /bring Tempo over in Settings/.test(await pg.locator('.bp-empty').innerText().catch(() => '')));
+  check(`Plan: the plan lives here now — bring Tempo over, once (${(await pg.locator('.bp-empty').innerText().catch(() => '')).trim()})`, /bring Tempo over in Settings/i.test(await pg.locator('.bp-empty').innerText().catch(() => '')));
   check('no "Connect Tempo" anywhere', await pg.getByText(/Connect Tempo/i).count() === 0);
 
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#tempo');

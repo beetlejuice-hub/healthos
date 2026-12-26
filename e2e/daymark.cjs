@@ -75,7 +75,7 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
       await pg.locator('#tempo').getByRole('button', { name: 'Sign in to Tempo' }).click(); await pg.waitForTimeout(500);
       if (plan === 'broken') { broken = true; await pg.evaluate(() => Object.keys(localStorage).filter((k) => /tempo/i.test(k) && !/auth|token|sb-/i.test(k)).forEach((k) => localStorage.removeItem(k))); }
     }
-    await pg.goto(APP + '#' + route); await pg.reload(); await pg.waitForSelector(route === 'today' ? '.dl' : '.daybar'); await pg.waitForFunction(() => !/Reading your day/.test(document.body.innerText), null, { timeout: 15_000 }).catch(() => {}); await pg.waitForTimeout(900);
+    await pg.goto(APP + '#' + route); await pg.reload(); await pg.waitForSelector(route === 'today' ? '.dl' : route === 'plan' ? '.ph-pill' : '.daybar'); await pg.waitForFunction(() => !/Reading your day/.test(document.body.innerText), null, { timeout: 15_000 }).catch(() => {}); await pg.waitForTimeout(900);
     return { ctx, pg, items, num: async () => parseInt(await pg.locator('.dl-num').innerText(), 10), txt: async (s) => (await pg.locator(s).first().innerText()).replace(/\s*\n\s*/g, ' | ') };
   }
   const shot = (pg, name, full = true) => pg.screenshot({ path: `${OUT}daymark-${name}.png`, fullPage: full });
@@ -218,11 +218,13 @@ const TOMORROW = () => [row('t1', plus(D, 1), 'Cut the launch video', 540, 120),
   };
   scenes.bar = async () => {
     const o = await open(790, { route: 'log' });
-    for (const r of ['log', 'plan', 'workout', 'insights/sleep', 'ai', 'journal']) {
+    for (const r of ['log', 'workout', 'insights/sleep', 'ai', 'journal']) {
       await o.pg.goto(APP + '#' + r); await o.pg.waitForTimeout(500);
       check(`${r}: the score bar (${(await o.pg.locator('.daybar').allInnerTexts()).join().replace(/\n/g, ' ')})`, await o.pg.locator('.daybar').count() === 1 && await fits(o.pg, 390));
       await shot(o.pg, 'bar-' + r.replace('/', '-'), false);
     }
+    await o.pg.goto(APP + '#plan'); await o.pg.waitForSelector('.ph-pill');
+    check(`plan: its own score pill, no bar (${(await o.pg.locator('.ph-pill').innerText()).replace(/\n/g, ' ')})`, await o.pg.locator('.daybar').count() === 0 && /\d/.test(await o.pg.locator('.ph-pill').innerText()));
     await o.pg.goto(APP + '#log'); await o.pg.locator('.daybar').click(); await o.pg.waitForSelector('.dl');
     check('…a tap opens Today, which has no bar of its own', await o.pg.locator('.daybar').count() === 0);
     await o.ctx.close();

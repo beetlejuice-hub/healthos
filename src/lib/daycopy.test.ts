@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { placeCopies, sameAsToday, usualDay } from "./daycopy";
 import type { TempoItem } from "./tempoday";
+import { addDays } from "./time";
 
 const T = (title: string, start: number | null, dur = 30, o: Partial<TempoItem> = {}): TempoItem => ({ id: `${title}${o.day ?? ""}`, title, category: "work", kind: "task", start, dur, state: "planned", planStart: start, ...o });
 const names = (l: { title: string }[]) => l.map((x) => x.title);
@@ -26,10 +27,15 @@ describe("same as today", () => {
 
 describe("a usual weekday", () => {
   const day = "2026-12-10", last = "2026-12-03", before = "2026-11-26";
+  const past = [T("Client", 540, 120, { day: last }), T("Client", 600, 90, { day: before }), T("Emails", 700, 30, { day: last }), T("Emails", 700, 30, { day: "2026-12-04" }), T("Emails", 700, 30, { day: "2026-12-07" }),
+    T("Dentist", 800, 60, { day: last }), T("Film", 900, 60, { day: before })];
   it("both weeks, or last week and two more days; a one-time thing isn't usual", () => {
-    const past = [T("Client", 540, 120, { day: last }), T("Client", 600, 90, { day: before }), T("Emails", 700, 30, { day: last }), T("Emails", 700, 30, { day: "2026-12-04" }), T("Emails", 700, 30, { day: "2026-12-07" }),
-      T("Dentist", 800, 60, { day: last }), T("Film", 900, 60, { day: before })];
     expect(usualDay(day, [], past).map((r) => [r.title, r.start, r.dur])).toEqual([["Client", 540, 120], ["Emails", 700, 30]]);
+  });
+  it("a day more than a week ahead looks at the last week that's over, not at one still to come", () => {
+    const far = addDays(day, 7);
+    expect(names(usualDay(far, [], past, day))).toEqual(names(usualDay(day, [], past)));
+    expect(names(usualDay(far, [], past, addDays(day, -1)))).toEqual(names(usualDay(day, [], past)));
   });
   it("nothing known: nothing offered", () => expect(usualDay(day, [], [])).toEqual([]));
 });

@@ -262,3 +262,17 @@ function join(items: TempoItem[], a: Change, b: Change, own: string[]): Change {
   const others = after.filter((i) => put.has(i.id) && !own.includes(i.id) && i.start !== was(i.id));
   return { put: [...put.values()], moved: others.filter((i) => i.start != null).map((i) => ({ title: i.title, to: i.start! })), off: after.filter((i) => put.has(i.id) && i.start == null).map((i) => i.title) };
 }
+
+/** "Fit them in": each waiting task into the first gap it fits, in the order given, before the day's end. Nothing already
+ *  there moves; what has no room keeps waiting (`left`). */
+export function fitIn(items: TempoItem[], add: TempoItem[], d: Day): Change & { left: string[] } {
+  const out: Change & { left: string[] } = { put: [], moved: [], off: [], left: [] }, from = Math.max(d.dayStartMin, d.nowMin ?? 0);
+  const busy = items.filter((i) => !add.some((x) => x.id === i.id) && i.start != null && !i.alongside && i.kind !== "buffer" && (i.state === "planned" || i.state === "running") && !isMissed(i, d.nowMin)).map((i) => spanOf(i, d.nowMin ?? 0));
+  for (const i of add) {
+    const s = firstFit(busy, i.dur, from, d.planEndMin);
+    if (s == null) { out.left.push(i.title); continue; }
+    busy.push({ from: s, to: s + i.dur }); out.moved.push({ title: i.title, to: s });
+    out.put.push({ id: i.id, start: s, plan: s, ...(i.day !== d.day ? { day: d.day } : {}) });
+  }
+  return out;
+}

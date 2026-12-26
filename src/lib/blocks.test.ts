@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitCount, hoursOf, layOut, minAt, nowCard, PX, short, trayAhead, trayOf } from "./blocks";
+import { earlierOf, habitCount, hoursOf, layOut, minAt, nowCard, openAt, plannedOn, PX, short, stripFrom, stripOf, trayAhead, trayOf, weekOf } from "./blocks";
 import type { TempoItem } from "./tempoday";
 
 const T = (id: string, start: number | null, dur = 30, p: Partial<TempoItem> = {}): TempoItem => ({ id, title: id, category: "work", kind: "task", start, dur, state: "planned", ...p });
@@ -19,9 +19,40 @@ describe("layOut", () => {
   it("overlaps sit side by side; a 5-minute block is still tall enough to tap", () => {
     const l = layOut([T("a", 480, 60), T("b", 500, 5)], 420);
     expect(l.map((x) => `${x.item.id}:${x.lane}/${x.lanes}`)).toEqual(["a:0/2", "b:1/2"]);
-    expect(l[1].height).toBe(22);
+    expect(l[1].height).toBe(14);
   });
-  it("a tap turns back into a time on the 5 minutes", () => expect(minAt(64 * 2 + 10, 420)).toBe(420 + 130));
+  it("one too thin for its name doesn't hide under the next: they go side by side; 15 minutes is enough", () => {
+    expect(layOut([T("a", 480, 5), T("b", 485, 60)], 420).map((x) => x.lanes)).toEqual([2, 2]);
+    expect(layOut([T("a", 480, 15), T("b", 495, 60)], 420).map((x) => x.lanes)).toEqual([1, 1]);
+  });
+  it("a tap turns back into a time on the 5 minutes", () => expect([minAt(130 * PX, 420), minAt(131.5 * PX, 420), minAt(130, 420, 1)]).toEqual([550, 550, 550]));
+});
+
+describe("the hour the day opens at", () => {
+  const done = { state: "done" as const };
+  it("the one we're in", () => expect(openAt([T("a", 480, 60, done), T("b", 870, 60)], 860, 420)).toBe(840));
+  it("the one a block that's on began in, but never more than two hours back", () => {
+    expect(openAt([T("a", 770, 120, { state: "running" })], 860, 420)).toBe(720);
+    expect(openAt([T("a", 480, 600, { state: "running" })], 860, 420)).toBe(720);
+  });
+  it("another day opens at its first block or the day's start", () => {
+    expect(openAt([T("a", 380)], null, 420)).toBe(360);
+    expect(openAt([], null, 450)).toBe(420);
+  });
+  it("counts what went by: a block that's still on isn't missed, one without a time isn't counted", () =>
+    expect(earlierOf([T("a", 480, 60, done), T("b", 600), T("c", 850, 30), T("d", null, 30, done), T("e", 900)], 860)).toEqual({ done: 1, missed: 1 }));
+});
+
+describe("weeks", () => {
+  it("Monday to Sunday, across a new year", () => {
+    expect(weekOf("2026-12-27")).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"]);
+    expect(weekOf("2027-01-01")[0]).toBe("2026-12-28");
+  });
+  it("the strip holds two weeks each way and shows the day after a Sunday", () => {
+    const s = stripOf("2026-12-26"); expect([s.length, s[0], s[34]]).toEqual([35, "2026-12-07", "2027-01-10"]);
+    expect([stripFrom("2026-12-26"), stripFrom("2026-12-27")]).toEqual(["2026-12-21", "2026-12-22"]);
+  });
+  it("a habit's own copy isn't a plan", () => expect(plannedOn([T("a", 480, 30, { recurrenceId: "r" }), T("b", null), T("c", 500, 5, { state: "skipped" })]).map((i) => i.id)).toEqual(["b"]));
 });
 
 describe("nowCard", () => {

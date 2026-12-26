@@ -127,6 +127,7 @@ describe("oneThing", () => {
   });
   it("in a gap, a main thing that went by (or has no time) is the one; later today it waits its turn", () => {
     expect(id(oneThing([main, call], H(14), main.id))).toBe("open:Main");
+    expect(id(oneThing([main, { ...lunch, title: "Dinner", start: H(19) }], H(19, 10), main.id))).toBe("due:Dinner"); // hours later it lets go
     expect(id(oneThing([loose, call], H(14), loose.id))).toBe("open:Loose");
     expect(id(oneThing([b("Early", H(15), 20), call], H(14), call.id))).toBe("next:Early");
   });

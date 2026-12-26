@@ -2,7 +2,8 @@
 // start something else etc"). A fake Tempo that keeps its rows, Wed 2 Dec 10:40, 390 px. One box: move, push, skip, add
 // tomorrow, remind, "what now" with a Start, done, and a sentence that's half food — each does it on the plan, says what
 // happened (what it pushed too) and one Undo takes it all back. Lunch logged ticks Lunch; un-ticked it stays. Then tomorrow
-// in two taps: Same as today and A usual Thursday, with something left out, Undo; the lined-up chips once each.
+// in two taps: Same as today and A usual Thursday, dashed on the day, one left out, Undo; an empty Thursday comes filled in
+// and nothing is written before "Use this plan"; the waiting ones once each.
 const { chromium, APP, OUT, handle } = require('./harness.cjs');
 
 (async () => {
@@ -122,32 +123,42 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await undo(); for (let n = 0; n < 12 && it('lunch').state !== 'planned'; n++) { await pg.clock.fastForward(2000); await pg.waitForTimeout(400); }
   check(`…taken back, so is the tick (${it('lunch').state})`, it('lunch').state === 'planned');
 
-  // 8. tomorrow, in two taps
-  await pg.goto(APP + `#plan/${TOM}`); await pg.waitForSelector('.dc'); await pg.waitForTimeout(500);
-  const by = async () => (await pg.locator('.dc-by button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
-  check(`offered: ${(await by()).join(' / ')}`, (await by()).some((t) => /^Same as today/.test(t)) && (await by()).some((t) => /^A usual Thursday 2$/.test(t)));
-  await pg.getByRole('button', { name: /^Same as today/ }).click();
-  const boxes = async () => pg.locator('.dc-list [role=checkbox]').evaluateAll((e) => e.map((x) => x.innerText.replace(/\s+/g, ' ').trim() + ' ' + x.getAttribute('aria-checked')));
-  let bx = await boxes();
-  check(`today's plan, the done one-off left out (${bx.join(' | ')})`, bx.some((t) => /Call the bank.*false/.test(t)) && bx.some((t) => /10:30 Deep work.*true/.test(t)) && bx.some((t) => /Lunch.*true/.test(t)));
-  await pg.screenshot({ path: OUT + 'sayplan-same.png', fullPage: true });
-  await pg.getByRole('checkbox', { name: /Stretch/ }).click();
-  const go = pg.locator('.dc-go'), n = Number((await go.innerText()).replace(/\D/g, '')), had = day(TOM).length;
-  await go.click(); await pg.waitForTimeout(700);
-  check(`adds what's ticked, not Stretch (${day(TOM).map((x) => `${x.title} ${hm(x.start_min)}`).join(', ')})`, n > 1 && day(TOM).length === had + n && !day(TOM).some((x) => x.title === 'Stretch') && day(TOM).some((x) => x.title === 'Deep work' && x.start_min === 630));
-  check('…and they show on the day', await pg.getByRole('button', { name: /^Deep work, 10:30/ }).count() === 1);
-  await pg.screenshot({ path: OUT + 'sayplan-tomorrow.png', fullPage: true });
-  await pg.locator('.toast').getByRole('button', { name: /undo/i }).click(); await pg.waitForTimeout(700);
+  // 8. tomorrow: today's plan or the usual one, dashed on the day, one tap to take (part 3)
+  await pg.goto(APP + `#plan/${TOM}`); await pg.waitForSelector('.pp-row'); await pg.waitForTimeout(700);
+  const chip = (t) => pg.locator('.pp-chip', { hasText: t }), draft = pg.locator('.pp-draft'), offered = async () => (await pg.locator('.bp-b[data-draft]').evaluateAll((l) => l.map((e) => `${e.getAttribute('aria-label')}`)));
+  check(`offered: ${(await pg.locator('.pp-chip').allInnerTexts()).join(' / ')}`, await chip('Same as today').count() === 1 && await chip('A usual Thursday').count() === 1);
+  await chip('Same as today').click(); await draft.waitFor(); await pg.waitForTimeout(300);
+  let of = await offered();
+  check(`today's plan, the done one-off left out (${of.join(' | ')})`, of.some((x) => /Call the bank.*left out/.test(x)) && of.some((x) => /^Deep work, 10:30/.test(x) && !/left out/.test(x)) && of.some((x) => /^Lunch/.test(x) && !/left out/.test(x)));
+  await pg.locator('.bp-b[data-draft]', { hasText: 'Stretch' }).click(); await pg.waitForTimeout(200);
+  of = await offered(); check('a tap leaves one out', of.some((x) => /^Stretch.*left out/.test(x)));
+  await pg.screenshot({ path: OUT + 'sayplan-same.png' });
+  const had = day(TOM).length, n = of.filter((x) => !/left out/.test(x)).length;
+  await pg.getByRole('button', { name: 'Use this plan' }).click(); await pg.waitForTimeout(900);
+  check(`adds what's in, not Stretch (${day(TOM).map((x) => `${x.title} ${hm(x.start_min)}`).join(', ')})`, n > 1 && day(TOM).length === had + n && !day(TOM).some((x) => x.title === 'Stretch') && day(TOM).some((x) => x.title === 'Deep work' && x.start_min === 630));
+  check('…and they show on the day', await pg.getByRole('button', { name: /^Deep work, 10:30/ }).count() === 1 && await draft.count() === 0);
+  await pg.screenshot({ path: OUT + 'sayplan-tomorrow.png' });
+  await pg.locator('.toast').getByRole('button', { name: /undo/i }).click(); await pg.waitForTimeout(900);
   check(`one Undo empties it again (${day(TOM).length})`, day(TOM).length === had && await pg.getByRole('button', { name: /^Deep work, 10:30/ }).count() === 0);
-  await pg.getByRole('button', { name: /^A usual Thursday/ }).click(); bx = await boxes();
-  check(`a usual Thursday, not the one dentist (${bx.join(' | ')})`, bx.length === 2 && /09:00 Client work 2 h/.test(bx[0]) && /18:00 Gym/.test(bx[1]));
-  await go.click(); await pg.waitForTimeout(700);
-  check('…added; then it is not offered again', day(TOM).some((x) => x.title === 'Client work' && x.start_min === 540) && !(await by()).some((t) => /usual/.test(t)));
+  await chip('A usual Thursday').click(); await draft.waitFor(); await pg.waitForTimeout(300); of = await offered();
+  check(`a usual Thursday, not the one dentist (${of.join(' | ')})`, of.length === 2 && of.some((x) => /^Client work, 09:00 to 11:00/.test(x)) && of.some((x) => /^Gym, 18:00/.test(x)));
+  await pg.getByRole('button', { name: 'Use this plan' }).click(); await pg.waitForTimeout(900);
+  check('…added; then it is not offered again', day(TOM).some((x) => x.title === 'Client work' && x.start_min === 540) && await chip('A usual Thursday').count() === 0);
+  // an empty day ahead: the usual one is there before he asks, nothing is written until he takes it
+  const TH = '2026-12-10', wrote = writes.length;
+  await pg.goto(APP + `#plan/${TH}`); await draft.waitFor(); await pg.waitForTimeout(400);
+  check(`an empty Thursday: "${(await draft.locator('h2').innerText())}", dashed, not written`, /usual Thursday/i.test(await draft.innerText()) && (await offered()).length === 2 && writes.length === wrote && day(TH).length === 0);
+  await pg.getByRole('button', { name: 'Start empty' }).click(); await pg.waitForTimeout(300);
+  check(`Start empty: gone, still offered as a chip (${(await pg.locator('.pp-day').innerText()).replace(/\n/g, ' ')})`, (await offered()).length === 0 && await chip('A usual Thursday').count() === 1 && writes.length === wrote);
+  await pg.goto(APP + `#plan/${TOM}`); await pg.waitForTimeout(700);
+  await pg.locator('.pp-chip', { hasText: 'waiting' }).click(); await pg.waitForSelector('.pp-wait');
   const chips = (await pg.locator('.bp-chip b').allInnerTexts()).map((t) => t.toLowerCase());
-  check(`lined-up chips once each, no lunch (${chips.join(', ')})`, new Set(chips).size === chips.length && !chips.includes('lunch'));
+  check(`waiting ones once each, no lunch (${chips.join(', ')})`, chips.length > 0 && new Set(chips).size === chips.length && !chips.includes('lunch'));
+  await pg.locator('.pp-wait').getByRole('button', { name: 'Fit', exact: false }).first().click(); await pg.waitForTimeout(900);
+  check(`Fit it in: Read has a time tomorrow (${it('read').day} ${say('read')})`, it('read').day === TOM && it('read').start_min != null);
   const w = await pg.evaluate(() => document.documentElement.scrollWidth); check(`fits a phone (${w} px)`, w <= 390);
   // Quick add says where the time came from
-  await pg.getByLabel(/^Add a task/).first().waitFor(); await pg.locator('.qa-in').fill('tidy the desk 15m');
+  await pg.locator('.pp-plus').click(); await pg.locator('.qa-in').fill('tidy the desk 15m');
   check(`Quick add: "${(await pg.locator('.qa-say').innerText()).replace(/\s+/g, ' ')}"`, /the next free time/.test(await pg.locator('.qa-say').innerText()));
   await pg.screenshot({ path: OUT + 'sayplan-quick.png' });
 

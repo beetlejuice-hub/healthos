@@ -131,14 +131,15 @@ const set = (s: TempoDayState) => { state = s; subs.forEach((f) => f(s)); };
 let wrote = 0;
 function show(f: (i: TempoItem) => TempoItem): () => void {
   const was = state; wrote++;
-  const day = localDay(Date.now()), all = [...state.items, ...(state.waiting ?? []), ...(state.left ?? [])];
+  const day = localDay(Date.now()), all = [...state.items, ...(state.waiting ?? []), ...(state.left ?? []), ...(state.ahead ?? [])];
   const ids = new Set(state.items.map((i) => i.id)), next = all.map((i) => ({ was: i, now: f(i) })), changed = next.filter((x) => x.now !== x.was);
   if (!changed.length) return () => undefined;
   // a block that left today goes from the list; one from the No set time or Missed list that got today joins it
   const items = next.filter((x) => (x.now === x.was ? ids.has(x.was.id) : (x.now.day ?? day) === day)).map((x) => x.now), gone = new Set(changed.map((x) => x.was.id));
   const keep = (l?: TempoItem[]) => l?.filter((i) => !gone.has(i.id));
-  set({ ...state, items, ...(state.waiting ? { waiting: keep(state.waiting) } : {}), ...(state.left ? { left: keep(state.left) } : {}) });
-  return () => { wrote++; set({ ...state, items: was.items, waiting: was.waiting, left: was.left }); };
+  set({ ...state, items, ...(state.waiting ? { waiting: keep(state.waiting) } : {}), ...(state.left ? { left: keep(state.left) } : {}),
+    ...(state.ahead ? { ahead: [...keep(state.ahead)!, ...changed.map((x) => x.now).filter((i) => i.day != null && i.day > day && i.state === "planned")] } : {}) });
+  return () => { wrote++; set({ ...state, items: was.items, waiting: was.waiting, left: was.left, ahead: was.ahead }); };
 }
 /** A block with some of its database columns changed. */
 const COLS: Record<string, keyof TempoItem> = { title: "title", category: "category", start_min: "start", dur_min: "dur", state: "state", notes: "notes", steps: "steps", locked: "locked", plan_start_min: "planStart", plan_dur_min: "planDur", estimate_min: "est", day: "day", open_ended: "openEnded", actual_start: "actualStart", actual_end: "actualEnd" };
@@ -821,4 +822,14 @@ export async function loadLookBack(now = Date.now()): Promise<{ items: TempoItem
     if (!iv.error) intervals.push(...(iv.data ?? []).map((r) => intervalOf(r as Record<string, unknown>)));
   }
   return { items, intervals };
+}
+
+/** Every block from `from` to `to`, both days in: the week on the laptop (PLAN 265). Read only: no habit is made for a day just looked at. */
+export async function loadSpan(from: string, to: string): Promise<TempoItem[] | null> {
+  const { data: { session } } = await db().auth.getSession();
+  if (!session) return null;
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,steps,locked,plan_start_min,priority,day";
+  const { data, error } = await db().from("items").select(cols).gte("day", from).lte("day", to).limit(700);
+  if (error) throw error;
+  return (data ?? []).map((r) => fromRow(r as Record<string, unknown>)).filter((i) => i.day != null && i.day >= from && i.day <= to);
 }

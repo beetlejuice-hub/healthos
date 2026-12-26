@@ -36,9 +36,12 @@ export function sameAsToday(todays: TempoItem[], there: TempoItem[], past: Tempo
   return tidy(todays.filter(meant).map((i) => rowOf(i, i.state !== "done" || (i.planDur ?? i.dur) >= 30 || days.has(key(i.title)))), there);
 }
 
-/** What `day`'s weekday usually holds: on it both last weeks, or last week and on two more days. */
-export function usualDay(day: string, there: TempoItem[], past: TempoItem[]): CopyRow[] {
-  const days = daysWith(past), last = addDays(day, -7), before = addDays(day, -14);
+/** What `day`'s weekday usually holds: on it both last weeks, or last week and on two more days.
+ *  For a day further ahead, "last week" is the last one that's over (next week's Thursday looks at last Thursday). */
+export function usualDay(day: string, there: TempoItem[], past: TempoItem[], today = day): CopyRow[] {
+  let last = addDays(day, -7);
+  while (last >= today) last = addDays(last, -7);
+  const days = daysWith(past), before = addDays(last, -7);
   const usual = (i: TempoItem) => { const d = days.get(key(i.title)); return !!d && (d.has(before) || d.size >= 3); };
   return tidy(past.filter((i) => i.day === last && meant(i) && usual(i)).map((i) => rowOf(i, true)), there);
 }
