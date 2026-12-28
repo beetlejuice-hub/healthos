@@ -292,7 +292,7 @@ export const DEVICE_KEYS = ["healthos.basket", "healthos.noticed.hidden"];
 
 /** This device back to a brand-new account: every entry, saved food, setting and learned memo gone. */
 export function resetLocal() {
-  for (const k of DEVICE_KEYS) { try { localStorage.removeItem(k); } catch { /* blocked storage */ } }
+  for (const k of [...DEVICE_KEYS, KEY+".loop"]) { try { localStorage.removeItem(k); } catch { /* blocked storage */ } }
   commit({ ...EMPTY }, true);
   clearUndo(); // an "Undo" for something that no longer exists
   // Written now, not on the usual short delay: closing the app right after a reset mustn't bring it back.

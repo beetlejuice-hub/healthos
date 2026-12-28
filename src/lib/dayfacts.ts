@@ -11,7 +11,7 @@ import type { DayFacts, MarkItem, Slip } from "./daymark";
 import type { DayMark } from "./daymarks";
 import { macrosOf } from "./nutrition";
 import { smokeSaid, type SmokeBand } from "./smoke";
-import { isPaused, isUnplanned, taskId } from "./tasklog";
+import { isStarter, isPaused, isUnplanned, taskId } from "./tasklog";
 import type { TempoInterval, TempoItem } from "./tempoday";
 import { addDays, HOUR, localDay, MIN, startOfDay, atMinute } from "./time";
 import type { Entry, Workout } from "./types";
@@ -29,9 +29,11 @@ export const FACTS = {
 const FREE_CAT = new Set(["rest", "slop", "social"]);
 const FREE = /\b(lunch|dinner|breakfast|break|nap|sleep|free time|chill|relax)\b/i;
 const SCROLL = /\b(scroll\w*|youtube|yt|tik ?tok|tt|phone|reels|instagram)\b/i;
-const GYM = /\b(gym|workout|training|lift(ing)?)\b/i;
-export const MOVES = /\b(gym|workout|training|lift(ing)?|walk\w*|run(ning)?|cardio)\b/i;
-const MORNING = /\bmorning\b/i;
+// A task name can mention exercise without being exercise ("Edit gym video").
+const GYM = /^(?:(?:morning|evening|afternoon|strength|weight|upper body|lower body|leg|push|pull|full body|go to the|go to)\s+)?(?:gym|workout|training|lift(?:ing)?)(?:\s+session)?$/i;
+export const MORNING = /^(?:my )?morning(?: routine| rituals?| stack| vitamins?| supplements?)?$/i;
+const activity = (title: string) => title.trim().replace(/\s+/g, " ");
+export const isMove = (i: Pick<TempoItem, "title">) => GYM.test(activity(i.title)) || /^(?:(?:morning|evening|long|short|brisk|afternoon|lunch|easy|go for a) )?(?:walk(?:ing| the dog)?|run(?:ning)?|cardio)(?: \d+ (?:min|km))?$/i.test(activity(i.title));
 
 export const isScroll = (i: Pick<TempoItem, "title" | "category">) => i.category === "slop" || (SCROLL.test(i.title) && i.category !== "work");
 export const isFree = (i: Pick<TempoItem, "title" | "category" | "kind">) => i.kind !== "task" || FREE_CAT.has(i.category) || isScroll(i) || FREE.test(i.title);
@@ -53,7 +55,7 @@ const planLen = (i: TempoItem) => i.planDur ?? i.dur;
 /** A task's pieces that count for its length: the planned ones; a task that never was on the plan, all of it. */
 const planned = (pieces: TempoItem[]) => { const p = pieces.filter((i) => !isUnplanned(i)); return p.length ? p : pieces; };
 /** How long the task is meant to be. A paused piece whose rest was dropped still owes its whole length. */
-const taskLen = (pieces: TempoItem[]) => Math.max(planned(pieces).reduce((a, i) => a + planLen(i), 0), ...pieces.filter(isPaused).map((i) => i.est!));
+const taskLen = (pieces: TempoItem[]) => Math.max(planned(pieces).reduce((a, i) => a + planLen(i), 0), ...pieces.filter(i => isPaused(i) || isStarter(i)).map((i) => i.est ?? i.dur));
 
 /**
  * The main thing of a day: the one he starred, else the longest work that isn't free. Starred ones win even when free.
@@ -92,7 +94,7 @@ function markItem(i: TempoItem, day: string, ivs: TempoInterval[], nowMs: number
   const end = i.actualEnd ? minOf(day, Date.parse(i.actualEnd)) : NaN;
   // ticked with no time kept: when the plan had it ending, or now if that's still to come
   const doneAt = i.state !== "done" ? null : Math.max(0, Number.isFinite(end) ? end : Math.min(planEnd ?? 20 * 60, nowMin));
-  return { id: i.id, title: i.title, min, planEnd, doneAt, spans, ...(isFree(i) || (sick && MOVES.test(i.title)) ? { free: true } : {}) };
+  return { id: i.id, title: i.title, min, planEnd, doneAt, spans, ...(isFree(i) || (sick && isMove(i)) ? { free: true } : {}) };
 }
 
 /** Everything one day's score reads, as known at `now`. */
@@ -116,21 +118,21 @@ export function dayFacts(day: string, x: FactsIn, now: number): DayFacts {
     if (run.length) steps = run;
   }
 
-  const gym = plan.find((i) => did(i) && GYM.test(i.title));
-  const w = x.workouts.filter((v) => v.startedAt >= from && v.startedAt < upto && v.endedAt != null).sort((a, b) => a.endedAt! - b.endedAt!)[0];
+  const gym = plan.find((i) => did(i) && GYM.test(activity(i.title)));
+  const w = x.workouts.filter((v) => v.startedAt >= from && v.startedAt < upto && v.endedAt != null && v.endedAt <= now).sort((a, b) => a.endedAt! - b.endedAt!)[0];
   const workouts = [w ? m(w.endedAt!) : null, gym ? by.get(gym.id)!.doneAt ?? null : null].filter((v): v is number => v != null);
 
   const checkins: number[] = [];
   for (const e of es) if (e.kind === "feel" && (checkins.length === 0 || m(e.at) - checkins.at(-1)! >= FACTS.checkinGap)) checkins.push(m(e.at));
 
-  const morning = plan.find((i) => did(i) && MORNING.test(i.title));
+  const morning = plan.find((i) => did(i) && MORNING.test(activity(i.title)));
   const pill = es.find((e) => e.kind === "supp" && e.status === "taken" && !e.guessed);
   const routine = [morning ? by.get(morning.id)!.doneAt ?? null : null, pill ? m(pill.at) : null].filter((v): v is number => v != null);
 
   return {
     day, weekend: dow === 0 || dow === 6, off: !!mark?.off, sick,
     // an answer about yesterday, or a pill filled in later, isn't having opened the app that day
-    opened: today || plan.some((i) => i.state === "done" || i.state === "running") || es.some((e) => !(e.kind === "answer" && e.key.startsWith("smoke:")) && !(e.kind === "supp" && e.guessed)),
+    opened: today || !!w || plan.some((i) => i.state === "done" || i.state === "running") || es.some((e) => !(e.kind === "answer" && e.key.startsWith("smoke:")) && !(e.kind === "supp" && e.guessed)),
     sleep: x.sleep.get(day) ?? null, items, steps, stepGoal: x.stepGoal,
     workoutAt: workouts.length ? Math.min(...workouts) : null, checkins, routineAt: routine.length ? Math.min(...routine) : null,
     slips: slipsOf(day, es, plan, by, x),

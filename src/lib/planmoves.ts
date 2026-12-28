@@ -9,7 +9,7 @@
 import { toItem } from "./dayflow";
 import { AIR_MIN, roundUp5 } from "./reflow/cascade";
 import { planDrop } from "./reflow/rehome";
-import { isFree, MOVES } from "./dayfacts";
+import { isFree, isMove, MORNING } from "./dayfacts";
 import { addDays } from "./time";
 import type { TempoItem } from "./tempoday";
 
@@ -118,7 +118,6 @@ export function shiftAll(items: TempoItem[], by: number, d: Day): Change | null 
 }
 
 /** A meal or a break long past its time, or the morning routine in the afternoon: doing it now makes no sense. */
-const MORNING = /\bmorning\b/i;
 const overNow = (i: TempoItem, at: number, now: number) => (isFree(i) ? now - (at + i.dur) > 120 : MORNING.test(i.title) && now >= 12 * 60);
 /** What gets the room first: the main thing, work, other tasks, then meals and habits; his priority inside each. */
 const rankOf = (i: TempoItem, mainId?: string) => (i.id === mainId ? 0 : isFree(i) || i.recurrenceId ? 30 : i.category === "work" ? 10 : 20) + (i.id === mainId ? 0 : i.priority ?? 2);
@@ -204,7 +203,7 @@ export function lighten(items: TempoItem[], d: Day, mainId?: string): Change | n
   const put: Put[] = [], skipped: string[] = [], later: string[] = [];
   for (const i of items) {
     if (!canMove(i) || i.id === mainId || (i.day != null && i.day !== d.day)) continue;
-    const moves = MOVES.test(i.title);
+    const moves = isMove(i);
     if (!moves && (isFree(i) || i.alongside || (i.category === "health" && i.dur <= 30))) continue;
     if (moves || i.recurrenceId) { put.push({ id: i.id, state: "skipped" }); skipped.push(i.title); }
     else { put.push({ id: i.id, start: null, plan: null, day: addDays(d.day, 1) }); later.push(i.title); }

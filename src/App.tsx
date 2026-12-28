@@ -1,3 +1,4 @@
+import { hit } from "./lib/loop";
 import { NowScreen } from "./components/NowScreen";
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type React from "react";
@@ -111,6 +112,9 @@ export function App() {
 
   // The band's heart rate and sleep: pulled on open and every 15 minutes (lib/band-client).
   const signedIn = !!auth.session;
+  useEffect(()=>{
+    if (signedIn && (route==="plan" || route==="today" || route==="log" || route==="workout" || route==="insights")) hit(route);
+  },[route,signedIn]);
   useClaudeSnap(signedIn);
   useEffect(() => { if (signedIn) { startBand(); startHealth(); startUsage(); } }, [signedIn]);
   useEffect(() => (signedIn ? startMealTick() : undefined), [signedIn]);

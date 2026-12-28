@@ -133,3 +133,22 @@ describe("the rest", () => {
     expect(Object.keys(m)).toHaveLength(30); expect(Object.keys(m)[0]).toBe("2026-10-11");
   });
 });
+
+describe("credit for activities, not mentions", () => {
+  const block = (name: string) => dayFacts(D, base({ items: [it0("x", name, "work", 480, 60, { state: "done" })] }), at(700));
+  it.each(["Edit gym video", "Cancel gym membership", "Morning client call", "Write training script", "Gym promo"])("%s is only work", (name) => {
+    expect(block(name)).toMatchObject({ workoutAt: null, routineAt: null });
+    expect(markAt(block(name))).toEqual(markAt(block("Edit")));
+  });
+  it("keeps the intended activities", () => {
+    expect(block("Morning workout").workoutAt).toBe(540);
+    expect(block("Morning routine").routineAt).toBe(540);
+  });
+  it("keeps a workout-only day after rollover", () => {
+    const data = base({ workouts: [{ startedAt: at(480), endedAt: at(540) }] as FactsIn["workouts"] });
+    const f = dayFacts(D, data, at(2000));
+    expect(f.opened).toBe(true);
+    expect(markAt(f)?.score).toBe(markAt(dayFacts(D, data, at(600)))?.score);
+    expect(dayFacts(D, base(), at(2000)).opened).toBe(false);
+  });
+});

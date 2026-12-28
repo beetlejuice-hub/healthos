@@ -47,7 +47,8 @@ export function splitPartial(it: { planDur?: number | null; dur: number }, worke
 /** Started without being on the plan: it never had a planned time. */
 export const isUnplanned = (i: TempoItem) => i.planStart == null && !!i.actualStart;
 /** A piece he switched away from: what was worked is its whole length, less than the task was meant to take. */
-export const isPaused = (i: TempoItem) => i.state === "done" && !!i.actualStart && i.est != null && i.planDur != null && i.planDur === i.dur && i.est > i.planDur;
+export const isStarter = (i: TempoItem) => !!i.parentId && i.notes === "First 10 minutes · Save my day";
+export const isPaused = (i: TempoItem) => i.state === "done" && (isStarter(i) || (!!i.actualStart && i.est != null && i.planDur != null && i.planDur === i.dur && i.est > i.planDur));
 
 export const AWAY = { /** Barely begun: as if it never started. */ justBegun: 2, /** This little left is finished. */ left: 10, share: 0.2 } as const;
 export type Away = { how: "done" | "back" | "pause"; worked: number; /** What's left of it, in fives. */ left: number };

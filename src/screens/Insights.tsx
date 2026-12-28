@@ -30,6 +30,7 @@ import { addDays, atMinute, dayLabel, localDay } from "../lib/time";
 import { useNow } from "./Today";
 import { notice, WINDOW_DAYS, type Report } from "../lib/findings";
 import { noticedClaim } from "../lib/record";
+import { Loop } from "../components/Loop";
 import { ThreeThings } from "../components/ThreeThings";
 import { FindingRow } from "../components/FindingRow";
 import { DidntHold, RecordLine, RecordScore, useKeepClaims, useRecord } from "../components/Record";
@@ -226,6 +227,7 @@ export function Insights() {
         </div>
       </header>
       {nothing && <div className="needs">Nothing logged yet. Log food, drinks and supplements for a few days and this fills in — or load sample data in Settings to see what it will look like.</div>}
+      {nothing && <Loop days={[]} today={localDay(now)} />}
       {!nothing && (shown ?? tab) === "three" && <ThreeThings now={slow} report={report} onOpen={openSec} />}
       <Tip />
       {rest && <>

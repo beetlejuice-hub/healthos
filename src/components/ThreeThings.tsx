@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useBand } from "../lib/band-client";
 import { isFree } from "../lib/dayfacts";
 import type { Report } from "../lib/findings";
-import { go } from "../lib/nav";
+import { Evening, Suggest } from "./Follow";
+import { Loop } from "./Loop";
 import { apply, placeOn, undoOf } from "../lib/planmoves";
 import { settleNext } from "../lib/settle";
 import { nights } from "../lib/sleep";
@@ -70,7 +71,8 @@ function Cards({ d, now, report, onOpen }: { d: DayView; now: number; report: Re
         </button></li>)}
         <li><button type="button" data-row="all" onClick={() => onOpen("week")}><b className="wide">Everything else</b><span data-tone="none">trends, findings, lab</span><i aria-hidden="true">›</i></button></li>
       </ul>
-      {sheet === "main" ? <MainSheet d={d} when="tomorrow" onClose={() => setSheet(null)} /> : sheet && <WhySheet d={d} day={sheet} onClose={() => setSheet(null)} />}
+      <Loop days={days} today={today} />
+      {sheet === "main" && !d.tomorrow.items.length ? <Evening d={d} close={()=>setSheet(null)}/> : sheet === "main" ? <MainSheet d={d} when="tomorrow" onClose={() => setSheet(null)} /> : sheet && <WhySheet d={d} day={sheet} onClose={() => setSheet(null)} />}
     </div>
   );
 }
@@ -86,10 +88,10 @@ function Card({ kind, label, t, action }: { kind: string; label: string; t: Thin
   );
 }
 
-/** The change, done from here. A night or a day's protein has no button: nothing one tap does would change it. */
+/** Schedule the change directly, with Undo. */
 function Act({ id, d, onPick }: { id: Thing["id"]; d: DayView; onPick: () => void }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  if (id === "move") return <button type="button" onClick={() => go("plan")}>Plan a walk</button>;
+  if (id === "move" || id === "night" || id === "protein") return <Suggest key={id} id={id} d={d}/>;
   if ((id !== "start" && id !== "main") || !d.linked) return null;
   const m = d.tomorrow.main?.item, items = d.tomorrow.items;
   if (!m) return <button type="button" onClick={onPick}>{items.length ? "Pick tomorrow's main thing" : "Plan tomorrow"}</button>;

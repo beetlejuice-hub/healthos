@@ -16,11 +16,15 @@ import { short } from "../lib/blocks";
 import { go, openCard } from "../lib/nav";
 import { oneThing, startNext } from "../lib/startnext";
 import { act } from "../lib/store";
-import { timerOf } from "../lib/tasklog";
+import { isStarter, timerOf } from "../lib/tasklog";
 import { hm, type TempoItem } from "../lib/tempoday";
 import { MainSheet, WhySheet } from "./DaySheets";
 import { rereadLook, useDay, type DayView, type Pt } from "./useDayMark";
 import "./DayLine.css";
+import { Evening, Rescue } from "./Follow";
+import { movable } from "../lib/follow";
+import { frameOf } from "../lib/tempo-client";
+import { hit } from "../lib/loop";
 
 export const gapSay = (g: Gap | null, of: string) => (!g ? null : g.state === "on" ? `on track with ${of}` : `${g.by} ${g.state} ${g.state === "ahead" ? "of " : ""}${of}`);
 
@@ -35,6 +39,7 @@ const topNote = (d: DayView) => (d.nowMin >= EVENING ? [] : d.missing.filter((n)
 
 export function DayLine({ say, tiles }: { say?: ReactNode; tiles?: ReactNode }) {
   const d = useDay();
+  const [rescue,setRescue] = useState<TempoItem|null>(null), [review,setReview] = useState(false);
   const [why, setWhy] = useState<string | null>(null), [pick, setPick] = useState<"today" | "tomorrow" | null>(null);
   if (!d) return null;
   const off = !!d.facts.off, top = topNote(d);
@@ -46,11 +51,13 @@ export function DayLine({ say, tiles }: { say?: ReactNode; tiles?: ReactNode }) 
       {!off && !d.waiting && <Notes d={d} list={top} good={!d.missing.length && d.nowMin < EVENING} />}
       {!off && !d.waiting && !d.over && d.facts.sick && <Lighter d={d} />}
       {!off && !d.waiting && <Chart d={d} />}
-      {!off && <Focus d={d} onPick={() => setPick("today")} />}
+      {!off && <Focus d={d} rescue={(it)=>{hit("rescue"); setRescue(it);}} onPick={() => setPick("today")} />}
       {say}
       {tiles}
-      <Tomorrow d={d} onPick={() => setPick("tomorrow")} />
+      <Tomorrow d={d} review={()=>{hit("review");setReview(true);}} onPick={() => setPick("tomorrow")} />
       <Week d={d} onDay={setWhy} />
+      {rescue && <Rescue it={rescue} d={d} close={()=>setRescue(null)} />}
+      {review && <Evening d={d} close={()=>setReview(false)} />}
       {why && <WhySheet d={d} day={why} onClose={() => setWhy(null)} />}
       {pick && <MainSheet d={d} when={pick} onClose={() => setPick(null)} />}
     </section>
@@ -76,7 +83,7 @@ export function DayMore() {
 /** Where the thing in the card takes the day: the score with it done, and how far over the line that is by then. */
 function goalOf(d: DayView) {
   const next = focusOf(d), best = d.facts.items.find((i) => i.id === next?.id && !i.free && i.doneAt == null);
-  if (!best || !next || !d.mark) return null;
+  if (!best || !next || isStarter(next) || !d.mark) return null;
   const gain = gainOf(d.facts, best.id, d.nowMin), left = Math.max(10, best.min - (best.spans ?? []).reduce((a, [f, t]) => a + t - f, 0)), at = d.nowMin + left;
   if (gain < 2 || at > d.end) return null;
   const line = d.planLine.length ? d.planLine : d.usualLine, i = line.findIndex(([m]) => m >= at);
@@ -199,7 +206,7 @@ const focusOf = (d: DayView): TempoItem | null => {
   return c.k === "free" || (d.over && c.k !== "running") ? null : c.item;
 };
 
-function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
+function Focus({ d, onPick, rescue }: { d: DayView; rescue:(it:TempoItem)=>void; onPick: () => void }) {
   const { busy, err, run } = useRun(), it = focusOf(d);
   if (!d.linked) return d.status === "off"
     ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><button type="button" className="dl-go" onClick={() => go("settings", "tempo")}>Open Settings</button></div>
@@ -210,6 +217,10 @@ function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
       <p>{d.items.some((i) => i.state === "done") ? "Rest, or add one more." : "One real thing is enough to start."}</p>
       <button type="button" className="dl-go" onClick={() => go("plan")}>Open Plan</button></div>
   );
+  const pastEnd = d.nowMin + it.dur > Math.min(d.bed, frameOf(d.day).planEndMin, 1440);
+  const save = !d.over && !d.facts.sick && d.status === "ok" && movable(it) && it.dur >= 15 &&
+    (it.start != null ? it.start + 10 <= d.nowMin || pastEnd : d.nowMin >= EVENING && pastEnd);
+  const lateSave = save && pastEnd;
   const isMain = d.main?.item.id === it.id, on = it.state === "running";
   const due = isMain && d.due != null ? `due ${hm(d.due)}` : "", late = isMain && d.due != null && d.nowMin > d.due;
   const tm = on ? timerOf(it, d.intervals, Date.now(), !!it.openEnded) : null;
@@ -222,7 +233,9 @@ function Focus({ d, onPick }: { d: DayView; onPick: () => void }) {
         {isMain ? (d.main!.starred ? "Change" : "Pick another") : !d.main ? "Pick main thing" : "Open Plan"}</button></>}</p>
       {tm && <span className="dl-track" aria-hidden="true"><i style={{ width: `${tm.pct * 100}%` }} /></span>}
       {on ? <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => finishNow(it))}>Done</button>
-        : <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => startBlock(it))}>Start</button>}
+        : lateSave ? <button className="dl-go fr-primary" onClick={()=>rescue(it)}>Save my day</button>
+        : <div className="fr-start"><button type="button" className="dl-go" disabled={busy} onClick={() => run(() => startBlock(it))}>Start</button>
+          {save && <button className="fr-save" disabled={busy} onClick={()=>rescue(it)}>Save my day</button>}</div>}
       {err && <small role="status">{err}</small>}
     </div>
   );
@@ -255,14 +268,15 @@ function Next({ d }: { d: DayView }) {
 }
 
 /** From 20:00: tomorrow's one thing, picked the night before. */
-function Tomorrow({ d, onPick }: { d: DayView; onPick: () => void }) {
+function Tomorrow({ d, onPick, review }: { d: DayView; review:()=>void; onPick: () => void }) {
   if (!d.linked || d.nowMin < EVENING) return null;
   const t = d.tomorrow, m = t.main?.starred ? t.main.item : null;
   return (
-    <button type="button" className="card dl-tm" onClick={t.items.length ? onPick : () => go("plan")}>
+    <div className="fr-evening"><button type="button" className="card dl-tm" onClick={t.items.length ? onPick : review}>
       <span>{m ? <><small>Tomorrow </small>{m.title}</> : t.items.length ? "Pick tomorrow's main thing" : "Tomorrow is still empty"}</span>
       <b>{m ? `${t.due != null ? `due ${hm(t.due)}, ` : ""}change` : t.items.length ? "Pick" : "Plan it"} ›</b>
     </button>
+    {t.items.length>0&&<button className="chip" onClick={review}>Review day</button>}</div>
   );
 }
 

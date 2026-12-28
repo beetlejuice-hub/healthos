@@ -9,7 +9,7 @@ import { act, useStore } from "../lib/store";
 import { hm } from "../lib/tempoday";
 import type { DayView } from "./useDayMark";
 
-function Sheet({ title, sub, label, onClose, children }: { title: string; sub: string; label: string; onClose: () => void; children: React.ReactNode }) {
+export function Sheet({ title, sub, label, onClose, children }: { title: string; sub: string; label: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onClose]);
   return (
     <>

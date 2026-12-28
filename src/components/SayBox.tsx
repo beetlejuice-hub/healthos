@@ -1,3 +1,4 @@
+import { hit } from "../lib/loop";
 /**
  * Say it (PLAN 262; owner, 17 Dec: "make it resistance free like I can just either talk to it … or I can just type in like
  * a sentence"). One box at the top of Today: type, use the keyboard's dictation, or hold the mic. Whatever is said is read
@@ -93,6 +94,7 @@ const Speech = (globalThis as unknown as { SpeechRecognition?: new () => Rec; we
   ?? (globalThis as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
 export function SayBox() {
+  const draftAt=useRef(0);
   const [text, setText] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [listening, setListening] = useState(false);
@@ -209,7 +211,8 @@ export function SayBox() {
     const t = setTimeout(() => { setRows(null); setHead(null); setUndo(null); setMeal({ lines: [], name: null }); }, STAY_MS);
     return () => clearTimeout(t);
   }, [settled, rows]);
-  const sayTyped = (raw: string) => { setText(""); void say([{ text: raw }]); };
+  const sayTyped = (raw: string) => { if(raw.trim()){ if(!draftAt.current)hit("draft"); else if(Date.now()-draftAt.current>30000)hit("slow"); hit("sent"); }
+    draftAt.current=0;setText(""); void say([{ text: raw }]); };
 
   // What was said to Siri while the app was closed: taken when Today opens and when the app comes back, once this phone
   // has synced (so "slept badly" updates last night's entry instead of making a second one).
@@ -249,7 +252,7 @@ export function SayBox() {
   return (
     <div className="say">
       <form className="say-box" data-listening={listening || undefined} onSubmit={(e) => { e.preventDefault(); sayTyped(text); }} aria-label="Say it">
-        <input className="say-in" value={text} onChange={(e) => setText(e.target.value)} maxLength={400} enterKeyHint="send"
+        <input className="say-in" value={text} onChange={(e) => {if(!draftAt.current && e.target.value.trim()){draftAt.current=Date.now();hit("draft");} setText(e.target.value);}} maxLength={400} enterKeyHint="send"
           placeholder={listening ? "Listening…" : "Say it: 2 eggs, tired, move gym to 19:00"} aria-label="Say what you ate, how you feel, anything" />
         {text.trim() ? <button type="submit" className="say-go" aria-label="Log it">Log</button>
           : Speech ? <button type="button" className="say-mic" aria-pressed={listening} aria-label={listening ? "Stop listening" : "Talk"} onClick={listen}>

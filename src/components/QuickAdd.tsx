@@ -7,6 +7,8 @@
 
 import React, { useMemo, useState } from "react";
 import { draftOf, likeOf, sameName } from "../lib/taskadd";
+import { typical } from "../lib/follow";
+import { pastItems, useDay } from "./useDayMark";
 import { catOf } from "../lib/dayline";
 import { addDays } from "../lib/time";
 import { dur, hm, type TempoItem } from "../lib/tempoday";
@@ -31,7 +33,10 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto,
   // the same name as a task you have counts as picking it
   const match = picked && sameName(picked.title, draft.title) ? picked : like.find((x) => sameName(x.title, draft.title)) ?? null;
   const named = draft.day !== today || /\b(today|tonight)\b/i.test(text), day = own.day ?? (named ? draft.day : view);
-  const len = own.len ?? draft.dur ?? match?.dur ?? 30;
+  const history=useDay();
+  const learned = title && history?.ready ? typical(title, match?.cat ?? catOf(title), pastItems() ?? [], history.intervals) : null;
+  const estimate = match?.item?.day===day && match.item.state==="planned" ? undefined : learned?.dur;
+  const len = own.len ?? draft.dur ?? estimate ?? match?.dur ?? 30;
   const at = own.at !== undefined ? own.at : draft.at ?? (match?.item?.start != null && match.item.day === day ? match.item.start : day === view ? nextFree(len) : 9 * 60);
   const moving = match?.item && match.item.state === "planned" && day === view && (match.item.day ?? view) === view ? match.item : null;
   const tmr = addDays(today, 1);
@@ -69,8 +74,8 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto,
         </div>}
         <div className="qa-draft" style={{ "--c": match?.color ?? "var(--ok)" } as React.CSSProperties}>
           <p className="qa-say"><b>{title || "…"}</b> · {at == null ? "no set time" : `${hm(at)}–${hm((at + len) % 1440)}`} · {dayWord}
-            {moving ? <small> — already in your plan, it moves</small> : <small>{[at != null && own.at === undefined && draft.at == null && day === view && !(match?.item?.start != null && match.item.day === day) ? "the next free time" : "", match ? `like your ${match.sub === "habit" ? "habit" : "last one"}` : ""].filter(Boolean).map((x) => ` — ${x}`).join("")}</small>}</p>
-          {day === today && draft.at == null && own.at === undefined && <button type="button" className="qa-now" disabled={!ok} onClick={() => { onStart(title.trim(), match?.cat ?? catOf(title), own.len ?? draft.dur ?? match?.dur); reset(); }}>▶ Start it now</button>}
+            {moving ? <small> — already in your plan, it moves</small> : <small>{[at != null && own.at === undefined && draft.at == null && day === view && !(match?.item?.start != null && match.item.day === day) ? "the next free time" : "", learned && estimate && !own.len && !draft.dur ? `usual length from ${learned.n} sessions` : match ? `like your ${match.sub === "habit" ? "habit" : "last one"}` : ""].filter(Boolean).map((x) => ` — ${x}`).join("")}</small>}</p>
+          {day === today && draft.at == null && own.at === undefined && <button type="button" className="qa-now" disabled={!ok} onClick={() => { onStart(title.trim(), match?.cat ?? catOf(title), own.len ?? draft.dur ?? estimate ?? match?.dur); reset(); }}>▶ Start it now</button>}
           <div className="qa-f" role="group" aria-label="Which day">
             <button type="button" aria-pressed={day === today} onClick={() => setOwn((o) => ({ ...o, day: today }))}>Today</button>
             <button type="button" aria-pressed={day === tmr} onClick={() => setOwn((o) => ({ ...o, day: tmr }))}>Tomorrow</button>

@@ -25,6 +25,7 @@ import { useEffect, useState } from "react";
 import { fromRow, intervalOf, type TempoInterval, type TempoItem } from "./tempoday";
 import { nextGap, rootOf, switchAway, workedMin, type Away } from "./tasklog";
 import { isFree } from "./dayfacts";
+import { freeSlot, movable, occupied, overlaps, sameTitle, type Booking } from "./follow";
 import { dueOn, habitPatch, newHabitRow, recOf, rowFor, settingsOf, settingsRow, type HabitDraft, type Rec, type TempoSettings } from "./tempohabits";
 import { addDays, localDay } from "./time";
 import { reflowAfter } from "./dayflow";
@@ -792,17 +793,23 @@ export async function tempoCategory(it: TempoItem, category: string): Promise<vo
  * app had it nailed"). As Tempo does on opening a day: the habits due that day are made (the next 14 days only; a day
  * gone by is only read), then the day is read.
  */
-export async function loadDayPlan(day: string, now = Date.now()): Promise<TempoItem[] | null> {
+export async function loadDayPlan(day: string, now = Date.now(), mode: "open" | "preview" = "open"): Promise<TempoItem[] | null> {
   const { data: { session } } = await db().auth.getSession();
   if (!session) return null;
   const today = localDay(now);
-  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,steps,locked,plan_start_min,priority,day";
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,steps,locked,plan_start_min,priority,due_date,due_time_min,window_start_min,window_end_min,day";
   let { data, error } = await db().from("items").select(cols).eq("day", day);
   if (error) throw error;
   if (day > today && day <= addDays(today, 14)) {
     const [recs, ex] = await Promise.all([db().from("recurrences").select("*").eq("active", true), db().from("recurrence_exceptions").select("recurrence_id,day").eq("day", day)]);
+    if (mode === "preview" && (recs.error || ex.error)) throw new Error("Couldn't check tomorrow’s habits. Try again.");
     const due = dueOn((recs.data ?? []).map((r) => recOf(r as Record<string, unknown>)), day, (data ?? []).map((r) => (r as { recurrence_id: string | null }).recurrence_id),
       { excused: new Set((ex.data ?? []).map((r) => `${(r as { recurrence_id: string }).recurrence_id}|${day}`)) });
+    // The preview checks for conflicts without creating tomorrow's habit copies.
+    if (mode === "preview") return [
+      ...(data ?? []).map((r) => fromRow(r as Record<string, unknown>)),
+      ...due.map((r) => fromRow({ ...rowFor(r, day, session.user.id), id: "preview:" + r.id })),
+    ];
     if (due.length) {
       for (const r of due) await db().from("items").insert(rowFor(r, day, session.user.id)); // one at a time: a copy Tempo made meanwhile is refused
       ({ data, error } = await db().from("items").select(cols).eq("day", day));
@@ -828,7 +835,7 @@ export async function loadLookBack(now = Date.now()): Promise<{ items: TempoItem
   const { data: { session } } = await db().auth.getSession();
   if (!session) return null;
   const day = localDay(now);
-  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,plan_start_min,locked,day";
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,plan_start_min,locked,day";
   const { data, error } = await db().from("items").select(cols).gte("day", addDays(day, -14)).lt("day", day).limit(2000);
   if (error) throw error;
   const items = (data ?? []).map((r) => fromRow(r as Record<string, unknown>));
@@ -845,8 +852,175 @@ export async function loadLookBack(now = Date.now()): Promise<{ items: TempoItem
 export async function loadSpan(from: string, to: string): Promise<TempoItem[] | null> {
   const { data: { session } } = await db().auth.getSession();
   if (!session) return null;
-  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,steps,locked,plan_start_min,priority,day";
+  const cols = "id,title,category,kind,start_min,dur_min,state,alongside,open_ended,actual_start,actual_end,recurrence_id,parent_id,plan_dur_min,estimate_min,notes,steps,locked,plan_start_min,priority,due_date,due_time_min,window_start_min,window_end_min,day";
   const { data, error } = await db().from("items").select(cols).gte("day", from).lte("day", to).limit(700);
   if (error) throw error;
   return (data ?? []).map((r) => fromRow(r as Record<string, unknown>)).filter((i) => i.day != null && i.day >= from && i.day <= to);
+}
+
+/** PLAN 267. Re-read both days before committing a preview. No push or silent displacement.
+ * Each successful write registers its inverse. The same inverses cover failed saves and Undo. */
+export async function bookPreview(day: string, rows: Booking[], split = false) {
+  const uid = await userId(),
+    now = new Date(),
+    minute = nowMinOf(now);
+  if (!uid || localDay(now.getTime()) !== day) throw new Error("Open today again to refresh the plan.");
+  const next = addDays(day, 1);
+  const [a, b] = await Promise.all([loadDayPlan(day, now.getTime(), "preview"), loadDayPlan(next, now.getTime(), "preview")]);
+  if (uid !== (await userId())) throw new Error("Account changed. Reopen the plan.");
+  if (!a || !b) throw new Error("Reconnect the plan and try again.");
+  const stale = new Error("The plan changed. Check tomorrow in Plan, then reopen this preview.");
+  const first = rows[0],
+    parent = first?.item;
+  if (
+    split &&
+    (!parent ||
+      rows.length !== 1 ||
+      parent.dur !== first.dur + 10 ||
+      a.some((i) => i.state === "running") ||
+      a.some((i) => i.id !== parent.id && occupied(i) && i.start! < minute + 10 && i.start! + i.dur > minute) ||
+      (first.day === day && first.start < minute + 10))
+  )
+    throw stale;
+  for (const [k, r] of rows.entries()) {
+    const i = r.item,
+      live = i && a.find((j) => j.id === i.id),
+      dest = r.day === day ? a : b;
+    if (i && (!live || !movable(live) || live.title !== i.title || live.start !== i.start || live.dur !== i.dur ||
+      live.planDur !== i.planDur || live.planStart !== i.planStart || live.est !== i.est)) throw stale;
+    if (
+      ![day, next].includes(r.day) ||
+      rows.slice(0, k).some((p) => overlaps(p, r)) ||
+      dest.some((x) => x.id !== i?.id && x.state !== "skipped" && sameTitle(x.title, r.title)) ||
+      !freeSlot(
+        dest.filter((x) => x.id !== i?.id),
+        r.day,
+        r.start,
+        r.start + r.dur,
+        r.dur,
+        live,
+      )
+    )
+      throw stale;
+  }
+  const reverse: (() => Promise<void>)[] = [],
+    ids: string[] = [];
+  let started: string | null = null;
+  const undo = async () => {
+    if (uid !== (await userId())) throw new Error("Sign back in to restore the previous plan.");
+    const errors = [];
+    for (const f of [...reverse].reverse()) {
+      try {
+        await f();
+      } catch (e) {
+        errors.push(e);
+      }
+    }
+    await refreshTempo();
+    if (errors.length) throw new Error("Some changes could not be restored. Check Plan.");
+  };
+  const remove = (id: string, state: string) => async () => {
+    const r = await db().from("items").delete().eq("id", id).eq("state", state);
+    if (r.error) throw r.error;
+  };
+  pending++;
+  try {
+    for (const r of rows) {
+      const i = r.item;
+      if (i) {
+        const before = {
+          day,
+          start_min: i.start,
+          plan_start_min: i.planStart ?? null,
+          dur_min: i.dur,
+          plan_dur_min: i.planDur ?? i.dur,
+          estimate_min: i.est ?? null,
+        };
+        const after = {
+          day: r.day,
+          start_min: r.start,
+          plan_start_min: split && r.day === day ? (i.planStart ?? i.start ?? minute) + 10 : r.start,
+          dur_min: r.dur,
+          plan_dur_min: r.dur,
+          estimate_min: r.dur,
+        };
+        const move = async (data: typeof before, from: typeof before) => {
+          let q = db()
+            .from("items")
+            .update(data)
+            .eq("id", i.id)
+            .eq("state", "planned")
+            .eq("day", from.day)
+            .eq("dur_min", from.dur_min)
+            .eq("locked", false);
+          q = from.start_min == null ? q.is("start_min", null) : q.eq("start_min", from.start_min);
+          q = from.plan_start_min == null ? q.is("plan_start_min", null) : q.eq("plan_start_min", from.plan_start_min);
+          q = from.estimate_min == null ? q.is("estimate_min", null) : q.eq("estimate_min", from.estimate_min);
+          const hit = await q.eq("plan_dur_min", from.plan_dur_min).select("id");
+          if (hit.error) throw hit.error;
+          if (hit.data?.length !== 1) throw stale;
+        };
+        await move(after, before);
+        reverse.push(() => move(before, after));
+        ids.push(i.id);
+      } else {
+        const res = await db()
+          .from("items")
+          .insert({
+            user_id: uid,
+            day: r.day,
+            title: r.title,
+            category: r.cat,
+            kind: "task",
+            locked: false,
+            state: "planned",
+            start_min: r.start,
+            plan_start_min: r.start,
+            dur_min: r.dur,
+            plan_dur_min: r.dur,
+            estimate_min: r.dur,
+          })
+          .select("id")
+          .single();
+        if (res.error) throw res.error;
+        const id = String(res.data.id);
+        reverse.push(remove(id, "planned"));
+        ids.push(id);
+      }
+    }
+    if (split && parent) {
+      const res = await db()
+        .from("items")
+        .insert({
+          user_id: uid,
+          day,
+          title: parent.title,
+          category: parent.category,
+          kind: "task",
+          locked: false,
+          state: "running",
+          parent_id: parent.id,
+          actual_start: now.toISOString(),
+          start_min: minute,
+          plan_start_min: parent.planStart ?? parent.start ?? minute,
+          dur_min: 10,
+          plan_dur_min: 10,
+          estimate_min: parent.dur,
+          notes: "First 10 minutes · Save my day",
+        })
+        .select("id")
+        .single();
+      if (res.error) throw res.error;
+      started = String(res.data.id);
+      reverse.push(remove(started, "running"));
+      await openWork(started, now, uid);
+    }
+  } catch (e) {
+    pending--;
+    await undo();
+    throw e;
+  }
+  pending--;
+  await refreshTempo();
+  return { ids, started, at: now.getTime(), undo };
 }

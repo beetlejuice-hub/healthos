@@ -5116,3 +5116,16 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Tests: `journal` plants a second device's page on the fake server; `heart`, `today2`, `readlooks` planted data before the first sync, which
      sometimes saved over it (they wait for it now). `heartpage` passes again.
    - Not looked at: his own account and phone. **Next, if he asks**: 3 pushes a day · the points after about two weeks of real days.
+
+267. [x] **Follow through** (owner, 28 Dec). Implemented 28 Dec on the existing day line and plan.
+   - Score real workouts and morning routines, including workout-only days. Test misleading titles and day rollover.
+   - Save my day on a late block. Preview a ten-minute start and a real place for the remaining work, or move the whole thing. Respect fixed time and bedtime, keep Undo.
+   - Evening review with actual durations from repeated tracked tasks, optional carryover and tomorrow's main thing.
+   - Schedule the change directly from Insights, check the outcome later. Start the Loop with local counts and weekly suggestions.
+   - Check the engines with planted examples, the writes and Undo against fake accounts, and the screens at phone and laptop widths.
+   - Implementation, 28 Dec. Activity names in dayfacts are specific. A finished workout keeps a day open after rollover. The same movement and morning checks apply to plan reshuffling.
+   - Today offers Save my day on late, movable one-off tasks of 15 minutes or more. A timed first piece uses an unfinished step or a local prompt. The original task keeps the rest, notes and steps. bookPreview checks the days again and reverses successful writes on failure. No schema change. Cases include a rejected work interval and a newly occupied slot.
+   - Review day from 20:00, or Plan it on an empty tomorrow. Carry over, add, adjust, star or uncheck. Quick Add and the review use median work minutes across 3+ matching completed sessions in the 14-day history. Explicit lengths win.
+   - Insights can schedule walks, lunch prep or wind-down, change the time, dismiss or undo. Insights > Weekly review is the first part of #260. The device keeps per-account event counts and scheduled suggestion types for up to 28 days. It shows up to three suggestions based on the seven days before Sunday, with a follow-up when a scheduled change is a week old. Pause and clear is in the review. No automatic code changes or external analytics.
+   - Checks in dayfacts.test.ts, follow.test.ts, loop.test.ts and e2e/daymark.cjs (SCENES=follow covers the new flows). Live account and phone remain untested.
+   - Release check. The availability check accounts for recurring tasks without creating them. A simulated update from 3d280a8 kept the full mock database, 28 local entries, one workout and settings unchanged. The browser test checks past plan rows and entries through saves, undo and clearing feedback. No migration or backfill. Previous days can display recalculated scores.
