@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GapPrompt } from "../components/TaskAccess";
 import { SayBox } from "../components/SayBox";
 import { dayScore, weakest, type DayScore } from "../lib/dayscore";
 import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
@@ -275,6 +276,7 @@ export function Today() {
     <div className="calm today2 t3" data-more={more ? "open" : "closed"} data-app={onHome || undefined}>
       <div className="t2-head">
         <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
+        <GapPrompt />
         <a href="#settings" className="t2-gear"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg><span>Settings</span></a>
       </div>
       {/* PLAN 265 (owner, 26 Dec, picked "One screen, no scrolling"): the score, the line, the one thing, say it (PLAN 262), four

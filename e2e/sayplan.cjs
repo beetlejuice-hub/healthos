@@ -85,7 +85,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
     const fits = () => pg.evaluate(() => [document.documentElement, ...document.querySelectorAll('.tabs,.task-sheet')].every(el => el.scrollWidth <= el.clientWidth + 1));
     await pg.waitForSelector('.task-prompt');
     await shot('today');
-    check('automatic prompt starts after the last finished block', /08:10–10:40/.test(await pg.locator('.task-prompt').innerText()));
+    check('automatic prompt starts after the last finished block', /08:10–10:40/.test(await pg.locator('.task-prompt').getAttribute('title')));
     await pg.locator('.task-prompt').click();
     check('the last activity gives the gap context', /After Call the bank/.test(await sheet.innerText()));
     check('Today opens the gap directly', await sheet.getByLabel('Gap start').inputValue() === '08:10');

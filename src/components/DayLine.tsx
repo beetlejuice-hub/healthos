@@ -1,4 +1,3 @@
-import { GapPrompt } from "./TaskAccess";
 /**
  * The Day line (PLAN 263; owner, 25 Dec, picked B: "day line is awesome also u should have a note if im behind like what am
  * i missing, what should i do … and if something is very good subtly mention that too. but these are just subtle small
@@ -58,7 +57,6 @@ export function DayLine({ say, tiles, onEarlier }: { say?: ReactNode; tiles?: Re
       {!off && !d.waiting && <Chart d={d} />}
       {!off && <Focus d={d} onEarlier={onEarlier} rescue={(it)=>{hit("rescue"); setRescue(it);}} onPick={() => setPick("today")} />}
       {say}
-      <GapPrompt d={d} />
       {tiles}
       <Tomorrow d={d} review={()=>{hit("review");setReview(true);}} onPick={() => setPick("tomorrow")} />
       <Week d={d} onDay={setWhy} />

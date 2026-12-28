@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openDoing } from "../lib/dayline";
 import { doPlan } from "../lib/dosay";
@@ -42,14 +43,16 @@ export function TaskAccess() {
   </>;
 }
 
-export function GapPrompt({ d }: { d: DayView }) {
+export function GapPrompt() {
+  const d = useDay();
   const [open, setOpen] = useState(false);
+  if (!d) return null;
   const recent = d.gaps[0];
   return <>
-    {recent && <button className="task-prompt" onClick={() => setOpen(true)}>
-      <span>{range(recent)} unlogged</span><strong>{d.gaps.length > 1 ? `Review ${gapCount(d.gaps.length)}` : "Fill gap"} →</strong>
+    {recent && <button className="task-prompt" aria-haspopup="dialog" title={range(recent) + " unlogged"} onClick={() => setOpen(true)}>
+      {d.gaps.length > 1 ? `Review ${gapCount(d.gaps.length)}` : "Fill gap"} →
     </button>}
-    {open && <TaskSheet d={d} initial={d.gaps.length === 1 ? recent : undefined} close={() => setOpen(false)} />}
+    {open && createPortal(<TaskSheet d={d} initial={d.gaps.length === 1 ? recent : undefined} close={() => setOpen(false)} />, document.body)}
   </>;
 }
 
