@@ -8,10 +8,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { askAi, chatContext, useAiStatus } from "../lib/ai/client";
-import { JOURNAL_ASK, journalChars, journalDay, journalDays, journalPages, readDue, stampFor } from "../lib/journal";
+import { JOURNAL_ASK, journalChars, journalDay, journalDays, journalPages, journalWords, readDue, stampFor } from "../lib/journal";
 import { act, getState, useStore } from "../lib/store";
 import { addDays, dayLabel, localDay } from "../lib/time";
 import { Md } from "../components/Md";
+import { openAdd } from "../components/TaskAccess";
+import { latestFeel } from "../lib/feel";
 
 const NONE: { at: number; text: string; chars: number }[] = [];
 
@@ -57,11 +59,10 @@ export function Journal() {
   const last = reads.at(-1);
   return (
     <div className="calm journal">
-      <div className="jr-head">
-        <a href="#today" className="jr-back" aria-label="Back to Today">‹ Today</a>
-        <h1>Journal</h1>
-        <span className="jr-k">{days.length + (journalDay(entries, today)?.text.trim() ? 1 : 0)} days</span>
-      </div>
+      <div ref={top} className="jr-top" aria-hidden="true" />
+      {shown < days.length && <p className="jr-more">Scroll up for older days</p>}
+      {days.slice(-shown).map((d) => <Day key={d.id} day={d.day} today={today} />)}
+      <Day day={today} today={today} />
       <section className="jr-ai" aria-label="What the AI noticed">
         <div className="jr-ai-top"><b>What the AI noticed</b>{last && <small>{dayLabel(last.at)}</small>}</div>
         {last ? <div className="jr-ai-text"><Md text={last.text} /></div> : <p className="note">Write a few lines through the day — it reads the journal now and then, next to your sleep, food, phone and check-ins, and says what it notices.</p>}
@@ -70,13 +71,13 @@ export function Journal() {
         </div>
         {err && <p className="err">{err}</p>}
       </section>
-      <div ref={top} className="jr-top" aria-hidden="true" />
-      {shown < days.length && <p className="jr-more">Scroll up for older days</p>}
-      {days.slice(-shown).map((d) => <Day key={d.id} day={d.day} today={today} />)}
-      <Day day={today} today={today} />
     </div>
   );
 }
+
+const NO_ASK = "healthos.ui.journalNoAsk";
+/** One question a day, only over an empty page; × puts it away until tomorrow. */
+const ASKS = ["What went better than you expected?", "What took the most out of you today?", "What do you want to remember from today?", "What are you putting off, and why?", "Who or what made today easier?", "What would make tomorrow a good day?", "What did your body tell you today?"];
 
 function Day({ day, today }: { day: string; today: string }) {
   const entries = useStore((s) => s.entries), entry = useMemo(() => journalDay(entries, day), [entries, day]);
@@ -87,15 +88,33 @@ function Day({ day, today }: { day: string; today: string }) {
   // grow with the words: one long page, no inner scrolling
   useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }, [text]);
   useEffect(() => { if (entry && entry.text !== text && document.activeElement !== ref.current && !saveT.current) { mine.current = journalPages(getState().entries, day).map((p) => p.id); setText(entry.text); } }, [entry?.text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const save = (t: string) => {
-    if (saveT.current) clearTimeout(saveT.current);
-    saveT.current = setTimeout(() => {
+  const [state, setState] = useState<"" | "saving" | "saved">("");
+  // the words not stored yet, so leaving the page (or the app) a moment after typing keeps them
+  const left = useRef<string | null>(null);
+  const store = () => {
+      if (saveT.current) clearTimeout(saveT.current);
       saveT.current = null;
+      const t = left.current; if (t == null) return;
+      left.current = null;
       const at = Date.now(), [page, ...rest] = journalPages(getState().entries, day).filter((p) => mine.current.includes(p.id));
       if (page) { act.updateEntry(page.id, { text: t, edited: at } as never); rest.forEach((p) => act.removeEntry(p.id)); mine.current = [page.id]; }
       else if (t.trim()) mine.current = [act.addEntry({ kind: "journal", at, day, text: t, edited: at }).id];
-    }, 600);
+      setState("saved");
   };
+  const save = (t: string) => {
+    left.current = t; setState("saving");
+    if (saveT.current) clearTimeout(saveT.current);
+    saveT.current = setTimeout(store, 600);
+  };
+  const flush = useRef(store); useEffect(() => { flush.current = store; });
+  useEffect(() => {
+    const go = () => flush.current(), hide = () => { if (document.visibilityState === "hidden") go(); };
+    window.addEventListener("pagehide", go); document.addEventListener("visibilitychange", hide);
+    return () => { window.removeEventListener("pagehide", go); document.removeEventListener("visibilitychange", hide); go(); };
+  }, []);
+  const words = journalWords(text), feel = useMemo(() => (isToday ? latestFeel(entries) : null), [entries, isToday]);
+  const mood = feel && localDay(feel.at) === day && feel.mood != null ? feel.mood : null;
+  const [ask, setAsk] = useState(() => isToday && localStorage.getItem(NO_ASK) !== day);
   // the time goes in when writing starts again after a pause (or the day's first words)
   const onFocus = () => {
     if (!isToday) return;
@@ -106,8 +125,14 @@ function Day({ day, today }: { day: string; today: string }) {
   return (
     <section className="jr-day" data-today={isToday || undefined} aria-label={isToday ? "Today's page" : dayLabel(new Date(`${day}T12:00:00`).getTime())}>
       <h2>{isToday ? "Today" : dayLabel(new Date(`${day}T12:00:00`).getTime())}{day === addDays(today, -1) ? " · yesterday" : ""}</h2>
+      {isToday && <div className="jr-tags">
+        <button type="button" data-set={mood != null || undefined} onClick={() => openAdd("mood")}>{mood != null ? `Mood ${mood} / 10` : "Add your mood"}</button>
+        <span role="status">{[words ? `${words} word${words === 1 ? "" : "s"}` : "", state === "saving" ? "Saving…" : state === "saved" || words ? "Saved" : ""].filter(Boolean).join(" · ")}</span>
+      </div>}
+      {ask && words === 0 && <div className="jr-ask"><button type="button" onClick={() => ref.current?.focus()}>{ASKS[new Date(`${day}T12:00:00`).getDate() % ASKS.length]}</button>
+        <button type="button" aria-label="No question today" onClick={() => { localStorage.setItem(NO_ASK, day); setAsk(false); }}>×</button></div>}
       <textarea ref={ref} value={text} rows={isToday ? 8 : 2} placeholder={isToday ? "Jot anything — how it's going, what happened, what's on your mind…" : ""} aria-label={isToday ? "Today's journal" : `Journal, ${day}`}
-        onFocus={onFocus} onChange={(e) => { setText(e.target.value); save(e.target.value); }} />
+        onFocus={onFocus} onBlur={store} onChange={(e) => { setText(e.target.value); save(e.target.value); }} />
     </section>
   );
 }

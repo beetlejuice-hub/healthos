@@ -95,12 +95,12 @@ function Pick() {
   if (editing) return <TemplateEditor t={editing === "new" ? null : editing} onClose={() => setEditing(null)} />;
   const rest = templates.filter((t) => t.id !== next?.id), shown = rest.find((t) => t.id === other);
   return (
-    <div className="cockpit">
-      <div className="top"><h1>Workout</h1><div className="meta">{templates.length}-day split</div></div>
+    <div className="cockpit wk">
       <div className="wstrip" aria-label="This week">{strip.map((d) => (
         <div key={d.dow} className={`${d.labels.length ? "done" : ""}${d.today ? " today" : ""}`} data-dow={d.dow}>
           <span>{d.dow}</span><b>{d.labels[0] ?? (d.past ? "–" : "")}</b>{d.labels.length > 1 && <small>+{d.labels.length - 1}</small>}
         </div>))}</div>
+      <div className="wk-a">
       {next && card(next, true)}
       <div className="dchips" aria-label="Other days">
         {rest.map((t) => <button type="button" key={t.id} aria-expanded={other === t.id} onClick={() => setOther(other === t.id ? null : t.id)}>Day {templates.indexOf(t) + 1} · {t.name}</button>)}
@@ -108,6 +108,8 @@ function Pick() {
         <button type="button" onClick={() => setEditing("new")}>+ New day</button>
       </div>
       {shown && card(shown, false)}
+      </div>
+      <div className="wk-b">
       {/* PLAN 130 (owner, 20 Oct: "a button that i press and it strts w timer"): one tap starts it */}
       <div className="tile cardio-start">
         <span className="k">Cardio · one tap starts the timer</span>
@@ -135,6 +137,7 @@ function Pick() {
         <MuscleMap sets={sets} now={now} />
         <Premade templates={templates} />
       </details>
+      </div>
     </div>
   );
 }

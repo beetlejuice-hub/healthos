@@ -9,6 +9,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Gap } from "../lib/gaps";
 import { pace, type PaceKind } from "../lib/startnext";
+import { Ring } from "./Ring";
 
 const MIN = 60_000;
 const clockOf = (t: number) => new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -42,10 +43,22 @@ export type Tile = {
   id: string; label: string; val: number; goal?: number; unit?: string; kind?: PaceKind; color?: string;
   /** The number as shown, when it isn't val (1.8k, 3/5). */ text?: string;
   /** Under the number (the tile's aria-label carries it too). */ say?: string;
+  /** Under the number on the first screen: what it is, against what ("Protein / 160 g"). */ of?: string;
   /** Fills the bar this far, when there's no goal to pace against. */ fill?: number;
   /** "warn": amber. */ tone?: "warn" | "over";
   card?: string; /** A tap goes there instead of opening a card (last night → Sleep). */ href?: string;
   /** The small "+" in its corner: log one now (the usual coffee, food). */ plus?: { aria: string; on: () => void };
+};
+
+const pic = (d: string) => <svg className="rg-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+/** The picture in each ring, so four rings aren't told apart by colour alone. */
+const TILE_ICON: Record<string, ReactNode> = {
+  p: pic("M7 3.5v5.2a2.6 2.6 0 0 0 5.2 0V3.5M9.6 3.5v17M17 20.5v-7.3c-1.8-.6-2.6-2.4-2.6-4.7 0-2.7 1-5 2.6-5z"),
+  kcal: pic("M12 3.5c.5 3.4 4.8 5 4.8 9.8a4.8 4.8 0 0 1-9.6 0c0-2 1-3 1.7-4.1.6 1.2 1.3 1.7 2 1.8-.3-2.9 0-5.2 1.1-7.5z"),
+  steps: pic("M4 16.5h16.5M4 16.5V9.2c1.7 1 3.5.8 4.6-1.2l5.2 4.7c1.7 1.3 6.7.9 6.7 3.8M11 10.3l-1.5 1.5M13.2 12.2l-1.5 1.5"),
+  sleep: pic("M19.5 14.3A8 8 0 0 1 9.7 4.5a8 8 0 1 0 9.8 9.8z"),
+  caf: pic("M5 9h11v5.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5zM16 10.5h1.5a2.3 2.3 0 0 1 0 4.6H16M8.5 3.5v2M12 3.5v2"),
+  feel: pic("M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.5 14c1.8 2.2 5.2 2.2 7 0M9 9.8v.1M15 9.8v.1"),
 };
 
 const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
@@ -69,9 +82,10 @@ export function SoFar({ bare = false, tiles, nowMin, wakeMin, bedMin, opened, on
     <div className="t3-tiles" data-n={tiles.length}>
       {read.map(({ t, p, tone, say, fill }) => {
         const inner = <>
+          {bare && <Ring fill={fill} tick={p && p.share < 1 ? p.share : null}>{TILE_ICON[t.id]}</Ring>}
           <b>{t.text ?? short(t.val)}{t.unit ? <small>{t.unit}</small> : null}</b>
-          <span className="t3-tb"><i style={{ width: `${Math.round(fill * 100)}%` }} />{p && p.share > 0 && p.share < 1 && <i className="pc" style={{ left: `${Math.round(p.share * 100)}%` }} />}</span>
-          <span className="t3-tl">{t.label.toLowerCase()}</span>
+          {!bare && <span className="t3-tb"><i style={{ width: `${Math.round(fill * 100)}%` }} />{p && p.share > 0 && p.share < 1 && <i className="pc" style={{ left: `${Math.round(p.share * 100)}%` }} />}</span>}
+          <span className="t3-tl">{bare && t.of ? t.of : bare ? t.label : t.label.toLowerCase()}</span>
         </>;
         const aria = `${t.label}: ${t.text ?? fmt(t.val)}${t.unit ?? ""}${t.goal ? ` of ${fmt(t.goal)}${t.unit ?? ""}` : ""}${say ? ` · ${say}` : ""}`;
         const style = t.color ? { "--c": t.color } as CSSProperties : undefined;

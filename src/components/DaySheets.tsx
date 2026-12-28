@@ -25,9 +25,12 @@ export function Sheet({ title, sub, label, onClose, children }: { title: string;
 export function WhySheet({ d, day, onClose }: { d: DayView; day: string; onClose: () => void }) {
   const today = day === d.day, f = today ? d.facts : d.before.find((x) => x.day === day), mark = useStore((s) => s.settings.dayMarks?.[day]);
   const w = f ? whyRows(f, today ? d.nowMin : Infinity) : null;
+  // the one with the most still to get, named first: what to do about the number
+  const room = today && w ? w.rows.filter((r) => r.id !== "slips").map((r) => ({ name: r.name, by: Math.round(r.max - r.got) })).sort((a, b) => b.by - a.by)[0] : undefined;
   return (
     <Sheet label={`Why this score: ${today ? "today" : dayLong(day)}`} title={today ? "Today so far" : dayLong(day)} onClose={onClose}
       sub={w ? `${w.mark.score} of 100` : mark?.off ? "Day off, no score" : "Nothing opened or logged that day, so it has no score"}>
+      {room && room.by >= 3 && !mark?.sick && <p className="ds-next"><b>Most still to gain: {room.name.toLowerCase()}</b>, <span>up to {room.by}</span></p>}
       {w && <ul className="ds-why">
         {w.rows.map((r) => (
           <li key={r.id} data-id={r.id}>

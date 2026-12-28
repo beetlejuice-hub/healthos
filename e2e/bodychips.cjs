@@ -104,7 +104,7 @@ const NOW = new Date('2026-10-28T15:40:00').getTime(), D = 864e5, KEY = 'healtho
   await aw.click();
   const [good, lvl, knee] = [await aw.getAttribute('data-good'), await aw.getAttribute('data-level'), await body.getByRole('button', { name: /^knee pain(,|$)/ }).getAttribute('data-good')];
   const shade = await aw.evaluate((e) => getComputedStyle(e).backgroundColor);
-  check(`your own "awesome": a good feeling, a lot, in green; knee pain isn't (${good} · ${lvl} · ${shade} · knee ${knee})`, good === 'true' && lvl === '2' && shade === 'rgb(168, 220, 192)' && knee == null);
+  check(`your own "awesome": a good feeling, a lot, in green; knee pain isn't (${good} · ${lvl} · ${shade} · knee ${knee})`, good === 'true' && lvl === '2' && shade === 'rgb(137, 225, 187)' && knee == null);
   await pg.locator('#feel').screenshot({ path: OUT + 'bodychips-good.png' });
   await pg.goto(APP + '#settings'); await pg.waitForSelector('#ai');
   await pg.getByRole('button', { name: 'What the AI sees about me' }).click();

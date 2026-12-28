@@ -45,7 +45,7 @@
 /* the page's own head, and on a phone no tabs above it: the lines are the way in */
 .inst[data-tab="three"] > header p { order: -1; margin: 0; font: 600 13px var(--f-bar); color: #a9abb0; }
 .inst[data-tab="three"] > header > div:first-child { display: grid; }
-.inst[data-tab="three"] > header h1 { font: 700 34px/1 var(--f-cond); text-transform: uppercase; letter-spacing: .01em; }
+.inst[data-tab="three"] > header h1 { font: 700 34px/1 var(--f-cond); letter-spacing: .01em; }
 @media (max-width: 899px) {
   .ins-shell:has(> .inst[data-tab="three"]) > .secbar { display: none; }
   .inst[data-tab="three"] { gap: 10px; }

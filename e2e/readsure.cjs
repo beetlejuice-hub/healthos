@@ -59,7 +59,7 @@ const NIGHT = { summary: 'A calm day.', happened: [], notes: '', change: [], rem
     // each item open in turn: how sure, in words
     const sure = [];
     for (let k = 0; k < 3; k++) { await rows.nth(k).click(); await pg.waitForTimeout(120); sure.push(await mr.locator('.mr-body .sure').allInnerTexts()); }
-    check(`${width}: each says how sure, in words (${sure.map((s) => s.join(' / ')).join(' | ')})`, sure[0].join() === 'YOUR DATA' && sure[2].join() === 'STRONG STUDIES');
+    check(`${width}: each says how sure, in words (${sure.map((s) => s.join(' / ')).join(' | ')})`, sure[0].join() === 'your data' && sure[2].join() === 'strong studies');
     await rows.nth(1).click(); await pg.waitForTimeout(120);
     const kind = await rows.nth(1).locator('.mr-kind').innerText();
     const links = await mr.locator('.mr-chain li').evaluateAll((ls) => ls.map((l) => [l.querySelector('span').textContent, l.querySelector('.sure').textContent, Math.round(l.getBoundingClientRect().top)]));
@@ -75,7 +75,7 @@ const NIGHT = { summary: 'A calm day.', happened: [], notes: '', change: [], rem
       if (await nr.count()) {
         await nr.locator('.mr-head').click(); await pg.waitForTimeout(150);
         await nr.locator('.mr-row').first().click(); await pg.waitForTimeout(120);
-        check(`the community idea is labelled (${await nr.locator('.mr-body .sure').allInnerTexts()})`, (await nr.locator('.mr-body .sure').allInnerTexts()).join() === 'ANECDOTE, NOT STUDIED');
+        check(`the community idea is labelled (${await nr.locator('.mr-body .sure').allInnerTexts()})`, (await nr.locator('.mr-body .sure').allInnerTexts()).join() === 'anecdote, not studied');
       } else check('the evening read is on Today', false);
     }
     await ctx.close();

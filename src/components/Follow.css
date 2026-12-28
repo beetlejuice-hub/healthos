@@ -81,9 +81,12 @@
 }
 .follow .fr-foot {
   position: sticky;
-  bottom: 0;
+  /* down over the sheet's own bottom padding, so no row shows under the button */
+  --under: calc(18px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(-1 * var(--under));
+  margin-bottom: calc(-1 * var(--under));
   background: #0f1012;
-  padding: 8px 0;
+  padding: 8px 0 var(--under);
   display: grid;
   gap: 6px;
 }

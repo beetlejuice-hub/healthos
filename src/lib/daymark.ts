@@ -111,6 +111,17 @@ export function planAt(f: DayFacts, now: number, wake = 450, bed = 1350): number
   }, now)?.raw ?? null;
 }
 
+/** Where the day would end if what's still ahead on the plan gets done (PLAN 270): blocks whose time hasn't passed and
+ *  the step goal, on top of what's already in. Missed blocks stay missed and slips stay. Never under today's score. */
+export function forecast(f: DayFacts, now: number, end: number): number | null {
+  const m = markAt(f, now); if (!m) return null;
+  const steps = f.steps?.findLast((s) => s.at <= now)?.total ?? 0;
+  return Math.max(m.raw, markAt({
+    ...f, items: f.items.map((i) => (i.doneAt == null && !i.free && (i.planEnd == null || i.planEnd > now) ? { ...i, doneAt: end } : i)),
+    steps: f.steps && [...f.steps.filter((s) => s.at <= now), { at: end, total: Math.max(steps, f.stepGoal) }],
+  }, end)?.raw ?? m.raw);
+}
+
 export type Gap = { by: number; state: "ahead" | "on" | "behind" };
 export function gapTo(raw: number, line: number | null): Gap | null {
   if (line == null) return null;

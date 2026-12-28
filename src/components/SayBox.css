@@ -19,7 +19,7 @@
 .say-got li span { min-width: 0; overflow-wrap: anywhere; }
 .say-got li[data-busy] span { color: var(--c-dim); }
 .say-got .say-end { justify-content: flex-end; min-height: 0; }
-.say-got li.say-head { min-height: 0; font: 700 11px var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }
+.say-got li.say-head { min-height: 0; font: 700 11px var(--f-sans); letter-spacing: .08em; color: var(--c-dim); }
 .say-got .say-end { gap: 16px; margin-top: -8px; }
 .say-got li.say-meal { min-height: 0; font-size: 13.5px; color: var(--c-dim); }
 .say-meal form { display: flex; gap: 8px; width: 100%; }

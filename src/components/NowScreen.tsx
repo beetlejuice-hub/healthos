@@ -7,7 +7,7 @@ import { UndoToast } from "./UndoToast";
 
 import { HowNow } from "./HowNow";
 import { useNow } from "../screens/Today";
-import { clock, dayLabel } from "../lib/time";
+import { dayLabel } from "../lib/time";
 
 export function NowScreen() {
   const now = useNow(30_000);
@@ -15,7 +15,7 @@ export function NowScreen() {
   return (
     <div className="app r-today now-app">
       <main className="screen calm now-screen">
-        <div className="head"><span>{dayLabel(now)} · {clock(now)}</span><a href="/#today">Open HealthOS</a></div>
+        <header className="ptop"><div><h1>Check in</h1><span>{dayLabel(now)}</span></div><a href="/#today">Open HealthOS</a></header>
         <HowNow now={now} always />
         <TaskAccess />
         {!installed && <p className="note now-tip">Tip: Share → Add to Home Screen here makes this a one-tap “How now?” icon.</p>}

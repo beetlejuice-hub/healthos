@@ -78,7 +78,7 @@ for (let t = T0 - 60 * MIN; t < T0 + 120 * MIN; t += MIN) { const v = t >= T0 + 
   await pg.evaluate(([k, t]) => { const s = JSON.parse(localStorage.getItem(k)); s.workouts.push({ id: 'lw', template: 'Push', startedAt: t, endedAt: null, plan: [], cardio: { what: '20 min incline walk' } }); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, T0 + 60 * MIN]);
   await pg.clock.setFixedTime(new Date(T0 + 62 * MIN)); await pg.reload(); await pg.waitForSelector('.cockpit');
   // the session with no exercises shows "add the first one"; add one so the session screen (and its cardio row) shows
-  const add = pg.getByRole('button', { name: '+ Add exercise' }); if (await add.count()) { await add.first().click(); await pg.getByLabel('Exercise to add').fill('Bench press'); await pg.getByRole('button', { name: /^Add/ }).click(); await pg.waitForTimeout(200); }
+  const add = pg.getByRole('button', { name: '+ Add exercise' }); if (await add.count()) { await add.first().click(); await pg.getByLabel('Exercise to add').fill('Bench press'); await pg.locator('main').getByRole('button', { name: /^Add/ }).click(); await pg.waitForTimeout(200); }
   await pg.locator('.tile.plan').getByRole('button', { name: 'Start now' }).click(); await pg.waitForTimeout(150);
   await pg.clock.setFixedTime(new Date(T0 + 83 * MIN)); await pg.waitForTimeout(1200);
   const clk = await pg.locator('.tile.cardio .cardio-clock').innerText().catch(() => '');

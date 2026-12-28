@@ -1,5 +1,5 @@
 /* The Day line, its bar and its sheets (PLAN 263, canvas B). Its own colours, so the bar looks the same on every page. */
-.dl, .daybar, .sheet.ds { --y: #ffd166; --amber: #f0b27a; --d1: #1a1c20; --d2: #23262b; --d3: #2d3036; --dim: #a9abb0; --i: #f3f3f1; color: var(--i); font-family: var(--f-bar), var(--f-sans); font-variant-numeric: tabular-nums; }
+.dl, .daybar, .sheet.ds { --y: #ffd375; --amber: #f0b27a; --d1: #1a1c20; --d2: #23262b; --d3: #2d3036; --dim: #a9abb0; --i: #f3f3f1; color: var(--i); font-family: var(--f-bar), var(--f-sans); font-variant-numeric: tabular-nums; }
 /* its parts are Today's own rows, so the one that can't wait can go in between (PLAN 265) */
 .dl { display: contents; }
 .dl .card { border-radius: 22px; padding: 16px; margin: 0; background: var(--d1); min-width: 0; }
@@ -106,7 +106,7 @@
 .db-track u { position: absolute; top: -3px; width: 2px; height: 11px; border-radius: 1px; background: var(--i); }
 /* every tab the same height: the number stands where the others have their mark */
 .tabs { align-items: end; }
-.tabs a .daytab { font: 700 15px/1 var(--f-cond); color: #ffd166; font-variant-numeric: tabular-nums; margin: -3px 0; }
+.tabs a .daytab { font: 700 15px/1 var(--f-cond); color: #ffd375; font-variant-numeric: tabular-nums; margin: -3px 0; }
 
 .sheet.ds { background: #0f1012; gap: 12px; padding-top: 14px; }
 .sheet.ds .ss-head span { font-size: 14px; color: var(--dim); }
@@ -132,7 +132,6 @@
 .ds-due input { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--d2); color: var(--i); font: 600 17px var(--f-bar), var(--f-sans); color-scheme: dark; }
 @media (min-width: 900px) { .tabs a .daytab { margin: 0; align-self: center; } }
 @media (prefers-reduced-motion: reduce) { .dl-num em { animation: none; } }
-.r-insights .daybar { margin-bottom: 14px; }
 
 /* a sick day: one tap makes it smaller (PLAN 265) */
 .dl-lighter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: 14px; color: var(--dim); }

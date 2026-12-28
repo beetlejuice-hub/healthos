@@ -57,7 +57,6 @@ export function Settings({ tester, email }: { tester: boolean; email: string }) 
 
   return (
     <div className="calm">
-      <div className="head"><span>Settings</span><a href="#today">Done</a></div>
       <nav className="set-jump" aria-label="Parts of Settings">{PARTS.map(([id, name]) => <button key={id} type="button" onClick={() => jumpTo(id)}>{name}</button>)}</nav>
 
       <div className="card">

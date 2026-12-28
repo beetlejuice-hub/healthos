@@ -5,7 +5,7 @@ import { useBand } from "../lib/band-client";
 import { dayBlocks } from "../lib/dayline";
 import { dayGaps } from "../lib/gaps";
 import { FACTS, dayFacts, isFree, mainOf, minOf, scoreDay, wakeOf, withRatings, type FactsIn } from "../lib/dayfacts";
-import { gainOf, gapTo, markAt, planAt, usualAt, weekBars, type DayFacts } from "../lib/daymark";
+import { forecast, gainOf, gapTo, markAt, planAt, usualAt, weekBars, type DayFacts } from "../lib/daymark";
 import { good, missing, type NotesIn } from "../lib/daynotes";
 import { add, macrosOf, ZERO } from "../lib/nutrition";
 import { nights } from "../lib/sleep";
@@ -91,7 +91,7 @@ function useDayMark(tick: number) {
       main: main && { title: main.item.title, due: main.starred ? due ?? null : null, state: main.item.state },
     };
     return {
-      day, now, nowMin, wake, bed, end, facts, before, mark, usual, plan, usualGap, planGap, /** The one the headline and the chart go by: the plan, when there is one (PLAN 265). */ gap: planGap ?? usualGap,
+      day, now, nowMin, wake, bed, end, facts, before, mark, /** Where the day ends if the rest of the plan gets done (PLAN 270). */ projected: forecast(facts, nowMin, end), usual, plan, usualGap, planGap, /** The one the headline and the chart go by: the plan, when there is one (PLAN 265). */ gap: planGap ?? usualGap,
       /** The plan's still loading: a score now would jump in a second. */ waiting: (t.status === "loading" && !t.items.length) || (day !== cal && t.status === "ok" && !past),
       /** Past midnight, still last evening: nothing new to start. */ over: day !== cal,
       /** The last two weeks are here: before that, an empty bar isn't "not opened". */ ready,

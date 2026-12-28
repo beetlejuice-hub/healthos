@@ -53,7 +53,6 @@ export function Dev() {
 
   return (
     <div className="calm" style={{ maxWidth: 760 }}>
-      <div className="head"><span>Dev tools · tester account</span><a href="#settings">Back</a></div>
 
       <div className="card">
         <h3>Sync <span>{status.state} · {status.pending} pending{status.lastSync ? ` · last ${clock(status.lastSync)}` : ""}</span></h3>

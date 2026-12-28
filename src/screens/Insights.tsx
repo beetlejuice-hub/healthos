@@ -210,13 +210,13 @@ export function Insights() {
       {!nothing && parts.length > 1 && <nav className="secparts" aria-label="Sections">{parts.map(([x, name]) => <button type="button" key={x} data-part={x} onClick={() => toPart(x)}>{name}</button>)}</nav>}
       <header>
         <div>
-          <h1>{shown && shown !== "three" ? TABS.find(([t]) => t === shown)?.[1] : "Insights"}</h1>
+          {shown && shown !== "three" && <h2>{TABS.find(([t]) => t === shown)?.[1]}</h2>}
           <p>{shown ? PAGE_SUB[shown] : "Your week against your own usual weeks — never against other people. Then every metric on one timeline, and what goes with better or worse days, with how sure each one is."}</p>
         </div>
         <div className="ins-ctrls">
           {/* PLAN 258 (owner, 9 Dec: "merge the ai tab to insigths, add a button") */}
           <a href="#ai" className="ins-ai">Ask AI{aiNew > 0 && <b aria-label={`${aiNew} new`}>{aiNew > 9 ? "9+" : aiNew}</b>}</a>
-          {sample && <span className="badge">INCLUDES SAMPLE DATA · remove it in Settings</span>}
+          {sample && <span className="badge">Includes sample data · remove it in Settings</span>}
           {!nothing && shown === "lab" && <div className="iseg" role="group" aria-label="Read or compare">
             <button type="button" aria-pressed={!cmp} onClick={() => setMode(false)}>Read</button>
             <button type="button" aria-pressed={cmp} onClick={() => setMode(true)}>Compare</button>

@@ -2,6 +2,7 @@ import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { App } from "./App";
+import "./horizon.css";
 
 /**
  * Nothing on screen is the worst way to fail (owner, 1 Dec: a blank page after the Day screen shipped). Anything that

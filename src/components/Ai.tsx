@@ -635,7 +635,6 @@ export function AiScreen() {
   const nEarlier = earlier.reduce((a, g) => a + g.items.length, 0);
   return (
     <div className="calm ai-screen">
-      <div className="head"><a href="#insights" className="ai-back">‹ Insights</a><span>Your AI</span><a href="#settings">Settings</a></div>
       <Learned />
       {earlier.length > 0 && <div className="chat chat-earlier">
         <details className="ai-earlier">

@@ -39,12 +39,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const cardsNow = await pg.locator('.t3 > *, .t3 > .t2-fold > *').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && !e.matches('.t2-head, .t2-links')).map((e) => `${e.className.split(' ').find((c) => /^(brf|dl|t2-status|t2-more|t3-feel|fy|notice-box)$/.test(c)) ?? e.className}:${getComputedStyle(e).borderTopLeftRadius}`));
   // PLAN 263: the Day line is on top, with the Say box (PLAN 262) inside it, above the read
   check('the Say box is in the Day line', await pg.locator('.dl .say').count() === 1);
-  check(`under the day: More, the read first in it when there is one (PLAN 266: no empty card), then soft cards (${cardsNow.join(' | ')})`, /^t2-more:18px \| (brf:\S+ \| )?t2-status:24px \| t3-feel:24px \| fy:24px/.test(cardsNow.join(' | ')));
+  check(`under the day: More, the read first in it when there is one (PLAN 266: no empty card), then soft cards (${cardsNow.join(' | ')})`, /^t2-more:22px \| (brf:\S+ \| )?t2-status:22px \| t3-feel:22px \| fy:22px/.test(cardsNow.join(' | ')));
   check('the day is not drawn on Today (Plan has it)', await pg.locator('.t3-calbar, .t3-hero, .t3-rib, .t3-strip').count() === 0);
   check('no Brief feel row on Today: the check-in is in How you are', await pg.locator('.brief-row[data-row="feel"]').count() === 0);
   // the numbers in one row (PLAN 243 kept: "for coffe it should show how much mg is in me")
   const tl = (await pg.locator('.t3-tiles .t3-tl').allInnerTexts()).join(',');
-  check(`the numbers: protein, kcal, caffeine, stack (${tl}; ${await cafAria(pg)})`, tl === 'protein,kcal,caffeine,feeling,stack' && /^Caffeine: 0mg · 0 mg in you now · none at bed$/.test(await cafAria(pg)));
+  check(`the numbers: protein, kcal, caffeine, stack (${tl}; ${await cafAria(pg)})`, tl === '/ 160 g protein,/ 2,600 kcal,Caffeine,How are you?,stack' && /^Caffeine: 0mg · 0 mg in you now · none at bed$/.test(await cafAria(pg)));
   // How you are: one row of cells (sleep in the morning), a tap opens just that one slider
   check('How you are: a cell each, sleep first in the morning', JSON.stringify(await pg.locator('#feel [data-feel]').evaluateAll((els) => els.map((e) => e.dataset.feel))) === '["sleep","energy","mood","focus","stress"]' && await pg.locator('#feel [role=slider]').count() === 0);
   await pg.locator('#feel [data-feel="mood"]').click(); await pg.waitForTimeout(150);

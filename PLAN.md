@@ -5142,3 +5142,16 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Show gaps between activities after 30 minutes and open gaps after an hour. Start counting at measured wake or the first tracked activity. Include workouts, timers and sleep. Keep the suggestions quiet while the plan loads, on a read error and during the previous evening after midnight.
    - Today opens the latest gap directly when there's just one. Show the previous and next activity. A plan suggestion uses the part of its slot inside the gap. A partial fill leaves the rest available. Skip is saved in the day's marks. Nothing is written automatically.
    - Checks in gaps.test.ts, sayplan.test.ts, e2e/quicktasks.cjs, e2e/taskstarts.cjs and e2e/now.cjs with fake accounts.
+
+270. [x] **Horizon: the whole app under one sky** (owner, 28 Dec: "codex made a new design for healthos canu look at it, make it better and then deploy")
+   - Codex's refined prototype was phone only and planted data. Built into the real app here: same data and logic, one last stylesheet `src/horizon.css`.
+   - The sky: real sunrise and sunset for the day (`lib/sun.ts`), drawn in code (`lib/skyart.ts`, `components/Sky.tsx`), behind Today and as a strip
+     behind every header. The sun on the day curve is now. New mark, app icons and Figtree served from the app (`public/fonts`).
+   - Tabs Today, Plan, Log, Workout, Insights with icons (`components/Shell.tsx`). Tasks live in Plan, the Journal opens from Today and Log, one +
+     opens meal, drink, mood, note or a task. Yellow is the main action, now and the open tab; every kind of thing has its own colour.
+   - The curve shows the plan across the whole day and where the main thing takes the score. Only gaps already passed ask to be filled.
+   - Better than the prototype: a laptop layout (side bar, two columns), every state on real logic (first day, plan not loaded, paused, done, sick,
+     day off, late evening), 44 px touch areas, nothing under 12 px, no sideways scroll at 320.
+   - Changed on the way: Insights' own side list (owner, 8 Oct) is a row on top on the laptop, since the app has a side bar now.
+   - Checks: `sun`, `daymark`, `journal`, `workouthome` unit tests, `e2e/horizon.cjs` (skies by the hour, headers, tabs, +, widths) and every other suite.
+     Not looked at: his own account, a real iPhone, the Home Screen icon.

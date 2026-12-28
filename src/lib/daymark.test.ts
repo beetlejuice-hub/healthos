@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gainOf, gapTo, markAt, planAt, planTarget, usualAt, weekBars, type DayFacts, type MarkItem } from "./daymark";
+import { gainOf, gapTo, markAt, planAt, planTarget, usualAt, weekBars, type DayFacts, type MarkItem, forecast } from "./daymark";
 
 const item = (id: string, min: number, o: Partial<MarkItem> = {}): MarkItem => ({ id, min, ...o });
 const facts = (o: Partial<DayFacts> = {}): DayFacts => ({ day: "2026-12-16", opened: true, sleep: 80, items: [], steps: [{ at: 0, total: 0 }], stepGoal: 8000, checkins: [], slips: [], ...o });
@@ -101,6 +101,21 @@ describe("ahead or behind", () => {
   });
   it("says what finishing the main thing adds", () => {
     expect(gainOf(facts({ items: [item("m", 60, { main: true })] }), "m", 700)).toBe(20);
+  });
+});
+
+describe("where the day is heading", () => {
+  const f = facts({ steps: [{ at: 700, total: 3000 }], stepGoal: 9000, items: [
+    item("m", 60, { main: true, planEnd: 900 }), item("late", 60, { planEnd: 600 }), item("b", 60, { planEnd: 1000 }), item("lunch", 60, { planEnd: 800, free: true })] });
+  it("adds what's still ahead and the step goal, not the block whose time has passed", () => {
+    const all = { ...f, steps: [{ at: 700, total: 9000 }], items: f.items.map((i) => (i.id === "late" || i.id === "lunch" ? i : { ...i, doneAt: 1000 })) };
+    expect(forecast(f, 720, 1380)).toBeCloseTo(markAt(all, 1380)!.raw);
+    expect(forecast(f, 720, 1380)!).toBeGreaterThan(markAt(f, 720)!.raw);
+  });
+  it("lands on the score itself once nothing is left, and has nothing to say about a day off", () => {
+    const done = facts({ steps: null, items: [item("m", 60, { main: true, doneAt: 600, planEnd: 600 })] });
+    expect(forecast(done, 1300, 1380)).toBeCloseTo(markAt(done, 1300)!.raw);
+    expect(forecast(facts({ off: true }), 700, 1380)).toBeNull();
   });
 });
 

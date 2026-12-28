@@ -38,6 +38,13 @@ describe("each lift's target, and what changed", () => {
     expect(le).toMatchObject({ plan: "3 × 12–15", kg: 50, reps: 13, change: null });
     expect(dips).toMatchObject({ kg: null, change: null });
   });
+  it("last time's top set beside it; a pair of dumbbells by the one in each hand, last time and today alike", () => {
+    const [sq, , dips] = targetsFor(t, sets);
+    expect(sq).toMatchObject({ last: "102.5 kg × 6", each: null }); expect(dips.last).toBeNull();
+    const db: Template = { id: "d", name: "Push", exercises: [{ name: "DB bench press", sets: 3, reps: 8, restSec: 90 }] };
+    const [b] = targetsFor(db, [8, 8, 7].map((r) => set("w2", "DB bench press", 60, r, "06")));
+    expect(b.last).toBe("30 kg × 8"); expect(b.each! * 2).toBe(b.kg);
+  });
 });
 
 describe("the readiness line", () => {

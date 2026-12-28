@@ -10,6 +10,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
 import { errText } from "../lib/errtext";
+import { useWide } from "../lib/wide";
 import { PickMain, WhySheet } from "../components/DaySheets";
 import { EditSheet } from "../components/EditSheet";
 import type { Sugg } from "../components/Plan";
@@ -50,12 +51,6 @@ const inLine = (w: string) => (/^(Today|Tomorrow|Yesterday)$/.test(w) ? w.toLowe
 const hashDay = () => /^#plan\/(\d{4}-\d{2}-\d{2})$/.exec(typeof location !== "undefined" ? location.hash : "")?.[1] ?? null;
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const keep = (k: string, v: string | null) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private */ } };
-const WIDE = "(min-width: 900px)";
-function useWide() {
-  const [wide, set] = useState(() => matchMedia(WIDE).matches);
-  useEffect(() => { const q = matchMedia(WIDE), f = () => set(q.matches); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
-  return wide;
-}
 type Span = Record<string, TempoItem[]>;
 const PlusIcon = () => <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3v16M3 11h16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>;
 

@@ -2,7 +2,7 @@
 // tasks i have lined up. ill do time blocking mostly so the specifics go into the block … keep it simple so i can follow
 // easily … and so i can focus on one thing at a time"). A fake Tempo that keeps its rows, Wed 2 Dec 10:40: Run (07:00) done,
 // Stretch (09:00) missed, Deep work 10:30–12:00 due with its notes, Lunch at 13:00, "Read 20 pages" with no time, a Long
-// run tomorrow. Plan is the first tab; the Now card holds the one thing — Start runs it, then Done / Break / Focus; Focus is
+// run tomorrow. Today is the first tab, Plan the second; the Now card holds the one thing — Start runs it, then Done / Break / Focus; Focus is
 // only that block. Waiting: tap Read, then "Next free" places it. Tap free time on the day: a new block there. The strip
 // shows tomorrow; #plan/<day> opens that day (the evening read's link). Today's one line says what's on and opens Plan. 390 px:
 // one screen, only the hours scroll, open at now (PLAN 265, part 3). Then 1280 px: the week, its arrows, a waiting one dragged
@@ -63,7 +63,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   await pg.goto(APP + '#today'); await pg.waitForSelector('.dl-focus:has-text("Deep work")'); await pg.waitForTimeout(300);
   check(`Today: the Day line says what's on (${(await pg.locator('.dl-focus').innerText()).replace(/\n/g, ' ')})`, /Deep work/.test(await pg.locator('.dl-focus').innerText()));
   const tabs = await pg.locator('nav').last().locator('a, button').allTextContents();
-  check(`Plan is the first tab (${JSON.stringify(tabs.map((x) => x.trim()))})`, /^Plan/.test(tabs[0].trim()) && /Today$/.test(tabs[1].trim()));
+  check(`Today first, then Plan (PLAN 270) (${JSON.stringify(tabs.map((x) => x.trim()))})`, /^Today/.test(tabs[0].trim()) && /^Plan/.test(tabs[1].trim()));
   await pg.locator('.dl a[href="#plan"]').first().click(); await pg.waitForSelector('.bp-now');
   check(`…and opens Plan (${await pg.evaluate(() => location.hash)})`, await pg.evaluate(() => location.hash) === '#plan');
   await pg.waitForTimeout(400);

@@ -18,7 +18,9 @@ import { useInbox } from "./components/useInbox";
 import { useEnergyGoal } from "./components/useEnergy";
 import { useDayKeeper } from "./components/useDayKeeper";
 import { useNow } from "./screens/Today";
-import { DayBar, DayTab } from "./components/DayLine";
+import { DayTab } from "./components/DayLine";
+import { Brand, Gear, PageTop, TABS, TabIcon } from "./components/Shell";
+import { useSky } from "./components/Sky";
 import { DayMarkProvider } from "./components/useDayMark";
 import { startBand } from "./lib/band-client";
 import { startMealTick } from "./lib/mealtick-client";
@@ -90,6 +92,7 @@ const INS_SEEN = "healthos.insightsSeen";
  */
 export function App() {
   const auth = useAuth();
+  useSky();
   const unseen = useScoutUnseen();
   const [insSeen, setInsSeen] = useState(() => { try { return Number(localStorage.getItem(INS_SEEN)) || 0; } catch { return 0; } });
   const aiUnread = useAiUnread(insSeen);
@@ -137,10 +140,10 @@ export function App() {
 
   return (
     <DayMarkProvider>
-    <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route === "plan" ? "today r-plan" : route}`}>
+    <div className={`app r-${route === "dev" ? "settings" : route === "day" || route === "journal" ? "today" : route === "plan" ? "today r-plan" : route}`} data-page={route === "day" ? "today" : route}>
       <main className="screen">
         {/* PLAN 263: the day score, on every page (Today has the whole of it, Plan its own in the header) */}
-        {route !== "today" && route !== "day" && route !== "settings" && route !== "dev" && route !== "plan" && <DayBar />}
+        <PageTop route={route} />
         <ScreenFailed route={route}><Suspense fallback={<p className="note screen-wait" aria-busy="true">Opening…</p>}>
         {route === "plan" && <PlanScreen />}
         {(route === "today" || route === "day") && <Today />}
@@ -157,17 +160,20 @@ export function App() {
       {/* PLAN 261: the stack reminder opens #supps/<slot> — tick the ones you took */}
       <SuppSheet />
       <nav className="tabs" aria-label="Screens">
-        {/* PLAN 258 (owner, 9 Dec: "add a page before today … merge the ai tab to insigths, add a button"): Plan first; AI is a
-            button in Insights' header, its unread count on the Insights tab */}
-        {(["plan", "today", "log", "workout", "insights"] as const).map((r) => (
+        <Brand />
+        {/* PLAN 258: AI is a button in Insights, its unread count on the Insights tab. PLAN 270: Today first again (his
+            brief for Horizon), only the open tab is lit */}
+        {TABS.map((r) => (
           <a key={r} href={`#${r}`} className={route === r || (r === "today" && route === "day") || (r === "insights" && route === "ai") ? "on" : ""} aria-current={route === r ? "page" : undefined}>
-            {r === "today" ? <DayTab /> : <i />}
+            <TabIcon of={r} />
             {r[0].toUpperCase() + r.slice(1)}
+            {r === "today" && <DayTab />}
             {r === "insights" && aiUnread > 0 && route !== "ai" && route !== "insights" && <b className="tabbadge" aria-label={`${aiUnread} new from AI`}>{aiUnread > 9 ? "9+" : aiUnread}</b>}
             {r === "insights" && !aiUnread && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
           </a>
         ))}
         <TaskAccess key={route} />
+        <Gear side />
       </nav>
     </div>
     </DayMarkProvider>

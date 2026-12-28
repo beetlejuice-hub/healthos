@@ -17,6 +17,8 @@ import { CYCLES, scheduleToday, scheduleWords } from "../lib/schedule";
 import { labelOf } from "../lib/feel";
 import { bodyLine } from "../lib/bodywords";
 import { readRoute, go, LOG_FOR_KEY } from "../lib/nav";
+import { foodDay } from "../lib/foodday";
+import { Ring } from "../components/Ring";
 import { bodyDays, weightTrend } from "../lib/tdee";
 import { LineChart } from "../components/Charts";
 import type { Drink, Entry, EntryOf, Food, Macros, Supplement } from "../lib/types";
@@ -113,8 +115,8 @@ export function Log() {
   }, []);
 
   return (
-    <div className="calm">
-      <div className="head"><span>Log</span><a href="#today">Today</a></div>
+    <div className="calm logs">
+      <div className="lg-a">
       <div className="seg" role="group" aria-label="What to log">
         {TABS.map(([t, n]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => pick(t)}>{n}</button>)}
       </div>
@@ -122,6 +124,7 @@ export function Log() {
       {tab === "drink" && <DrinkTab done={setToast} />}
       {tab === "stack" && <StackTab />}
       {tab === "body" && <BodyTab done={setToast} />}
+      </div>
       <TodayLog />
     </div>
   );
@@ -1034,10 +1037,14 @@ function TodayLog() {
   const today = localDay(Date.now());
   const list = entries.filter((e) => localDay(e.at) === today && e.kind !== "set").reverse();
   const [edit, setEdit] = useState<string | null>(null), [held, setHeld] = useState<string | null>(null);
-  const foods = list.some((e) => e.kind === "food" || e.kind === "drink");
+  const foods = list.some((e) => e.kind === "food" || e.kind === "drink"), goals = useStore((s) => s.goals), sum = foodDay(entries, today).totals;
   return (
     <div className="card">
       <h3>Logged today <span>{list.length}</span></h3>
+      {foods && <div className="lg-sum" role="img" aria-label={`${Math.round(sum.kcal)} of ${goals.kcal} kcal, ${Math.round(sum.p)} of ${goals.p} g protein`}>
+        <Ring fill={sum.kcal / goals.kcal} /><span><b>{Math.round(sum.kcal).toLocaleString("en-GB")}</b> kcal<small>{sum.kcal <= goals.kcal ? `${Math.round(goals.kcal - sum.kcal).toLocaleString("en-GB")} left` : `${Math.round(sum.kcal - goals.kcal).toLocaleString("en-GB")} over`}</small></span>
+        <span><b>{Math.round(sum.p)} g</b> protein<small>of {goals.p} g</small><i><u style={{ width: `${Math.min(100, (sum.p / goals.p) * 100)}%` }} /></i></span>
+      </div>}
       {foods && <p className="note fa-hint">Hold or swipe left on a food or drink for its amount, time, again or delete.</p>}
       {held && <FoodActions id={held} onClose={() => setHeld(null)} />}
       {list.length === 0 && <p className="note">Nothing yet.</p>}

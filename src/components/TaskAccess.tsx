@@ -9,6 +9,7 @@ import { act, getState, offerUndo, useStore } from "../lib/store";
 import { tempoNow } from "../lib/tempo-client";
 import { dur, hm, type TempoItem } from "../lib/tempoday";
 import { atMinute, clock, localDay, MIN } from "../lib/time";
+import { HowNow } from "./HowNow";
 import { TaskLine } from "./TaskLine";
 import { useDay, type DayView } from "./useDayMark";
 import { planContext, useTaskLine } from "./useTaskLine";
@@ -17,29 +18,36 @@ import "./TaskAccess.css";
 const range = (gap: Gap) => `${clock(gap.from)}–${clock(gap.to)}`;
 const gapCount = (n: number) => `${n} gap${n === 1 ? "" : "s"}`;
 
+const ADD = "healthos:add";
+/** Opens the + on one of its pages, from anywhere (the journal's mood tag). */
+export const openAdd = (view: "mood" | "all" = "all") => window.dispatchEvent(new CustomEvent(ADD, { detail: view }));
+
+/** The one place to add anything (PLAN 270): a meal, a drink, how you are, a note, or a task. In the tabs, so it's under the thumb on every page. */
 export function TaskAccess() {
   const d = useDay();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<false | "tap" | "key" | "mood">(false);
   useEffect(() => {
+    const add = (e: Event) => setOpen((e as CustomEvent).detail === "mood" ? "mood" : "tap");
+    window.addEventListener(ADD, add);
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen(true);
+        setOpen("key");
       }
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener(ADD, add); };
   }, []);
   if (!d) return null;
   const n = d.gaps.length;
   return <>
     <button className="task-trigger" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k"
-      aria-label={`Tasks${n ? ", " + gapCount(n) + " to review" : ""}`} onClick={() => setOpen(true)}>
-      <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M5 3.8Q5 2 6.7 3L17 9Q18.6 10 17 11L6.7 17Q5 18 5 16.2Z" /></svg>
-      Tasks<kbd>{/mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+      aria-label={`Add: a meal, a drink, your mood, a note or a task${n ? ", " + gapCount(n) + " to review" : ""}`} onClick={() => setOpen("tap")}>
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
+      <b>Add</b><kbd>{/mac/i.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
       {n > 0 && <span>{n}</span>}
     </button>
-    {open && <TaskSheet d={d} close={() => setOpen(false)} />}
+    {open && <TaskSheet d={d} add={open} close={() => setOpen(false)} />}
   </>;
 }
 
@@ -50,13 +58,22 @@ export function GapPrompt() {
   const recent = d.gaps[0];
   return <>
     {recent && <button className="task-prompt" aria-haspopup="dialog" title={range(recent) + " unlogged"} onClick={() => setOpen(true)}>
-      {d.gaps.length > 1 ? `Review ${gapCount(d.gaps.length)}` : "Fill gap"} →
+      {d.gaps.length > 1 ? `Review ${gapCount(d.gaps.length)}` : "Fill gap"} ›
     </button>}
     {open && createPortal(<TaskSheet d={d} initial={d.gaps.length === 1 ? recent : undefined} close={() => setOpen(false)} />, document.body)}
   </>;
 }
 
-function TaskSheet({ d, initial, close }: { d: DayView; initial?: Gap; close: () => void }) {
+const quick = (d: string) => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+const QUICK = [
+  { id: "food", name: "Meal", href: "#log/food", icon: quick("M4 11.5h16a8 8 0 0 1-5 7.4V20H9v-1.1a8 8 0 0 1-5-7.4zM9 8c-1-1.3 1-2.2 0-3.5M13 8c-1-1.3 1-2.2 0-3.5") },
+  { id: "drink", name: "Drink", href: "#log/drink", icon: quick("M5 9h11v5.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5zM16 10.5h1.5a2.3 2.3 0 0 1 0 4.6H16M8.5 3.5v2M12 3.5v2") },
+  { id: "mood", name: "Mood", icon: quick("M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8.5 14c1.8 2.2 5.2 2.2 7 0M9 9.8v.1M15 9.8v.1") },
+  { id: "note", name: "Note", href: "#journal", icon: quick("M6 4h9l4 4v12H6zM15 4v4h4M9.5 12h6M9.5 15.5h4") },
+];
+
+function TaskSheet({ d, initial, add, close }: { d: DayView; initial?: Gap; add?: "tap" | "key" | "mood"; close: () => void }) {
+  const [mood, setMood] = useState(add === "mood");
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null);
   const [gap, setGap] = useState(initial);
   const [from, setFrom] = useState(initial ? clock(initial.from) : ""), [to, setTo] = useState(initial ? clock(initial.to) : "");
@@ -76,9 +93,10 @@ function TaskSheet({ d, initial, close }: { d: DayView; initial?: Gap; close: ()
   useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    input.current?.focus();
+    // from the + on a phone the keyboard would cover the four quick ones: it waits for a tap in the box
+    if (add !== "mood" && (add !== "tap" || !matchMedia("(pointer: coarse)").matches)) input.current?.focus();
     return () => el.close();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function change(value: string) { setText(value); setError(""); }
   function select(g?: Gap) {
     setGap(g); change(""); setFrom(g ? clock(g.from) : ""); setTo(g ? clock(g.to) : "");
@@ -127,8 +145,8 @@ function TaskSheet({ d, initial, close }: { d: DayView; initial?: Gap; close: ()
     <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <fieldset disabled={busy}>
         <header>
-          {gap && <button type="button" aria-label="Back to tasks" onClick={() => select()}>←</button>}
-          <h2 id="task-heading">{gap ? "Fill gap" : "Quick task"}</h2>
+          {(gap || mood) && <button type="button" aria-label="Back" onClick={() => (mood ? setMood(false) : select())}>‹</button>}
+          <h2 id="task-heading">{mood ? "How are you?" : gap ? "Fill gap" : "Add"}</h2>
           <button type="button" aria-label="Close tasks" onClick={close}>×</button>
         </header>
         {gap && (gap.before || gap.after) && <p>{[gap.before && `After ${gap.before}`, gap.after && `Before ${gap.after}`].filter(Boolean).join(" · ")}</p>}
@@ -138,6 +156,13 @@ function TaskSheet({ d, initial, close }: { d: DayView; initial?: Gap; close: ()
           <input type="time" required aria-label="Gap end" value={to} onChange={(e) => { setTo(e.target.value); setError(""); }} />
           <span>{end > start && dur((end - start) / MIN)}</span>
         </div>}
+        {mood && <HowNow now={d.now} lean />}
+        {!mood && <>
+        {!gap && <div className="task-quick">
+          {QUICK.map((q) => q.href ? <a key={q.id} data-id={q.id} href={q.href} onClick={close}>{q.icon}{q.name}</a>
+            : <button key={q.id} type="button" data-id={q.id} onClick={() => setMood(true)}>{q.icon}{q.name}</button>)}
+        </div>}
+        {!gap && <h3>Or start a task</h3>}
         <div className="task-entry">
           <input ref={input} aria-label="Quick task name" required autoComplete="off" placeholder={gap ? "What were you doing?" : "Try “start reading”"} value={text} onChange={(e) => change(e.target.value)} />
           <button disabled={loading || !raw || (!gap && !task && !finish)}>{busy || loading ? "…" : gap ? "Log" : finish ? "Done" : label ?? "Start"}</button>
@@ -159,6 +184,7 @@ function TaskSheet({ d, initial, close }: { d: DayView; initial?: Gap; close: ()
           </div>)}
         </section>}
         {gap && <button className="task-dismiss" type="button" onClick={() => skip(gap)}>Skip this gap</button>}
+        </>}
       </fieldset>
     </form>
   </dialog>;

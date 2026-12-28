@@ -6,6 +6,7 @@ import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
 import { CheckInCard } from "../components/CheckIn";
 import { AUTO_END } from "../lib/training";
 import { NoticeBox } from "../components/NoticeBox";
+import { Gear } from "../components/Shell";
 import { DayLine, DayMore } from "../components/DayLine";
 import { TheRead } from "../components/TheRead";
 import { useJournalReader } from "./Journal";
@@ -227,8 +228,8 @@ export function Today() {
   const food = { aria: "Log food", on: () => go("log", "food") };
   const tier = tierOf(cafBed);
   const all: Record<"p" | "kcal" | "caf" | "stack", Tile> = {
-    p: { id: "p", label: "Protein", val: totals.p, goal: s.goals.p, unit: "g", kind: "atLeast", color: "var(--pro)", card: "fuel", plus: food },
-    kcal: { id: "kcal", label: "Kcal", val: totals.kcal, goal: s.goals.kcal, kind: "atMost", color: "var(--kcal)", card: "fuel", plus: food },
+    p: { id: "p", label: "Protein", val: totals.p, goal: s.goals.p, unit: "g", of: `/ ${fmt(s.goals.p)} g protein`, kind: "atLeast", color: "var(--cat-food)", card: "fuel", plus: food },
+    kcal: { id: "kcal", label: "Kcal", val: totals.kcal, goal: s.goals.kcal, of: `/ ${fmt(s.goals.kcal)} kcal`, kind: "atMost", color: "var(--kcal)", card: "fuel", plus: food },
     caf: { id: "caf", label: "Caffeine", val: cafNow, text: `${cafNow}${cafComing >= 10 ? "↑" : ""}`, unit: "mg", color: "var(--caf)", card: "caffeine", fill: Math.min(1, cafNow / 300),
       say: `${cafNow} mg in you now${cafComing >= 10 ? ", rising" : ""} · ${cafBed === 0 ? "none" : `${cafBed} mg`} at bed`, tone: tier === "low" ? undefined : "warn",
       plus: { aria: usualDrink ? `Log ${usualDrink.name}, ${usualDrink.caffeineMg} mg caffeine` : "Coffee: choose your usual drink", on: coffeeNow } },
@@ -240,9 +241,9 @@ export function Today() {
   const feelNow = feeling && now >= feeling.at && now - feeling.at < ASK_AGAIN_MS ? FEEL_KEYS.map((k) => ({ k, v: feeling[k] })).find((x) => x.v != null) ?? null : null;
   const top: Tile[] = [
     all.p,
-    steps != null ? { id: "steps", label: "Steps", val: steps, text: fmt(steps), goal: STEPS_GOAL, kind: "atLeast", color: "var(--ok)" } : all.kcal,
-    nightMin > 0 ? { id: "sleep", label: "Sleep", val: nightMin, text: `${Math.floor(nightMin / 60)} h ${String(nightMin % 60).padStart(2, "0")}`, fill: Math.min(1, nightMin / 480), color: "var(--ok)", say: "last night", href: "#insights/sleep" } : all.caf,
-    { id: "feel", label: feelNow ? feelNow.k[0].toUpperCase() + feelNow.k.slice(1) : "Feeling", val: feelNow?.v ?? 0, text: feelNow ? `${feelNow.v}/10` : "Rate it", fill: (feelNow?.v ?? 0) / 10, color: "var(--mood)", card: "feel", say: feelNow ? "" : "not rated lately" },
+    steps != null ? { id: "steps", label: "Steps", val: steps, text: fmt(steps), goal: STEPS_GOAL, of: `/ ${fmt(STEPS_GOAL)} steps`, kind: "atLeast", color: "var(--cat-steps)" } : all.kcal,
+    nightMin > 0 ? { id: "sleep", label: "Sleep", val: nightMin, text: `${Math.floor(nightMin / 60)}h ${String(nightMin % 60).padStart(2, "0")}`, of: "/ 8 h sleep", fill: Math.min(1, nightMin / 480), color: "var(--cat-sleep)", say: "last night", href: "#insights/sleep" } : all.caf,
+    { id: "feel", label: feelNow ? feelNow.k[0].toUpperCase() + feelNow.k.slice(1) : "Feeling", val: feelNow?.v ?? 0, text: feelNow ? `${feelNow.v}` : "Rate", fill: (feelNow?.v ?? 0) / 10, of: feelNow ? `/ 10 ${feelNow.k}` : "How are you?", color: "var(--mood)", card: "feel", say: feelNow ? "" : "not rated lately" },
   ];
   const others = Object.values(all).filter((t) => !top.includes(t));
   const rest = moment === "evening" ? restDay(s.templates, s.workouts, now) : null;
@@ -275,9 +276,8 @@ export function Today() {
   return (
     <div className="calm today2 t3" data-more={more ? "open" : "closed"} data-app={onHome || undefined}>
       <div className="t2-head">
-        <div><span>{dayLabel(now)} · {clock(now)}</span><h1>Today</h1></div>
-        <GapPrompt />
-        <a href="#settings" className="t2-gear"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg><span>Settings</span></a>
+        <div><h1>Today</h1><span>{dayLabel(now)}<GapPrompt /></span></div>
+        <Gear />
       </div>
       {/* PLAN 265 (owner, 26 Dec, picked "One screen, no scrolling"): the score, the line, the one thing, say it (PLAN 262), four
           numbers and the week fit a phone; everything else is under "More for today" */}

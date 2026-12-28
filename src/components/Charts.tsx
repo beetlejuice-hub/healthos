@@ -29,15 +29,15 @@ export function LineChart({
       {[lo, (lo + hi) / 2, hi].map((v) => (
         <g key={v}>
           <line x1={pl} x2={w - pr} y1={Y(v)} y2={Y(v)} stroke="var(--i-line)" />
-          <text x={pl - 5} y={Y(v) + 3} textAnchor="end" fontSize="10.5" fill="var(--i-dim)" fontFamily="IBM Plex Mono, monospace">{yfmt(v)}</text>
+          <text x={pl - 5} y={Y(v) + 3} textAnchor="end" fontSize="12" fill="var(--i-dim)" fontFamily="Figtree, sans-serif">{yfmt(v)}</text>
         </g>
       ))}
-      {xlabels.map(([x, t]) => <text key={t + x} x={X(x)} y={h - 4} textAnchor={anchor(x, xs)} fontSize="10.5" fill="var(--i-dim)" fontFamily="IBM Plex Mono, monospace">{t}</text>)}
+      {xlabels.map(([x, t]) => <text key={t + x} x={X(x)} y={h - 4} textAnchor={anchor(x, xs)} fontSize="12" fill="var(--i-dim)" fontFamily="Figtree, sans-serif">{t}</text>)}
       {band && <rect x={pl} y={Y(band[1])} width={w - pl - pr} height={Math.max(0, Y(band[0]) - Y(band[1]))} fill="var(--i-ink)" fillOpacity=".05" />}
       {targets.map(([v, t]) => (
         <g key={t}>
           <line x1={pl} x2={w - pr} y1={Y(v)} y2={Y(v)} stroke="var(--i-ink-2)" strokeDasharray="4 3" />
-          <text x={w - pr} y={Y(v) - 4} textAnchor="end" fontSize="10.5" fill="var(--i-ink-2)" fontFamily="IBM Plex Mono, monospace">{t}</text>
+          <text x={w - pr} y={Y(v) - 4} textAnchor="end" fontSize="12" fill="var(--i-ink-2)" fontFamily="Figtree, sans-serif">{t}</text>
         </g>
       ))}
       {series.map((s, i) => (
@@ -68,7 +68,7 @@ export function Bars({ pts, lo, hi, xs, color, w: fixedW, h: baseH = 140, target
       {[lo, (lo + hi) / 2, hi].map((v) => (
         <g key={v}>
           <line x1={pl} x2={w - pr} y1={Y(v)} y2={Y(v)} stroke="var(--i-line)" />
-          <text x={pl - 5} y={Y(v) + 3} textAnchor="end" fontSize="10.5" fill="var(--i-dim)" fontFamily="IBM Plex Mono, monospace">{yfmt(v)}</text>
+          <text x={pl - 5} y={Y(v) + 3} textAnchor="end" fontSize="12" fill="var(--i-dim)" fontFamily="Figtree, sans-serif">{yfmt(v)}</text>
         </g>
       ))}
       {pts.map(([x, v]) => v == null
@@ -77,10 +77,10 @@ export function Bars({ pts, lo, hi, xs, color, w: fixedW, h: baseH = 140, target
       {targets.map(([v, t]) => (
         <g key={t}>
           <line x1={pl} x2={w - pr} y1={Y(v)} y2={Y(v)} stroke="var(--i-ink-2)" strokeDasharray="4 3" />
-          <text x={w - pr} y={Y(v) - 4} textAnchor="end" fontSize="10.5" fill="var(--i-ink-2)" fontFamily="IBM Plex Mono, monospace">{t}</text>
+          <text x={w - pr} y={Y(v) - 4} textAnchor="end" fontSize="12" fill="var(--i-ink-2)" fontFamily="Figtree, sans-serif">{t}</text>
         </g>
       ))}
-      {xlabels.map(([x, t]) => <text key={t + x} x={anchor(x, xs) === "start" ? X(x) : anchor(x, xs) === "end" ? X(x) + bw : X(x) + bw / 2} y={h - 4} textAnchor={anchor(x, xs)} fontSize="10.5" fill="var(--i-dim)" fontFamily="IBM Plex Mono, monospace">{t}</text>)}
+      {xlabels.map(([x, t]) => <text key={t + x} x={anchor(x, xs) === "start" ? X(x) : anchor(x, xs) === "end" ? X(x) + bw : X(x) + bw / 2} y={h - 4} textAnchor={anchor(x, xs)} fontSize="12" fill="var(--i-dim)" fontFamily="Figtree, sans-serif">{t}</text>)}
     </svg></div>
   );
 }

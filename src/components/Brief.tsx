@@ -76,8 +76,8 @@ export function Brief({ now, moment, cafBed, bed, stack, widget, onStory, quiet,
           <button type="button" className="pill-btn pri" onClick={onStory}>Open</button></div>}
         {/* taken: the same row, its buttons kept (disabled) so nothing under it moves */}
         {(stackDone ?? stack) && (() => { const r = (stackDone ?? stack)!, done = !!stackDone; return (
-          <div className={`brief-row${done ? " done" : ""}`} data-row="stack"><div><b>{r.title}</b><span>{done ? "✓ Taken" : r.body}</span></div>
-            <span className="brief-acts"><button type="button" className="pill-btn pri" disabled={done} onClick={() => { setTook(true); stack?.onTook(); }}>{done ? "Done" : r.many ? "Took all" : "Took it"}</button>
+          <div className={`brief-row${done ? " done" : ""}`} data-row="stack"><div><b>{r.title}</b><span className="brief-body">{done && <em>✓ Taken</em>}<i aria-hidden={done || undefined}>{r.body}</i></span></div>
+            <span className="brief-acts"><button type="button" className="pill-btn pri" disabled={done} onClick={() => { setTook(true); stack?.onTook(); }}>{r.many ? "Took all" : "Took it"}</button>
               {r.many && <button type="button" className="pill-btn" disabled={done} onClick={() => stack?.onPick()}>Pick…</button>}</span></div>); })()}
         {feel && !feelDue ? <div className="brief-row done" data-row="feel"><div><b>How do you feel?</b><span>✓ Checked in {lastFeel ? clock(lastFeel) : ""}</span></div></div>
           : feel && <div className="brief-row" data-row="feel"><div><b>How do you feel?</b><span>{lastFeel ? `last ${localDay(lastFeel) === today ? clock(lastFeel) : localDay(lastFeel) === addDays(today, -1) ? `yesterday ${clock(lastFeel)}` : dayLabel(lastFeel)}` : "not yet"}</span></div>

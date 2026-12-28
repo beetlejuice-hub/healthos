@@ -26,6 +26,9 @@ export const journalDays = (entries: Entry[]): EntryOf<"journal">[] =>
 
 const hm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 
+/** Words you wrote: the "— 14:20 —" lines the app puts in aren't yours. */
+export const journalWords = (text: string) => (text.replace(/^— \d{1,2}:\d{2} —$/gm, " ").match(/[\p{L}\p{N}]+(?:['’.,:-][\p{L}\p{N}]+)*/gu) ?? []).length;
+
 /** The time stamp to put in when writing starts again after a pause (or the day's first words): "— 14:20 —". */
 export function stampFor(text: string, lastEdit: number | undefined, now: number): string {
   const lastLine = text.trimEnd().split("\n").at(-1) ?? "";

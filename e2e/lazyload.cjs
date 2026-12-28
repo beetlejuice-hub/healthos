@@ -17,7 +17,9 @@ async function open(b, misses) {
   await pg.fill('input[type=email]', 'lukacsarnold9+healthtest@gmail.com'); await pg.fill('input[type=password]', 'secret123');
   await pg.getByRole('button', { name: 'Sign in' }).click(); await pg.waitForSelector('text=Settings');
   const before = loads;
-  await pg.goto(APP + '#insights/week'); await pg.waitForTimeout(2500);
+  await pg.goto(APP + '#insights/week');
+  // until the page (or its "didn't load" line) is there, however busy the machine; then a moment for a reload loop to show
+  await pg.waitForSelector('.inst, .screen-failed', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(1500);
   return { ctx, pg, errs, reloads: loads - before, failed };
 }
 
@@ -31,7 +33,8 @@ async function open(b, misses) {
   check(`control: nothing missing — Insights opens, no reload (${reloads} reloads)`, reloads === 0 && await pg.locator('.inst').count() > 0);
   await ctx.close();
   ({ ctx, pg, errs, reloads } = await open(b, 1));
-  check(`the Insights file gone once (a deploy): one reload, then Insights (${reloads} reload)`, reloads === 1 && await pg.locator('.inst').count() > 0);
+  // the quiet fetch after Today may take the miss; then opening Insights asks again and needs no reload
+  check(`the Insights file gone once (a deploy): one reload at most, then Insights (${reloads} reload)`, reloads <= 1 && await pg.locator('.inst').count() > 0);
   await ctx.close();
   let failed;
   ({ ctx, pg, errs, reloads, failed } = await open(b, 99));

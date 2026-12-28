@@ -1,6 +1,6 @@
 .task-trigger { position: relative; display: flex; justify-content: center; align-items: center; align-self: center; gap: 5px; background: var(--gym); color: #141414; border: 0; border-radius: 22px; padding: 0 14px 0 10px; min-height: 40px; font: 700 15px var(--f-bar); }
 .task-trigger kbd { font: 600 12px var(--f-bar); border: 1px solid #14141444; padding: 1px 5px; border-radius: 5px; margin-left: 4px; }
-.task-trigger span { position: absolute; top: -5px; right: -5px; font: 700 11px/16px var(--f-bar); background: #2d3036; color: var(--gym); border: 2px solid #101113; border-radius: 12px; min-width: 20px; }
+.task-trigger span { position: absolute; top: -5px; right: -5px; font: 700 12px/16px var(--f-bar); background: #2d3036; color: var(--gym); border: 2px solid #101113; border-radius: 12px; min-width: 20px; }
 @media (max-width: 899px) {
   .tabs:has(.task-trigger) a { padding-inline: 2px; }
   .task-trigger kbd { display: none; }
@@ -14,7 +14,7 @@ body:has(.task-sheet[open]) { overflow: hidden; }
 .task-sheet fieldset { display: grid; min-width: 0; gap: 12px; border: none; margin: 0; padding: 14px 18px 20px; }
 .task-sheet header, .task-entry, .task-active, .task-choice, .task-gap { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .task-sheet h2 { flex: 1; margin: 0; font: 700 30px/1 var(--f-cond); }
-.task-sheet h3 { margin: 10px 0 4px; font: 600 12px var(--f-bar); color: var(--c-ink-2); text-transform: uppercase; letter-spacing: .1em; }
+.task-sheet h3 { margin: 10px 0 4px; font: 600 12px var(--f-bar); color: var(--c-ink-2); }
 .task-sheet button { border: 0; min-height: 42px; }
 .task-sheet .task-dismiss, .task-sheet header button, .task-gap > button:last-child, .task-active button { min-width: 44px; padding: 0; background: transparent; color: var(--c-ink-2); }
 .task-sheet header button { font: 400 26px/1 var(--f-bar); border-radius: 50%; background: #ffffff0a; }

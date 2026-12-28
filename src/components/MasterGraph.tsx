@@ -263,7 +263,7 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
     const ctx = el.getContext("2d")!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, H);
     const t0 = view.t1 - view.span, pw = Math.max(10, w - LEFT - RIGHT);
     const X = (t: number) => LEFT + ((t - t0) / view.span) * pw;
-    ctx.font = "10px IBM Plex Mono, monospace"; ctx.textBaseline = "middle";
+    ctx.font = "111px Figtree, sans-serif"; ctx.textBaseline = "middle";
     // Each pane on its own panel; the page shows between them.
     ctx.fillStyle = C.panel; for (const r of layout) ctx.fillRect(0, r.y - HDR, w, HDR + r.l.h + 2);
 
@@ -329,7 +329,7 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
       const Y = scale === "log"
         ? (v: number) => top + 3 + (h - 14) * (1 - (Math.log(Math.max(lo, Math.min(hi, v))) - Math.log(lo)) / (Math.log(hi) - Math.log(lo) || 1))
         : (v: number) => yOf(top + 3, h - 14, lo, hi, v);
-      ctx.font = "9px IBM Plex Mono, monospace"; ctx.textAlign = "left";
+      ctx.font = "111px Figtree, sans-serif"; ctx.textAlign = "left";
       const step = hi - lo <= 25 ? 5 : hi - lo <= 70 ? 10 : 20;
       for (let v = Math.ceil((lo + 1) / step) * step; v < hi; v += step) {
         const yy = Math.round(Y(v)) + .5; ctx.strokeStyle = C.line; ctx.setLineDash([1, 4]); ctx.beginPath(); ctx.moveTo(LEFT, yy); ctx.lineTo(w - RIGHT, yy); ctx.stroke(); ctx.setLineDash([]);
@@ -399,37 +399,37 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
         const x = Math.max(LEFT + 3, X(e.at) + 4);
         if (x > w - RIGHT - 10 || x < right + 6) return;
         const next = Math.min(w - RIGHT, ...evs.slice(i + 1).map((n) => X(n.at)).filter((nx) => nx > x));
-        ctx.font = "600 10.5px IBM Plex Sans, sans-serif"; const tw = ctx.measureText(e.title).width;
-        ctx.font = "10.5px IBM Plex Sans, sans-serif"; const sw = e.sub ? ctx.measureText(e.sub).width : 0;
+        ctx.font = "600 111px Figtree, sans-serif"; const tw = ctx.measureText(e.title).width;
+        ctx.font = "111px Figtree, sans-serif"; const sw = e.sub ? ctx.measureText(e.sub).width : 0;
         const full = Math.max(tw, sw);
         ctx.textAlign = "left";
         if (view.span <= 2 * DAY && x + full + 4 <= next) {
           ctx.fillStyle = C.panel; ctx.globalAlpha = .8; ctx.fillRect(x - 2, top + 2, full + 4, e.sub ? 26 : 14); ctx.globalAlpha = 1;
-          ctx.font = "600 10.5px IBM Plex Sans, sans-serif"; ctx.fillStyle = e.color; ctx.fillText(e.title, x, top + 9);
-          if (e.sub) { ctx.font = "10.5px IBM Plex Sans, sans-serif"; ctx.fillStyle = C.ink; ctx.fillText(e.sub, x, top + 21); }
+          ctx.font = "600 111px Figtree, sans-serif"; ctx.fillStyle = e.color; ctx.fillText(e.title, x, top + 9);
+          if (e.sub) { ctx.font = "111px Figtree, sans-serif"; ctx.fillStyle = C.ink; ctx.fillText(e.sub, x, top + 21); }
           right = x + full;
         } else if (e.short) {
-          ctx.font = "600 10px IBM Plex Mono, monospace"; const ww = ctx.measureText(e.short).width;
+          ctx.font = "600 111px Figtree, sans-serif"; const ww = ctx.measureText(e.short).width;
           if (x + ww > w - RIGHT) return;
           ctx.fillStyle = C.panel; ctx.globalAlpha = .8; ctx.fillRect(x - 2, top + 3, ww + 4, 13); ctx.globalAlpha = 1;
           ctx.fillStyle = e.color; ctx.fillText(e.short, x, top + 9); right = x + ww;
         }
       });
       if (!usual) {
-        ctx.font = "9.5px IBM Plex Mono, monospace"; ctx.textAlign = "right"; ctx.fillStyle = C.dim;
+        ctx.font = "111px Figtree, sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = C.dim;
         ctx.fillText(`learning your usual · ${Math.min(heart.days, USUAL_MIN_DAYS)} of ${USUAL_MIN_DAYS} days`, w - RIGHT - 4, top + h - 16);
       }
-      ctx.font = "10px IBM Plex Mono, monospace";
+      ctx.font = "111px Figtree, sans-serif";
     };
 
     layout.forEach(({ l, y: top }) => {
       // The header strip: NAME · value at the crosshair (or now) · a line of context.
       const hy = top - HDR + 10, pt = paneText(l, hover ?? data.to);
-      ctx.textAlign = "left"; ctx.font = "500 10px IBM Plex Mono, monospace"; ctx.fillStyle = l.kind === "wearable" ? C.dim : C.ink2;
+      ctx.textAlign = "left"; ctx.font = "500 111px Figtree, sans-serif"; ctx.fillStyle = l.kind === "wearable" ? C.dim : C.ink2;
       const name = l.name.toUpperCase(); ctx.fillText(name, LEFT + 2, hy); let hx = LEFT + 2 + ctx.measureText(name).width + 10;
-      if (pt.v) { ctx.font = "600 12.5px IBM Plex Sans, sans-serif"; ctx.fillStyle = C.ink; ctx.fillText(pt.v, hx, hy); hx += ctx.measureText(pt.v).width + 8; }
-      if (pt.sub) { ctx.font = "11.5px IBM Plex Sans, sans-serif"; ctx.fillStyle = C.ink2; ctx.fillText(pt.sub, hx, hy); }
-      ctx.font = "10px IBM Plex Mono, monospace";
+      if (pt.v) { ctx.font = "600 12.5px Figtree, sans-serif"; ctx.fillStyle = C.ink; ctx.fillText(pt.v, hx, hy); hx += ctx.measureText(pt.v).width + 8; }
+      if (pt.sub) { ctx.font = "11.5px Figtree, sans-serif"; ctx.fillStyle = C.ink2; ctx.fillText(pt.sub, hx, hy); }
+      ctx.font = "111px Figtree, sans-serif";
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(LEFT, top + l.h + .5); ctx.lineTo(w - RIGHT, top + l.h + .5); ctx.stroke();
       ctx.save(); ctx.beginPath(); ctx.rect(LEFT, top - 2, pw, l.h + 4); ctx.clip();
       if (l.kind === "hr") drawHr(l, top, l.h);
@@ -446,7 +446,7 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
             ctx.fillRect(x0, top + 2 + (STAGE_ROW[st.type] ?? 2) * rh, Math.max(1, x1 - x0), rh);
           }
           ctx.globalAlpha = 1;
-          if (n.nap) { ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.font = "9px IBM Plex Mono, monospace"; ctx.fillText("nap", X(n.start), top + 2); ctx.font = "10px IBM Plex Mono, monospace"; }
+          if (n.nap) { ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.font = "111px Figtree, sans-serif"; ctx.fillText("nap", X(n.start), top + 2); ctx.font = "111px Figtree, sans-serif"; }
         }
       }
       else if (l.kind === "feel") {
@@ -463,7 +463,7 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
               if (run[run.length - 1][0] < t0 - HOUR || run[0][0] > view.t1 + HOUR) continue;
               ctx.beginPath(); run.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke();
               ctx.setLineDash([]); run.forEach((p) => { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 3.2, 0, 7); ctx.fill(); }); if (k === "focus") ctx.setLineDash([4, 3]);
-              if (view.span <= 3 * DAY) { ctx.font = "500 10px IBM Plex Mono, monospace"; ctx.textAlign = "left"; run.forEach((p) => ctx.fillText(String(p[1]), X(p[0]) + 5, Y(p[1]) - 7)); }
+              if (view.span <= 3 * DAY) { ctx.font = "500 111px Figtree, sans-serif"; ctx.textAlign = "left"; run.forEach((p) => ctx.fillText(String(p[1]), X(p[0]) + 5, Y(p[1]) - 7)); }
             }
           } else {
             const byDay = new Map<string, number[]>();
@@ -476,19 +476,19 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
         });
         if (close) for (const c of data.checks) if (c.note && c.mood != null && c.at >= t0 && c.at <= view.t1) { const Y0 = top + 2 + rh - 5 - ((c.mood - 1) / 9) * (rh - 10); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(X(c.at), Y0, 7, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
         if (hovered) { const x = X(hovered.at); ctx.strokeStyle = C.ink; ctx.globalAlpha = .6; ctx.lineWidth = 1.5; ctx.strokeRect(x - 7, top + 1, 14, l.h - 2); ctx.globalAlpha = 1; ctx.lineWidth = 1; }
-        ctx.font = "10px IBM Plex Mono, monospace";
+        ctx.font = "111px Figtree, sans-serif";
       }
       else if (l.kind === "events") {
         // Canvas B's rail: intake on top (meals as bars by kcal, coffee dots, drinks as diamonds), then
         // activity and the stack (workouts as blocks, supplements as ticks).
         const rh = (l.h - 4) / 2, r1 = top + 2, r2 = r1 + rh, near = view.span <= 2 * DAY;
         ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(LEFT, r2 + .5); ctx.lineTo(w - RIGHT, r2 + .5); ctx.stroke();
-        for (const m of data.meals) { if (m.at < t0 || m.at > view.t1) continue; const x = X(m.at), bh = Math.min(rh - 4, (m.kcal / 1100) * (rh - 4)), bw = view.span <= 3 * DAY ? 4 : 2; ctx.fillStyle = C.kcal; ctx.fillRect(x - bw / 2, r2 - 2 - bh, bw, bh); if (near) { ctx.fillStyle = C.ink2; ctx.font = "9.5px IBM Plex Mono, monospace"; ctx.fillText(String(Math.round(m.kcal)), x + 4, r2 - 2 - bh + 5); } }
+        for (const m of data.meals) { if (m.at < t0 || m.at > view.t1) continue; const x = X(m.at), bh = Math.min(rh - 4, (m.kcal / 1100) * (rh - 4)), bw = view.span <= 3 * DAY ? 4 : 2; ctx.fillStyle = C.kcal; ctx.fillRect(x - bw / 2, r2 - 2 - bh, bw, bh); if (near) { ctx.fillStyle = C.ink2; ctx.font = "111px Figtree, sans-serif"; ctx.fillText(String(Math.round(m.kcal)), x + 4, r2 - 2 - bh + 5); } }
         for (const d of data.drinks) { if (d.at < t0 || d.at > view.t1) continue; const x = X(d.at), yy = r1 + 7; ctx.fillStyle = C.alc; ctx.beginPath(); ctx.moveTo(x, yy - 5); ctx.lineTo(x + 5, yy); ctx.lineTo(x, yy + 5); ctx.lineTo(x - 5, yy); ctx.closePath(); ctx.fill(); }
-        for (const d of data.doses) { if (d.mg <= 0 || d.at < t0 || d.at > view.t1) continue; const x = X(d.at), yy = r1 + 7; ctx.fillStyle = C.panel; ctx.beginPath(); ctx.arc(x, yy, 5, 0, 7); ctx.fill(); ctx.fillStyle = C.caf; ctx.beginPath(); ctx.arc(x, yy, 3.6, 0, 7); ctx.fill(); if (near) { ctx.font = "9.5px IBM Plex Mono, monospace"; ctx.fillText(`${Math.round(d.mg)}`, x + 6, yy - 6); } }
-        for (const b of data.workouts) { if (b.end < t0 || b.start > view.t1) continue; const x0 = X(b.start), x1 = X(b.end); ctx.fillStyle = C.gym; ctx.fillRect(x0, r2 + 6, Math.max(3, x1 - x0), rh - 12); if (x1 - x0 > 40 || near) { ctx.fillStyle = x1 - x0 > 40 ? "#1a1a12" : C.gym; ctx.font = "500 10px IBM Plex Sans, sans-serif"; ctx.fillText(b.name, x1 - x0 > 40 ? x0 + 4 : x1 + 4, r2 + rh / 2); } }
+        for (const d of data.doses) { if (d.mg <= 0 || d.at < t0 || d.at > view.t1) continue; const x = X(d.at), yy = r1 + 7; ctx.fillStyle = C.panel; ctx.beginPath(); ctx.arc(x, yy, 5, 0, 7); ctx.fill(); ctx.fillStyle = C.caf; ctx.beginPath(); ctx.arc(x, yy, 3.6, 0, 7); ctx.fill(); if (near) { ctx.font = "111px Figtree, sans-serif"; ctx.fillText(`${Math.round(d.mg)}`, x + 6, yy - 6); } }
+        for (const b of data.workouts) { if (b.end < t0 || b.start > view.t1) continue; const x0 = X(b.start), x1 = X(b.end); ctx.fillStyle = C.gym; ctx.fillRect(x0, r2 + 6, Math.max(3, x1 - x0), rh - 12); if (x1 - x0 > 40 || near) { ctx.fillStyle = x1 - x0 > 40 ? "#1a1a12" : C.gym; ctx.font = "500 111px Figtree, sans-serif"; ctx.fillText(b.name, x1 - x0 > 40 ? x0 + 4 : x1 + 4, r2 + rh / 2); } }
         for (const sp of data.supps) { if (sp.at < t0 || sp.at > view.t1) continue; ctx.fillStyle = C.supp; ctx.fillRect(X(sp.at) - 1, r2 + 3, 2, 7); }
-        ctx.font = "10px IBM Plex Mono, monospace";
+        ctx.font = "111px Figtree, sans-serif";
       }
       else if (l.kind === "chips") (l.pts ?? []).forEach(([at, v]) => {
         if (at < t0 - HOUR || at > view.t1) return;
@@ -496,17 +496,17 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
         ctx.fillStyle = l.color; ctx.globalAlpha = .25 + .75 * ((v - 1) / 9); ctx.fillRect(x - cw / 2, top + 2, cw, l.h - 4); ctx.globalAlpha = 1;
         if (cw > 10) { ctx.fillStyle = v >= 7 ? "#10181a" : C.ink; ctx.textAlign = "center"; ctx.fillText(String(v), x, top + l.h / 2); }
       });
-      if (l.id === "caf") [CAF_SLEEP.lowBelowMg, CAF_SLEEP.higherFromMg].forEach((v) => { const top_ = lim(l)[1]; if (v > top_) return; const yy = yOf(top, l.h, 0, top_, v); ctx.strokeStyle = C.caf; ctx.globalAlpha = .45; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(LEFT, yy); ctx.lineTo(w - RIGHT, yy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.fillStyle = C.caf; ctx.textAlign = "right"; ctx.font = "9px IBM Plex Mono, monospace"; ctx.fillText(`${v}`, w - RIGHT - 3, yy - 6); ctx.font = "10px IBM Plex Mono, monospace"; });
+      if (l.id === "caf") [CAF_SLEEP.lowBelowMg, CAF_SLEEP.higherFromMg].forEach((v) => { const top_ = lim(l)[1]; if (v > top_) return; const yy = yOf(top, l.h, 0, top_, v); ctx.strokeStyle = C.caf; ctx.globalAlpha = .45; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(LEFT, yy); ctx.lineTo(w - RIGHT, yy); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.fillStyle = C.caf; ctx.textAlign = "right"; ctx.font = "111px Figtree, sans-serif"; ctx.fillText(`${v}`, w - RIGHT - 3, yy - 6); ctx.font = "111px Figtree, sans-serif"; });
       if (host && l.id === host.id) overlays.forEach((o) => drawSeries(o, top, l.h, true));
       ctx.restore();
       // Row names in the right margin, outside the pane's clip.
-      if (l.kind === "feel") FEELINGS.forEach(([, name, col], ri) => { const rh = (l.h - 4) / 4; ctx.font = "500 10px IBM Plex Sans, sans-serif"; ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(name, w - RIGHT + 5, top + 2 + ri * rh + rh / 2); });
-      if (l.kind === "events") { const rh = (l.h - 4) / 2; ctx.font = "9px IBM Plex Mono, monospace"; ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.fillText("intake", w - RIGHT + 5, top + 2 + rh / 2); ctx.fillText("active", w - RIGHT + 5, top + 2 + rh * 1.5); }
-      ctx.font = "10px IBM Plex Mono, monospace";
+      if (l.kind === "feel") FEELINGS.forEach(([, name, col], ri) => { const rh = (l.h - 4) / 4; ctx.font = "500 111px Figtree, sans-serif"; ctx.fillStyle = col; ctx.textAlign = "left"; ctx.fillText(name, w - RIGHT + 5, top + 2 + ri * rh + rh / 2); });
+      if (l.kind === "events") { const rh = (l.h - 4) / 2; ctx.font = "111px Figtree, sans-serif"; ctx.fillStyle = C.dim; ctx.textAlign = "left"; ctx.fillText("intake", w - RIGHT + 5, top + 2 + rh / 2); ctx.fillText("active", w - RIGHT + 5, top + 2 + rh * 1.5); }
+      ctx.font = "111px Figtree, sans-serif";
       // Sleep stage names in the right margin, where other lanes put their "on top" axis.
-      if (l.kind === "hyp") { ctx.fillStyle = C.dim; ctx.font = "8.5px IBM Plex Mono, monospace"; ctx.textAlign = "left"; STAGES.forEach((n, i) => ctx.fillText(n === "rem" ? "REM" : n, w - RIGHT + 5, top + 2 + (i + .5) * (l.h - 4) / 4)); ctx.font = "10px IBM Plex Mono, monospace"; }
+      if (l.kind === "hyp") { ctx.fillStyle = C.dim; ctx.font = "8.5px Figtree, sans-serif"; ctx.textAlign = "left"; STAGES.forEach((n, i) => ctx.fillText(n === "rem" ? "REM" : n, w - RIGHT + 5, top + 2 + (i + .5) * (l.h - 4) / 4)); ctx.font = "111px Figtree, sans-serif"; }
       // Axis values sit just inside the plot so they never collide with the lane's name.
-      if (l.lo != null && l.hi != null && l.kind !== "feel" && l.kind !== "hr" && l.kind !== "chips") { const [lo, hi] = lim(l); ctx.textAlign = "left"; ctx.fillStyle = C.dim; ctx.font = "9px IBM Plex Mono, monospace"; ctx.fillText(String(hi), LEFT + 3, top + 5); ctx.fillText(String(lo), LEFT + 3, top + l.h - 4); ctx.font = "10px IBM Plex Mono, monospace"; }
+      if (l.lo != null && l.hi != null && l.kind !== "feel" && l.kind !== "hr" && l.kind !== "chips") { const [lo, hi] = lim(l); ctx.textAlign = "left"; ctx.fillStyle = C.dim; ctx.font = "111px Figtree, sans-serif"; ctx.fillText(String(hi), LEFT + 3, top + 5); ctx.fillText(String(lo), LEFT + 3, top + l.h - 4); ctx.font = "111px Figtree, sans-serif"; }
       if (host && l.id === host.id) overlays.forEach((o, k) => { const [lo, hi] = lim(o); ctx.textAlign = "left"; ctx.fillStyle = o.color; ctx.fillText(o.kind === "feel" ? "10" : `${hi}${o.unit}`, w - RIGHT + 5, top + 4 + k * 12); ctx.fillText(o.kind === "feel" ? "1" : String(lo), w - RIGHT + 5, top + l.h - 3 - k * 12); });
     });
     // now + crosshair
@@ -515,8 +515,8 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
     // The crosshair's time, as a chip on the time axis.
     if (hover != null) {
       const hx = X(hover), txt = `${dayLabel(hover).slice(0, 3)} ${clock(hover)}`;
-      ctx.font = "500 10.5px IBM Plex Mono, monospace"; const tw = ctx.measureText(txt).width + 10, cx = Math.max(LEFT + tw / 2, Math.min(w - RIGHT - tw / 2, hx));
-      ctx.fillStyle = C.ink; ctx.fillRect(cx - tw / 2, 2, tw, 16); ctx.fillStyle = C.panel; ctx.textAlign = "center"; ctx.fillText(txt, cx, 10); ctx.font = "10px IBM Plex Mono, monospace";
+      ctx.font = "500 111px Figtree, sans-serif"; const tw = ctx.measureText(txt).width + 10, cx = Math.max(LEFT + tw / 2, Math.min(w - RIGHT - tw / 2, hx));
+      ctx.fillStyle = C.ink; ctx.fillRect(cx - tw / 2, 2, tw, 16); ctx.fillStyle = C.panel; ctx.textAlign = "center"; ctx.fillText(txt, cx, 10); ctx.font = "111px Figtree, sans-serif";
     }
   });
 
@@ -595,7 +595,7 @@ export function MasterGraph({ data, supplements, focus, days, band, onView }: { 
     const a = ovX(view.t1 - view.span), z = ovX(view.t1);
     ctx.fillStyle = C.ink; ctx.globalAlpha = .1; ctx.fillRect(a, top - 3, Math.max(3, z - a), h + 6); ctx.globalAlpha = 1;
     ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(a + .5, top - 2.5, Math.max(3, z - a) - 1, h + 5); ctx.lineWidth = 1;
-    ctx.font = "9.5px IBM Plex Mono, monospace"; ctx.fillStyle = C.dim; ctx.textBaseline = "alphabetic";
+    ctx.font = "111px Figtree, sans-serif"; ctx.fillStyle = C.dim; ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left"; ctx.fillText(dayLabel(minT), LEFT, OVH - 1); ctx.textAlign = "right"; ctx.fillText(dayLabel(data.to), w - RIGHT, OVH - 1);
     ctx.textAlign = "right"; ctx.fillText("all", LEFT - 6, top + h / 2 + 3);
   });

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { journalContext, journalDay, journalDays, readDue, stampFor, JOURNAL } from "./journal";
+import { journalContext, journalDay, journalDays, journalWords, readDue, stampFor, JOURNAL } from "./journal";
 import type { Entry } from "./types";
 
 const T = (d: string, hm: string) => new Date(`${d}T${hm}:00`).getTime();
 const j = (day: string, text: string): Entry => ({ id: `j${day}`, kind: "journal", at: T(day, "08:00"), day, text });
 
 describe("the journal", () => {
+  it("counts his words, not the time stamps the app puts in", () => {
+    expect(journalWords("")).toBe(0);
+    expect(journalWords("— 08:05 —\n")).toBe(0);
+    expect(journalWords("— 08:05 —\nslept badly, didn't eat\n\n— 13:40 —\ngym at 14:00")).toBe(7);
+    expect(journalWords("reggel jól aludtam")).toBe(3);
+  });
   it("the day's first words get the time; writing on after 20 min gets it again; not twice in a row", () => {
     expect(stampFor("", undefined, T("2026-12-02", "08:05"))).toBe("— 08:05 —\n");
     expect(stampFor("woke up tired", T("2026-12-02", "08:06"), T("2026-12-02", "08:20"))).toBe("");

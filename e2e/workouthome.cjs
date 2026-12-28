@@ -42,7 +42,7 @@ const at = (d, h) => new Date(`2026-11-${d}T${h}:00`).getTime();
   const hero = pg.locator('.dcard.next');
   check(`Pull is up next, big (${await hero.locator('h2').innerText()})`, (await hero.locator('h2').innerText()).toLowerCase() === 'pull');
   const rows = (await hero.locator('.dlist li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-  check(`every lift's target and what changed (${rows.join(' | ')})`, /^Barbell row ?3 × 8 102\.5 × 8 ?\+2\.5 kg$/i.test(rows[0]) && /^Lat pulldown ?3 × 10–12 60 × 11/i.test(rows[1]) && /^Face pull 3 × 15$/i.test(rows[2]));
+  check(`every lift's target and what changed (${rows.join(' | ')})`, /^Barbell row ?3 × 8 · last 100 kg × \S+ 102\.5 kg × 8 ?\+2\.5 kg$/i.test(rows[0]) && /^Lat pulldown ?3 × 10–12 · last 60 kg × \S+ 60 kg × 11/i.test(rows[1]) && /^Face pull 3 × 15$/i.test(rows[2]));
   const chips = await pg.locator('.dchips button').allInnerTexts();
   check(`the other days as chips (${chips.join(' | ')})`, chips.join('|') === 'Day 1 · Push + Quads|Day 3 · Mixed|Quick workout|+ New day');
   await pg.locator('.dchips button', { hasText: 'Mixed' }).click();

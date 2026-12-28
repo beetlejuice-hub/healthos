@@ -94,7 +94,7 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
       await pg.goto(APP + '#' + route);
       await trigger.click();
       await name.waitFor();
-      check('tasks open over ' + route, pg.url().endsWith('#'+route) && await name.evaluate(el=>document.activeElement===el));
+      check('tasks open over ' + route, pg.url().endsWith('#'+route) && await sheet.locator('.task-quick').isVisible() && !(await name.evaluate(el=>document.activeElement===el))); // a tap: the quick ones first, no keyboard over them (PLAN 270)
       await pg.keyboard.press('Escape');
       await sheet.waitFor({state:'detached'});
     }

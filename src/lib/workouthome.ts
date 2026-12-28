@@ -7,7 +7,7 @@
 
 import type { Template, Workout } from "./types";
 import type { LoggedSet } from "./training";
-import { kgStep } from "./training";
+import { isDumbbell, kgStep, oneDumbbell } from "./training";
 import { historyOf, repsLabel, repsOf, smartNext } from "./progress";
 import { kindOf } from "./cardio";
 import { equipOf } from "./exsearch";
@@ -33,19 +33,20 @@ export function weekStrip(workouts: Workout[], now: number): StripDay[] {
   });
 }
 
-export type Target = { name: string; plan: string; kg: number | null; reps: number | null; change: string | null; reason: string | null };
+export type Target = { name: string; plan: string; kg: number | null; reps: number | null; change: string | null; reason: string | null; /** Last time's top set, "100 kg × 8". */ last: string | null; /** A pair of dumbbells: what one of them weighs (kg is both). */ each: number | null };
 /** Each exercise of a day: today's target (lib/progress smartNext — double progression from your own sets) and what moved
  * against last time's top set ("+2.5 kg", "+1 rep"); none for an exercise never done. */
 export function targetsFor(t: Template, sets: LoggedSet[]): Target[] {
   return t.exercises.map((e) => {
     const plan = `${e.sets} × ${e.reps === 1 ? "hold" : repsLabel(e)}`, hist = historyOf(sets, e.name);
+    const pair = (equipOf(e.name) === "dumbbell" || isDumbbell(e.name)) && !oneDumbbell(e.name);
     const mine = sets.filter((s) => s.exercise === e.name && !s.warmup).map((s) => s.kg);
     const sug = hist.length ? smartNext(hist, repsOf(e), kgStep(e.name, mine, equipOf(e.name) === "dumbbell")) : null;
-    if (!sug) return { name: e.name, plan, kg: null, reps: null, change: null, reason: null };
+    if (!sug) return { name: e.name, plan, kg: null, reps: null, change: null, reason: null, last: null, each: null };
     const last = hist[0], topKg = Math.max(...last.map((s) => s.kg)), topReps = Math.max(...last.filter((s) => s.kg === topKg).map((s) => s.reps));
     const dk = Math.round((sug.kg - topKg) * 100) / 100;
     const change = dk > 0 ? `+${dk} kg` : dk < 0 ? `−${Math.abs(dk)} kg` : sug.reps > topReps ? `+${sug.reps - topReps} rep${sug.reps - topReps === 1 ? "" : "s"}` : null;
-    return { name: e.name, plan, kg: sug.kg, reps: sug.reps, change, reason: sug.reason };
+    return { name: e.name, plan, kg: sug.kg, reps: sug.reps, change, reason: sug.reason, last: `${pair ? topKg / 2 : topKg} kg × ${topReps}`, each: pair ? sug.kg / 2 : null };
   });
 }
 

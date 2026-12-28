@@ -40,7 +40,7 @@ const visibleSecs = (pg) => pg.evaluate(() => [...new Set([...document.querySele
     if (name === 'laptop') {
       // Owner, 8 Oct: "separate pages just like on the phone" — a sidebar on the left, one page at a time.
       const bar = await pg.locator('.secbar').boundingBox();
-      check(`laptop: pages in a sidebar on the left (${Math.round(bar.x)},${Math.round(bar.width)}×${Math.round(bar.height)})`, bar.x < 10 && bar.width < 240 && bar.height > 400);
+      check(`laptop: the app's side bar is on the left, the pages in a row on top (PLAN 270) (${Math.round(bar.x)},${Math.round(bar.width)}×${Math.round(bar.height)})`, bar.x > 200 && bar.width > 800 && bar.height < 70);
       check('laptop: opens on Overview only', JSON.stringify(await visibleSecs(pg)) === '["week"]');
       // five pages since 14 Nov (item 2): each shows only its own sections
       for (const [label, tab, secs] of [['Body', 'body', ['sleep', 'heart', 'mind']], ['Lab', 'lab', ['connections', 'lab', 'timeline', 'data']], ['Fuel', 'intake', ['intake']]]) {
