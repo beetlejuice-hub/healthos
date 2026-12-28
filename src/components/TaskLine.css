@@ -1,0 +1,26 @@
+.task-line { min-width: 0; display: grid; gap: 10px; padding: 12px; background: var(--c-card); border-radius: 18px; font-family: var(--f-bar); }
+.qa .task-line { padding: 8px 0 0; border-top: 1px solid var(--c-track); border-radius: 0; background: none; }
+.task-match, .task-times, .task-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.task-match { padding: 0 3px; gap: 4px 8px; }
+.task-match svg { flex: none; color: var(--gym); }
+.task-match b { overflow-wrap: anywhere; font-size: 16px; }
+.task-match span, .task-times span { color: var(--c-ink-2); font-size: 13px; font-weight: 500; }
+.task-match span { margin-left: auto; }
+.task-times button, .task-times input, .task-picks button { border: 0; background: color-mix(in srgb, var(--c-ink) 8%, transparent); color: var(--c-ink); min-width: 0; flex: 1 0 auto; border-radius: 24px; min-height: 40px; font: 600 14px var(--f-bar); padding: 0 10px; }
+.task-times input { width: 90px; font-size: 16px; color-scheme: dark; text-align: center; }
+.task-times button[aria-pressed], .task-times input, .task-picks button:hover { color: var(--gym); background: color-mix(in srgb, var(--gym) 12%, transparent); }
+.task-picks { flex-wrap: nowrap; }
+.task-picks button { flex: 1 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-picks button::before { content: "▶"; color: var(--gym); font-size: 10px; margin-right: 6px; }
+.say:has(.task-line) .say-box .say-go { background: var(--gym); color: #141414; }
+.say:has(.task-line) .say-box { box-shadow: inset 0 0 0 1.5px var(--gym); }
+.say .say-go:disabled { opacity: .6; }
+.say .say-in { scroll-margin-block: 140px; }
+.task-times[data-presets] { flex-wrap: nowrap; gap: 5px; }
+.task-times[data-presets] button { padding: 0 6px; }
+@media (max-width: 360px) {
+  .task-times[data-presets] button { padding: 0 3px; font-size: 13px; }
+  .task-line { padding: 10px 8px; }
+}
+.task-hint { color: var(--warn); font-size: 14px; padding: 2px 12px; }
+.qa:has(.task-line) .qa-go { color: #141414; background: var(--gym); }

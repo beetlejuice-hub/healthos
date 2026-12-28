@@ -174,6 +174,17 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   check(`…shown as an estimate (${(await pg.locator('.say-got').innerText()).replace(/\s+/g, ' ')})`, /burger from Ler ≈/.test(await pg.locator('.say-got').innerText()));
   await pg.locator('.say').screenshot({ path: OUT + 'saybox-siri-found.png' });
 
+  // No linked plan. The same box still starts, ends and undoes a timer with no AI call.
+  const callsBefore = calls.length;
+  await box.fill('started reading 10 min ago'); await box.press('Enter');
+  await pg.waitForSelector('#dl-focus:has-text("Reading")');
+  check('unlinked start shows a timer and keeps the entry', today(await st()).some(e => e.kind === 'doing' && e.what === 'Reading' && !e.end));
+  await box.fill('done'); await box.press('Enter'); await pg.waitForSelector('.say-got:has-text("Reading is done")');
+  check('done closes that entry', today(await st()).some(e => e.what === 'Reading' && e.end > e.at));
+  await pg.locator('.say-undo').click();
+  await pg.locator('#dl-focus').getByRole('button', {name:'Done'}).click();
+  check('undo reopens it and Done stops it locally', calls.length === callsBefore && !today(await st()).some(e => e.kind === 'doing' && !e.end));
+
   // 7. laptop width looks right too
   await pg.setViewportSize({ width: 1280, height: 900 }); await pg.waitForTimeout(200);
   await pg.screenshot({ path: OUT + 'saybox-1280.png' });

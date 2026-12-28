@@ -18,13 +18,14 @@ import { DayStrip, ScorePill, dayNum, underDay, wkday, type Under } from "../com
 import { BlockPanel, DraftPanel, NowPanel, Waiting, type Btn } from "../components/PlanPanel";
 import { AddSheet, Focus } from "../components/PlanSheets";
 import { PlanStart } from "../components/PlanStart";
+import { doPlan } from "../lib/dosay";
 import { QuickAdd } from "../components/QuickAdd";
 import { TempoHabits } from "../components/TempoHabits";
 import { useDay } from "../components/useDayMark";
 import { useDraft, usualFor } from "../components/useDraft";
 import { useNow } from "./Today";
 import { earlierOf, habitCount, hoursOf, openAt, plannedOn, PX, short, trayAhead, trayOf, weekOf } from "../lib/blocks";
-import { addPast, backNow, breakNow, finishNow, logDoing, startBlock } from "../lib/dayactions";
+import { addPast, backNow, breakNow, finishNow, startBlock } from "../lib/dayactions";
 import { isFree, mainOf } from "../lib/dayfacts";
 import { catOf } from "../lib/dayline";
 import { placeCopies } from "../lib/daycopy";
@@ -279,9 +280,20 @@ export function PlanScreen() {
     return out;
   })();
   const quick = <QuickAdd key={vd} auto={!wide} pool={pool} now={now} today={today} view={vd < today ? today : vd} nextFree={(len) => free(vd < today ? today : vd, len)} busy={busy}
+    onCommand={(command) => {
+      setSheet(null);
+      void run(async () => {
+        const { rows, back } = await doPlan([command]);
+        const message = rows.map((r) => r.text).join(" · ");
+        if (!back) return message;
+        if (command.k === "start") show(today);
+        offerUndo([], message, undefined, () => void run(wrap(back)));
+        return null;
+      });
+    }}
     onPlace={(it, m) => { setSheet(null); if (m == null) void run(wrap(() => tempoNoTime(it))); else place(vd < today ? today : vd, it, m); }}
     onAdd={(title, m, l, day, c) => { setSheet(null); add(title, c, m, l, day); }}
-    onStart={(title, c, l) => { setSheet(null); void run(() => logDoing(title, c, [...t.items, ...(t.waiting ?? []), ...(t.left ?? [])], l)); }} />;
+    />;
 
   // ---- what's under each day, and beside it in the week
   const plannedIn = (day: string) => { const l = listOf(day) ?? (day <= addDays(today, 7) ? (t.ahead ?? []).filter((i) => i.day === day) : null); return l && plannedOn(l).length; };

@@ -1,3 +1,4 @@
+import { TaskAccess } from "./components/TaskAccess";
 import { hit } from "./lib/loop";
 import { NowScreen } from "./components/NowScreen";
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
@@ -132,7 +133,7 @@ export function App() {
   if (auth.recovering) return <div className="app r-today"><NewPassword done={auth.doneRecovering} /></div>;
   if (!auth.session) return <div className="app r-today"><Auth notice={auth.notice} /></div>;
   // The "How now?" Home Screen icon and its notifications open /now: just the check-in.
-  if (location.pathname.replace(/\/$/, "") === "/now") return <NowScreen />;
+  if (location.pathname.replace(/\/$/, "") === "/now") return <DayMarkProvider><NowScreen /></DayMarkProvider>;
 
   return (
     <DayMarkProvider>
@@ -166,6 +167,7 @@ export function App() {
             {r === "insights" && !aiUnread && unseen > 0 && route !== "insights" && <b className="tabdot" aria-label={`${unseen} new pattern${unseen > 1 ? "s" : ""}`} />}
           </a>
         ))}
+        <TaskAccess key={route} />
       </nav>
     </div>
     </DayMarkProvider>

@@ -132,7 +132,13 @@ const set = (s: TempoDayState) => { state = s; subs.forEach((f) => f(s)); };
 let wrote = 0;
 function show(f: (i: TempoItem) => TempoItem): () => void {
   const was = state; wrote++;
-  const day = localDay(Date.now()), all = [...state.items, ...(state.waiting ?? []), ...(state.left ?? []), ...(state.ahead ?? [])];
+  // Separate reads of today and the waiting lists can briefly return the same task.
+  // Show one row per id during a write too, or React can retain a duplicate after refresh.
+  const day = localDay(Date.now()), unique = new Map<string, TempoItem>();
+  for (const i of [...state.items, ...(state.waiting ?? []), ...(state.left ?? []), ...(state.ahead ?? [])]) {
+    if (!unique.has(i.id)) unique.set(i.id, i);
+  }
+  const all = [...unique.values()];
   const ids = new Set(state.items.map((i) => i.id)), next = all.map((i) => ({ was: i, now: f(i) })), changed = next.filter((x) => x.now !== x.was);
   if (!changed.length) return () => undefined;
   // a block that left today goes from the list; one from the No set time or Missed list that got today joins it
@@ -471,6 +477,7 @@ export async function tempoLog(title: string, category: string, at = new Date(),
 
 /** Today's items as they stand now, outside a component. */
 export const tempoNow = () => state.items;
+export const tempoIntervals = () => state.intervals ?? [];
 /** Told of every change to the plan, outside React. */
 export const onTempo = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
 /** What's not on today: waiting for a time, left behind in the last week, and the days ahead. */
@@ -683,9 +690,11 @@ export async function tempoEarlier(it: TempoItem, minutes: number): Promise<void
   await refreshTempo();
 }
 /** Started by mistake: back to planned, its tracked time gone (Tempo's reopen). */
-export async function tempoUnstart(it: TempoItem): Promise<void> {
+export async function tempoUnstart(it: TempoItem, restore = false): Promise<void> {
   const d = await db().from("intervals").delete().eq("item_id", it.id); if (d.error) throw d.error;
-  await patch(it.id, { state: "planned", actual_start: null, actual_end: null });
+  await patch(it.id, { state: "planned", actual_start: null, actual_end: null,
+    ...(restore ? { day: it.day ?? null, start_min: it.start, dur_min: it.dur, plan_start_min: it.planStart ?? null,
+      plan_dur_min: it.planDur ?? it.dur, open_ended: !!it.openEnded } : {}) });
   await refreshTempo();
 }
 /** Didn't do it after all (done → planned), the same. */

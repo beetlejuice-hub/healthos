@@ -28,6 +28,7 @@ const show = (d: PlanDo): string => {
     case "start": return `start ${d.item?.id ?? d.title}${d.dur ? ` ${d.dur}m` : ""}`;
     case "add": return `add ${d.title}${day(d.day)} ${d.at == null ? "-" : hm(d.at)} ${d.dur}m`;
     case "remind": return `remind ${d.text}${day(d.day)} ${d.at == null ? "-" : hm(d.at)}`;
+    case "finishLocal": return "done here";
     case "ask": return "ask";
     case "tell": return `tell ${d.text}`;
   }
@@ -148,4 +149,37 @@ describe("not about the plan: left exactly as said", () => {
     expect(read("feeling tired, move gym to tomorrow")).toEqual(["move gym 18 -", "rest: feeling tired"]);
     expect(read("had chicken and rice and push gym to 8")).toEqual(["move gym 20:00", "rest: had chicken and rice"]);
   });
+});
+
+describe("one line for tracking", () => {
+  const cmd = (text: string, c = at(14, 30)) => splitPlan(text, c).dos[0];
+  const time = (h: number, m = 0) => atMinute(DAY, h * 60 + m);
+  it("uses the existing block, with the timer independent of the actual start", () => {
+    expect(cmd("start reading")).toMatchObject({ k: "start", item: { id: "rd" }, dur: null });
+    expect(cmd("I started reading 20 minutes ago")).toMatchObject({ k: "start", item: { id: "rd" }, from: time(14, 10), dur: null });
+    expect(cmd("start reading 15m ago for 45m")).toMatchObject({ from: time(14, 15), dur: 45, title: "Reading" });
+    expect(cmd("started reading at 1:15")).toMatchObject({ from: time(13, 15) });
+    expect(cmd("started reading at 09:30")).toMatchObject({ from: time(9, 30) });
+    expect(cmd("start reading at 09:00")).toMatchObject({ k: "start", from: time(9) });
+    expect(cmd("start reading at 5")).toMatchObject({ k: "move", at: 17 * 60 });
+  });
+  it("backfills the matching slot when the same task appears twice", () => {
+    const c = { ...at(14), today: [it_("later", "Reading", 900, 20), it_("earlier", "Reading", 540, 20)] };
+    expect(cmd("log reading 09:00–09:20", c)).toMatchObject({ item: { id: "earlier" } });
+  });
+  it("makes a new task, preserves a compound name and leaves tomorrow intact", () => {
+    const c = { ...at(14), today: [], other: [{ ...TODAY[4], day: "2026-12-18" }] };
+    expect(cmd("start reading", c)).toMatchObject({ k: "start", title: "Reading", item: undefined, cat: "rest" });
+    expect(cmd("start research and development", c)).toMatchObject({ title: "Research and development" });
+    expect(splitPlan("start reading and had 2 eggs", c).rest).toBe("had 2 eggs");
+    expect(cmd("start morning routine")).toMatchObject({ item: { id: "mor", state: "done" } });
+  });
+  it.each([
+    ["log reading 20m", time(14, 10), time(14, 30)],
+    ["read 30 min", time(14), time(14, 30)],
+    ["log reading 09:00–09:45", time(9), time(9, 45)],
+    ["did reading from 11am to 1pm", time(11), time(13)],
+    ["log reading at 09:15 for 30 min", time(9, 15), time(9, 45)],
+  ])("%s is finished", (s, from, to) => expect(cmd(s)).toMatchObject({ k: "start", item: { id: "rd" }, from, to }));
+  it.each(["started reading at 19:45", "started reading 26h ago", "started reading at 25:80", "log reading 13:15-12:15", "log reading 0 min", "log reading 11:15-15:25"])("%s changes nothing", (s) => expect(cmd(s)?.k).toBe("tell"));
 });

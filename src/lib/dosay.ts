@@ -8,15 +8,16 @@ import { act, clearUndo, getState, takeUndo } from "./store";
 import { errText } from "./errtext";
 import { openDoing } from "./dayline";
 import { mainOf } from "./dayfacts";
-import { finishNow, fixTimes, logDoing, startBlock, startedEarlier, startFor, undoStart, unstart } from "./dayactions";
+import { continueRun, finishNow, fixTimes, logDoing, startBlock, startFor, undoStart, unstart } from "./dayactions";
 import { dropAt, nudge, placeOn, shiftAll, sayPushed, undoOf, type Change } from "./planmoves";
 import { oneThing } from "./startnext";
 import { isMoment } from "./smartline";
-import type { PlanDo } from "./sayplan";
+import { sameName } from "./taskadd";
+import type { PlanDo, TaskCommand } from "./sayplan";
 import { hm, type TempoItem } from "./tempoday";
-import { addDays, localDay } from "./time";
+import { addDays, localDay, clock } from "./time";
 import {
-  frameOf, loadDayPlan, tempoArrange, tempoDelete, tempoDone, tempoNow, tempoPlan, tempoRemind, tempoRemindDelete, tempoReopen, tempoResume,
+  tempoConnected, tempoAddDone, tempoEarlier, tempoIntervals, frameOf, loadDayPlan, tempoArrange, tempoDelete, tempoDone, tempoNow, tempoPlan, tempoRemind, tempoRemindDelete, tempoReopen, tempoResume,
   tempoSkip, tempoToDay, tempoUnplan, tempoUnskip,
 } from "./tempo-client";
 
@@ -109,25 +110,81 @@ async function done(d: Extract<PlanDo, { k: "done" }>, at: number): Promise<Out>
   return { row: { text: `${it.title} is done` }, back: () => tempoReopen(it) };
 }
 
-async function start(d: Extract<PlanDo, { k: "start" }>, saidAt: number): Promise<Out> {
-  const ago = Math.round((Date.now() - saidAt) / MIN), items = tempoNow();
-  // said to Siri a while ago: only when nothing else has run since, and then from when he said it
-  if (ago > 3 && (ago > 180 || items.some((i) => i.state === "running" || (i.actualStart && Date.parse(i.actualStart) > saidAt)))) return told(`You said you started ${d.title} at ${hmAt(saidAt)}. Add it on Plan if you want it there.`);
-  const it = d.item && here(d.item), open = openDoing(getState().entries), t0 = Date.now();
-  if (it?.state === "running") return told(`${it.title} is already running.`);
-  const e = it ? await (d.dur ? startFor(it, d.dur) : startBlock(it)) : await logDoing(d.title, d.cat, items, d.dur ?? undefined, d.dur == null);
-  const made = getState().entries.find((x) => x.kind === "doing" && x.at >= t0 && x.id !== open?.id);
-  if (e) return { row: { text: e, told: true } };
-  const tempoId = it?.id ?? (made?.kind === "doing" ? made.tempoId : undefined), run = tempoNow().find((i) => i.id === tempoId);
+/** Never overwrite tracked work when filling a gap, or close an interval before it began. */
+function conflict(from: number, to: number | undefined, ignore?: string) {
+  const end = to ?? Infinity;
+  for (const i of tempoNow()) {
+    if (i.id === ignore || i.alongside || !i.actualStart) continue;
+    if (i.state === "running" && !to) {
+      if (Date.parse(i.actualStart) > from || tempoIntervals().some((x) => x.itemId === i.id && x.from > from)) return i.title;
+    } else if (Date.parse(i.actualStart) < end && (i.actualEnd ? Date.parse(i.actualEnd) : Infinity) > from) return i.title;
+  }
+  for (const e of getState().entries) {
+    if (e.kind !== "doing" || (ignore && e.tempoId === ignore)) continue;
+    if (!e.end && !to ? e.at > from : e.at < end && (e.end ?? Infinity) > from) return e.what;
+  }
+  return null;
+}
+
+async function past(d: TaskCommand, from: number, to: number): Promise<Out> {
+  const it = d.item && here(d.item);
+  const label = `Logged ${d.title} · ${clock(from)}–${clock(to)}`;
+  if (it?.state === "planned") {
+    const err = await fixTimes(it, from, to);
+    return err ? told(err) : { row: { text: label }, back: unstart(it) };
+  }
+  const entry = act.addEntry({ kind: "doing", what: d.title, cat: d.cat, at: from, end: to });
+  let id: string | undefined, text = label;
+  if (tempoConnected()) {
+    try {
+      id = await tempoAddDone(d.title, d.cat, from, to);
+      act.updateEntry(entry.id, { tempoId: id });
+    } catch (e) { text += ` · Saved here only (${errText(e)})`; }
+  }
+  return { row: { text }, back: async () => { if (id) await tempoDelete(id); act.removeEntry(entry.id); } };
+}
+
+async function start(d: TaskCommand, saidAt: number): Promise<Out> {
+  const now = Date.now(), ago = Math.round((now - saidAt) / MIN), items = tempoNow();
+  const at = d.from ?? (ago > 3 ? saidAt : now);
+  if (at > now || localDay(at) !== localDay(now) || (d.to != null && !(at < d.to && d.to <= now))) return told("Check the times. Use a start and end from today.");
+  if (!d.to && ago > 3 && (ago > 180 || items.some((i) => i.state === "running" || (i.actualStart && Date.parse(i.actualStart) > saidAt)))) return told(`You said you started ${d.title} at ${clock(saidAt)}. Add it on Plan if you want it there.`);
+  const it = d.item && here(d.item), open = openDoing(getState().entries);
+  const running = it?.state === "running" ? it : items.find((i) => i.state === "running" && sameName(i.title, d.title));
+  const local = open && !open.tempoId && sameName(open.what, d.title) ? open : null;
+  if (!d.to && (running || local)) {
+    const old = running?.actualStart ? Date.parse(running.actualStart) : local?.at;
+    if (!d.from || !old) return told(`${d.title} is already running.`);
+    if (at >= old) return told(`${d.title} already started at ${clock(old)}. Choose an earlier time to backdate it.`);
+    const hit = conflict(at, old, running?.id);
+    if (hit) return told(`That overlaps ${hit}. Try a later start.`);
+    const set = async (time: number, previous: number) => {
+      if (running) await tempoEarlier({ ...running, actualStart: new Date(previous).toISOString() }, (previous - time) / MIN);
+      if (open && (open.tempoId === running?.id || local)) act.updateEntry(open.id, { at: time });
+    };
+    await set(at, old);
+    return { row: { text: `${d.title} started at ${clock(at)}` }, back: () => set(old, at) };
+  }
+  if (d.from || ago > 3) {
+    const hit = conflict(at, d.to);
+    if (hit) return told(`That overlaps ${hit}. Check the times.`);
+  }
+  if (d.to) return past(d, at, d.to);
+  const repeat = it?.state === "done";
+  const e = repeat ? await continueRun(it, d.dur ?? it.planDur ?? it.dur, at)
+    : it ? await (d.dur ? startFor(it, d.dur, false, at) : startBlock(it, at))
+    : await logDoing(d.title, d.cat, [], d.dur ?? undefined, d.dur == null, at);
+  const made = openDoing(getState().entries);
   const u = takeUndo(), more = u?.label.includes(" · ") ? u.label.slice(u.label.indexOf(" · ")) : "";
-  if (ago > 3 && run) await startedEarlier(run, ago);
-  return { row: { text: `Started ${it?.title ?? d.title}${ago > 3 ? ` at ${hmAt(saidAt)}` : ""}${d.dur ? `, ${len(d.dur)}` : ""}${more}` }, back: async () => {
+  const text = `${repeat ? "Continued" : "Started"} ${d.title}${d.from || ago > 3 ? ` at ${clock(at)}` : ""}${d.dur && tempoConnected() ? `, ${len(d.dur)}` : ""}${more}`;
+  if (e) return told(e);
+  return { row: { text }, back: async () => {
     if (u?.back) { u.back(); return; }
-    if (it) await unstart(it)(); else { if (made) act.removeEntry(made.id); if (tempoId) await tempoDelete(tempoId); }
+    if (it && !repeat) await unstart(it)();
+    else if (made && made.id !== open?.id) { if (made.tempoId) await tempoDelete(made.tempoId); act.removeEntry(made.id); }
     if (open) act.updateEntry(open.id, { end: undefined });
   } };
 }
-const hmAt = (at: number) => { const d = new Date(at); return hm(d.getHours() * 60 + d.getMinutes()); };
 
 /** What to do now, in one line, with the block to start. */
 export function answerNow(items: TempoItem[], now: number, mainId?: string | null): DidRow {
@@ -159,6 +216,12 @@ async function one(d: PlanDo, saidAt: number, today: string): Promise<Out | null
       if (!c) return told("Nothing left today to push.");
       const back = await arrange(items, c);
       return { row: { text: `${len(d.by)} later: ${sayPushed(c, true)}` }, back };
+    }
+    case "finishLocal": {
+      const open = openDoing(getState().entries);
+      if (!open || open.id !== d.id || open.at > saidAt) return told("That timer is no longer running.");
+      act.updateEntry(open.id, { end: saidAt });
+      return { row: { text: `${open.what} is done` }, back: async () => { act.updateEntry(open.id, { end: undefined }); } };
     }
     case "done": return done(d, saidAt);
     case "skip": {

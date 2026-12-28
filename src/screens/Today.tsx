@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SayBox } from "../components/SayBox";
 import { dayScore, weakest, type DayScore } from "../lib/dayscore";
 import { ExperimentDid, ExperimentStrip } from "../components/ExperimentStrip";
@@ -85,6 +85,7 @@ const moreOpen = () => { try { const v = localStorage.getItem(MORE_KEY); return 
 const mgText = (mg: number) => (mg === 0 ? "none" : `${mg} mg`);
 
 export function Today() {
+  const earlier = useRef<(title: string, at: number) => void>(null);
   const now = useNow();
   const s = useStore((x) => x);
   const day = localDay(now);
@@ -278,7 +279,7 @@ export function Today() {
       </div>
       {/* PLAN 265 (owner, 26 Dec, picked "One screen, no scrolling"): the score, the line, the one thing, say it (PLAN 262), four
           numbers and the week fit a phone; everything else is under "More for today" */}
-      <DayLine say={<SayBox />} tiles={<><SoFar bare tiles={top} {...pacing} opened={opened} onTile={tile("top")} />{pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}{cards("top")}</>} />
+      <DayLine onEarlier={(title, at) => earlier.current?.(title, at)} say={<SayBox earlier={earlier} />} tiles={<><SoFar bare tiles={top} {...pacing} opened={opened} onTile={tile("top")} />{pickUsual && <UsualPicker onDone={() => setPickUsual(false)} />}{cards("top")}</>} />
       <button type="button" className="card t2-more" aria-expanded={more} onClick={() => setMore(!more)}>
         <b>{more ? "Less" : fresh.read ? `${fresh.read === "morning" ? "Morning read" : "Tonight's read"} and more` : "More for today"}</b>
         {!more && <span>{[waiting ? `${waiting} to check` : "", fresh.n ? `${fresh.n} new` : ""].filter(Boolean).join(", ") || "calories, vitamins, notes"} ›</span>}

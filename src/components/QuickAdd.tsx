@@ -13,18 +13,22 @@ import { catOf } from "../lib/dayline";
 import { addDays } from "../lib/time";
 import { dur, hm, type TempoItem } from "../lib/tempoday";
 import type { Sugg } from "./Plan";
+import { planContext, useTaskLine } from "./useTaskLine";
+import { TaskLine } from "./TaskLine";
+import { splitPlan, taskCommand, type PlanDo } from "../lib/sayplan";
 import { MinInput } from "./TaskSheet";
 
 const LENS = [15, 30, 45, 60, 90, 120];
 const clockMin = (t: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : null; };
 
-export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto, onAdd, onPlace, onStart }: {
+export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto, onAdd, onPlace, onCommand }: {
   pool: Sugg[]; now: number; today: string; /** the day on screen: where a line that names no day goes */ view?: string; /** the first minute on that day free for `len` minutes, for a task with no time said */ nextFree: (len: number) => number; busy: boolean; /** Ready to type: it was opened to add one. */ auto?: boolean;
-  /** Start it this minute, planned or not (PLAN 264). */ onStart: (title: string, cat: string, durMin: number | undefined) => void;
+  onCommand: (command: PlanDo) => void;
   onAdd: (title: string, startMin: number | null, durMin: number, day: string, cat: string) => void;
   onPlace: (it: TempoItem, startMin: number | null) => void;
 }) {
   const [text, setText] = useState(""), [picked, setPicked] = useState<Sugg | null>(null);
+  const { action, task, label } = useTaskLine(text, true);
   // what you changed by hand: kept while you go on typing
   const [own, setOwn] = useState<{ day?: string; at?: number | null; len?: number }>({});
   const draft = useMemo(() => draftOf(text, now, undefined, view === today), [text, now, view, today]);
@@ -44,9 +48,21 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto,
   const ok = title.trim().length > 0 && day >= today && !busy;
   const reset = () => { setText(""); setPicked(null); setOwn({}); };
   const save = () => {
+    if (busy) return;
+    if (action) {
+      const current = splitPlan(text, planContext(Date.now())).dos[0];
+      if (!current || current.k === "tell") return;
+      onCommand(current); reset(); return;
+    }
     if (!ok) return;
     if (moving) onPlace(moving, at);
     else onAdd(title.trim(), at, len, day, match?.cat ?? catOf(title));
+    reset();
+  };
+  const startNow = () => {
+    const command = taskCommand(title, planContext(Date.now()), own.len ?? draft.dur ?? estimate ?? match?.dur ?? null);
+    if (!command.item && match) command.cat = match.cat;
+    onCommand(command);
     reset();
   };
   const pick = (x: Sugg) => {
@@ -63,11 +79,14 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto,
       <div className="qa-row">
         <span className="qa-plus" aria-hidden="true">+</span>
         <input className="qa-in" autoFocus={auto} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) reset(); }} maxLength={120}
-          placeholder="Add a task · gym 1h at 17:00" aria-label="Add a task: name, and when or how long if you like"
+          placeholder="Add a task or start reading" aria-label="Add a task: name, and when or how long if you like"
           onKeyDown={(e) => { if (e.key === "Escape" && text) { e.stopPropagation(); reset(); } }} enterKeyHint="done" />
-        {open && <button type="submit" className="pill-btn hi qa-go" disabled={!ok}>{moving ? "Move" : "Add"}</button>}
+        {open && <button type="submit" className="pill-btn hi qa-go" disabled={action ? busy || action.k === "tell" : !ok}>{label ?? (moving ? "Move" : "Add")}</button>}
       </div>
-      {open && <>
+      {task && <TaskLine task={task} change={setText} />}
+      {action?.k === "tell" && <p className="qa-say">{action.text}</p>}
+      {(action?.k === "move" || action?.k === "add") && <p className="qa-say">{action.k === "move" ? action.item.title : action.title} · {action.day} {action.at != null && hm(action.at)}</p>}
+      {open && !action && <>
         {shown.length > 0 && <div className="qa-like" role="listbox" aria-label="Tasks like it">
           {shown.map((x) => <button key={x.key} type="button" role="option" aria-selected={false} style={{ "--c": x.color } as React.CSSProperties} onClick={() => pick(x)}>
             <i aria-hidden="true" /><b>{x.title}</b><small>{x.sub} · {dur(x.dur)}</small></button>)}
@@ -75,7 +94,7 @@ export function QuickAdd({ pool, now, today, view = today, nextFree, busy, auto,
         <div className="qa-draft" style={{ "--c": match?.color ?? "var(--ok)" } as React.CSSProperties}>
           <p className="qa-say"><b>{title || "…"}</b> · {at == null ? "no set time" : `${hm(at)}–${hm((at + len) % 1440)}`} · {dayWord}
             {moving ? <small> — already in your plan, it moves</small> : <small>{[at != null && own.at === undefined && draft.at == null && day === view && !(match?.item?.start != null && match.item.day === day) ? "the next free time" : "", learned && estimate && !own.len && !draft.dur ? `usual length from ${learned.n} sessions` : match ? `like your ${match.sub === "habit" ? "habit" : "last one"}` : ""].filter(Boolean).map((x) => ` — ${x}`).join("")}</small>}</p>
-          {day === today && draft.at == null && own.at === undefined && <button type="button" className="qa-now" disabled={!ok} onClick={() => { onStart(title.trim(), match?.cat ?? catOf(title), own.len ?? draft.dur ?? estimate ?? match?.dur); reset(); }}>▶ Start it now</button>}
+          {day === today && draft.at == null && own.at === undefined && <button type="button" className="qa-now" disabled={!ok} onClick={startNow}>▶ Start it now</button>}
           <div className="qa-f" role="group" aria-label="Which day">
             <button type="button" aria-pressed={day === today} onClick={() => setOwn((o) => ({ ...o, day: today }))}>Today</button>
             <button type="button" aria-pressed={day === tmr} onClick={() => setOwn((o) => ({ ...o, day: tmr }))}>Tomorrow</button>

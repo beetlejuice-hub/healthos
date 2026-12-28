@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { gapsOf } from "./gaps";
+import { withMark } from "./daymarks";
+import type { Block } from "./dayline";
+import { dayGaps, gapsOf } from "./gaps";
 
 const T = (h: number, m = 0) => new Date(2026, 11, 2, h, m).getTime();
 const s = (a: number, z: number) => ({ from: a, to: z });
@@ -33,5 +35,28 @@ describe("gapsOf", () => {
     const all = gapsOf([s(T(8), T(9)), s(T(11), T(12))], T(8), T(12, 5), false);
     expect(all).toHaveLength(1);
     expect(gapsOf([s(T(8), T(9)), s(T(11), T(12))], T(8), T(12, 5), false, [all[0].id])).toEqual([]);
+  });
+});
+
+describe("automatic gaps", () => {
+  const block = (from: number, to: number | null, state: Block["state"] = "done"): Block =>
+    ({ id: "1", title: "Test", cat: "work", source: "tempo", state, from, to });
+  it("uses whole minutes inside the real boundaries, including after seconds", () => {
+    const gaps = dayGaps([block(T(8), T(9, 2) + 6000), block(T(10, 4) + 2000, null, "running")], [], [], T(4), null, T(12));
+    expect(gaps).toEqual([{ from: T(9, 3), to: T(10, 4), id: "gap:" + T(9, 3), open: false, before: "Test", after: "Test" }]);
+  });
+  it("ignores plans, older workouts and skipped tasks, counts sleep and active workouts", () => {
+    const work = [{ startedAt: T(2), endedAt: null }, { startedAt: T(12), endedAt: null }];
+    const tasks = [block(T(8), T(9), "plan"), block(T(9), T(10), "skipped")];
+    const sleep = [s(T(0), T(7)), s(T(10), T(11))];
+    expect(dayGaps(tasks, work, sleep, T(4), T(7), T(14)).map((g) => [g.from, g.to])).toEqual([[T(11), T(12)], [T(7), T(10)]]);
+    expect(dayGaps(tasks, [], sleep, T(4), null, T(14))).toEqual([]);
+  });
+  it("tracks an open gap from the first actual activity and remembers Skip as time advances", () => {
+    const tasks = [block(T(8), T(9))];
+    const [g] = dayGaps(tasks, [], [], T(4), null, T(10));
+    const marks = withMark({ today: { off: true } }, "today", { skippedGaps: [g.id] });
+    expect(dayGaps(tasks, [], [], T(4), null, T(12), marks.today.skippedGaps)).toEqual([]);
+    expect(withMark(marks, "today", { skippedGaps: [] })).toEqual({ today: { off: true } });
   });
 });

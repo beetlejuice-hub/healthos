@@ -1,0 +1,47 @@
+.task-trigger { position: relative; display: flex; justify-content: center; align-items: center; align-self: center; gap: 5px; background: var(--gym); color: #141414; border: 0; border-radius: 22px; padding: 0 14px 0 10px; min-height: 40px; font: 700 15px var(--f-bar); }
+.task-trigger kbd { font: 600 12px var(--f-bar); border: 1px solid #14141444; padding: 1px 5px; border-radius: 5px; margin-left: 4px; }
+.task-trigger span { position: absolute; top: -5px; right: -5px; font: 700 11px/16px var(--f-bar); background: #2d3036; color: var(--gym); border: 2px solid #101113; border-radius: 12px; min-width: 20px; }
+@media (max-width: 899px) {
+  .tabs:has(.task-trigger) a { padding-inline: 2px; }
+  .task-trigger kbd { display: none; }
+  .tabs .task-trigger { flex-direction: column; min-width: 44px; height: 44px; padding: 0 6px; gap: 1px; border-radius: 14px; font-size: 12px; }
+}
+.dl .task-prompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; padding: 0 12px; min-height: 40px; margin: -6px 0; font-size: 14px; background: transparent; border: 0; color: var(--dim); }
+.task-prompt strong { color: var(--gym); }
+body:has(.task-sheet[open]) { overflow: hidden; }
+.task-sheet { --c-ink: #f3f3f1; --c-ink-2: #b2b5bc; --c-card: #25282e; color: var(--c-ink); background: var(--k-tile); font: 500 16px var(--f-bar); font-variant-numeric: tabular-nums; width: min(460px, calc(100vw - 20px)); max-width: none; max-height: 90dvh; padding: 0; border: 1px solid #ffffff14; border-radius: 24px; box-shadow: 0 24px 70px #0008; overscroll-behavior: contain; }
+.task-sheet::backdrop { background: #050608bb; backdrop-filter: blur(5px); }
+.task-sheet fieldset { display: grid; min-width: 0; gap: 12px; border: none; margin: 0; padding: 14px 18px 20px; }
+.task-sheet header, .task-entry, .task-active, .task-choice, .task-gap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.task-sheet h2 { flex: 1; margin: 0; font: 700 30px/1 var(--f-cond); }
+.task-sheet h3 { margin: 10px 0 4px; font: 600 12px var(--f-bar); color: var(--c-ink-2); text-transform: uppercase; letter-spacing: .1em; }
+.task-sheet button { border: 0; min-height: 42px; }
+.task-sheet .task-dismiss, .task-sheet header button, .task-gap > button:last-child, .task-active button { min-width: 44px; padding: 0; background: transparent; color: var(--c-ink-2); }
+.task-sheet header button { font: 400 26px/1 var(--f-bar); border-radius: 50%; background: #ffffff0a; }
+.task-entry { padding: 5px 5px 5px 14px; border-radius: 17px; background: #0e1013; box-shadow: inset 0 0 0 1px #ffffff24; }
+.task-entry:focus-within { box-shadow: inset 0 0 0 1.5px var(--gym); }
+.task-entry input { flex: 1; font-size: 17px; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; outline: none; }
+.task-entry input::placeholder { color: #96999f; }
+.task-entry button { padding: 0 16px; border-radius: 13px; font-weight: 700; background: var(--gym); color: #141414; }
+.task-sheet button:disabled { opacity: .5; }
+.task-sheet section { min-width: 0; }
+.task-sheet p { margin: 0; font-size: 14px; color: var(--c-ink-2); overflow-wrap: anywhere; }
+.task-sheet [role=alert] { color: var(--warn); }
+.task-active { justify-content: space-between; padding: 0 10px; background: #a8dcc010; border-radius: 14px; color: var(--ok); overflow-wrap: anywhere; }
+.task-active button { color: var(--ok); font-weight: 700; }
+.task-choice { flex: 1; width: 100%; padding: 0 4px; min-height: 46px; background: none; text-align: left; }
+.task-choice span { flex: 1; overflow-wrap: anywhere; font-weight: 600; }
+.task-choice small { color: var(--c-ink-2); }
+.task-choice b { color: var(--gym); font-size: 14px; }
+.task-choice + .task-choice, .task-gap + .task-gap { border-top: 1px solid #ffffff12; }
+.task-gap > button:last-child { font-size: 14px; }
+.task-sheet button:not(:disabled):hover { filter: brightness(1.15); }
+.task-sheet .task-choice:hover { background: #ffffff08; }
+@media (max-width: 899px) {
+  .task-sheet { margin: max(6dvh, env(safe-area-inset-top)) auto auto; }
+}
+@media (max-width: 360px) {
+  .task-sheet fieldset { padding: 12px; }
+  .task-sheet .task-times > input { width: 78px; padding: 0 3px; }
+  .task-gap { gap: 2px; }
+}

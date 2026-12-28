@@ -10,9 +10,12 @@
 import { isMoment, LEN, lengthOf, MOMENT_MIN, parseLine, type Parsed } from "./smartline";
 import { distance, normal } from "./similar";
 import { readSaying, type SayCtx } from "./say";
-import { catOf } from "./dayline";
+import { catOf, openDoing } from "./dayline";
 import { hm, type TempoItem } from "./tempoday";
-import { addDays, localDay } from "./time";
+import { addDays, localDay, minuteOfDay } from "./time";
+import { taskTime } from "./tasktime";
+
+export type TaskCommand = { k: "start"; item?: TempoItem; title: string; cat: string; dur: number | null; from?: number; to?: number };
 
 export type PlanDo =
   | { k: "move"; item: TempoItem; day: string; at: number | null; dur?: number }
@@ -21,9 +24,10 @@ export type PlanDo =
   | { k: "pushAll"; by: number }
   | { k: "done"; item: TempoItem; min?: number }
   | { k: "skip"; item: TempoItem }
-  | { k: "start"; item?: TempoItem; title: string; cat: string; dur: number | null }
+  | TaskCommand
   | { k: "add"; title: string; cat: string; day: string; at: number | null; dur: number }
   | { k: "remind"; text: string; day: string; at: number | null }
+  | { k: "finishLocal"; id: string }
   | { k: "ask" }
   /** Understood, but it can't be done as said: why, in one line. */
   | { k: "tell"; text: string };
@@ -75,7 +79,7 @@ const DONE_AFTER = /^(.+?)\s+(?:is\s+|are\s+)?(?:done|finished|completed)$/i;
 const DONE_BARE = /^(?:i(?:'m| am)\s+|im\s+|all\s+)?(?:done|finished)(?:\s+(?:it|now|with\s+(?:it|this|that)))?$|^(?:that's|thats)\s+done$|^did\s+it$/i;
 const WENT = /^(?:i\s+)?(?:just\s+)?(?:(?:went\s+to|hit|did)\s+(?:the\s+)?(gym)|(worked\s+out|trained)|went\s+(?:for|on)\s+an?\s+(\w+(?:\s+ride)?))(?=\s|$)/i;
 const SKIP = /^(?:i(?:'m| am)?\s+)?(skip|skipping|skipped|cancel|cancell?ing|cancell?ed|drop|delete|remove|not\s+doing|won'?t\s+do|can'?t\s+do|didn'?t\s+do|no\s+time\s+for)\s+(.+)$/i;
-const START = /^(?:i(?:'m| am)\s+|im\s+)?(?:now\s+)?(?:start(?:ing|ed)?|begin(?:ning)?|working\s+on|doing|let'?s\s+(?:start|do|begin))\s+(?!to\b)(.+?)(?:\s+(?:right\s+)?now)?$/i;
+const START = /^(?:i(?:'m| am)?\s+|im\s+)?(?:just\s+)?(?:now\s+)?(?:start(?:ing|ed)?|begin(?:ning)?|working\s+on|doing|let'?s\s+(?:start|do|begin))\s+(?!to\b)(.+?)(?:\s+(?:right\s+)?now)?$/i;
 const ADD = /^(add|plan|schedule|block(?:\s+(?:out|off))?|new\s+task|task|to-?do)\b\s*:?\s+(.+)$/i;
 const NEED = /^(?:i\s+)?(?:need\s+to|have\s+to|gotta|got\s+to|must|should|gonna|(?:am\s+|'m\s+)?going\s+to|i'll|will|want\s+to|wanna)\s+(.+)$/i;
 const TO_PLAN = /\s+(?:to|on|in|into)\s+(?:my\s+|the\s+)?(?:plan|day|list|calendar|schedule|to-?do(?:\s+list)?)(?=\s|$)/i;
@@ -162,6 +166,24 @@ function moving(verb: string, rest0: string, ctx: Ctx): PlanDo | null {
   return { k: "move", item, day: w.day, at: w.at, ...(p.dur ? { dur: p.dur } : {}) };
 }
 
+/** Start today's task or a waiting one. A future appointment stays on its day.
+ * Repeating an exact completed task makes another run, preserving the original. */
+export function taskCommand(title: string, ctx: PlanCtx, dur: number | null, from?: number, to?: number): TaskCommand {
+  const name = bare(title), key = normal(name);
+  const pool = { ...ctx, other: to ? [] : ctx.other.filter((i) => !i.day || i.day <= localDay(ctx.now)) };
+  // If a task repeats, fill the planned occurrence inside the recorded range.
+  const overlapping = from && to ? ctx.today.filter((i) => i.state === "planned" && i.start != null
+    && i.start < minuteOfDay(to) && i.start + i.dur > minuteOfDay(from) && normal(i.title) === key) : [];
+  const live = overlapping[0] ?? meant(name, pool);
+  const completed = ctx.today.filter((i) => i.state === "done" && i.kind === "task");
+  const words = stems(name);
+  const related = !live && !to && words.length === 1 ? completed.filter((i) => stems(i.title)[0] === words[0]) : [];
+  const done = completed.find((i) => normal(i.title) === key) ?? (related.length === 1 ? related[0] : undefined);
+  const item = done && (!live || normal(live.title) !== key) ? done : live ?? undefined;
+  const same = ctx.known?.find((x) => normal(x.title) === key);
+  return { k: "start", item, title: item?.title ?? same?.title ?? cap(name), cat: item?.category ?? same?.cat ?? catOf(name), dur, from, to };
+}
+
 /** One clause as something to do on the plan, or null when it isn't about the plan. */
 function readOne(clause: string, ctx: Ctx): PlanDo | null {
   const c = clause.replace(POLITE, "").replace(/[\s.!?]+$/, "").trim();
@@ -179,7 +201,16 @@ function readOne(clause: string, ctx: Ctx): PlanDo | null {
 
   if (DONE_BARE.test(c)) {
     const run = ctx.today.find((i) => i.state === "running" && i.kind === "task");
+    const local = openDoing(ctx.say.entries ?? []);
+    if (!run && local && !local.tempoId) return { k: "finishLocal", id: local.id };
     return run ? { k: "done", item: run } : { k: "tell", text: "Nothing is running right now. Say what you finished, like \"done with gym\"." };
+  }
+  const log = c.match(/^(?:i\s+)?(?:log|did)\s+(.+)$/i);
+  if (log || /^(?:i\s+)?(?:read|reading)\s+(?:(?:from|for)\s+)?\d/i.test(c)) {
+    const body = log?.[1] ?? c.replace(/^(?:i\s+)?read(?:ing)?\b/i, "Reading");
+    const span = taskTime(body, "log", ctx.now);
+    if (typeof span === "string") return { k: "tell", text: span };
+    if (span && !logs(c, ctx) && normal(span.title).length >= 2) return taskCommand(span.title, ctx, null, span.from, span.to);
   }
   if ((m = c.match(WENT))) {
     const item = meant(m[1] || m[2] ? "gym" : m[3], ctx, true) ?? (m[1] || m[2] ? meant("workout", ctx, true) : null);
@@ -199,15 +230,26 @@ function readOne(clause: string, ctx: Ctx): PlanDo | null {
     return null;
   }
   if ((m = c.match(START))) {
-    const p = lineOf(m[1], ctx), item = meant(p.title, ctx), w = whenOf(p, ctx);
-    if (item && !w.said) return { k: "start", item, title: item.title, cat: item.category, dur: p.dur };
-    if (item && !w.gone) return { k: "move", item, day: w.day, at: w.at, ...(p.dur ? { dur: p.dur } : {}) };
-    if (!logs(c, ctx) && !/^(?:well|good|great|fine|ok|okay|bad|badly|better|worse|nothing|feeling|getting|sick|from|with|over|at|the day)\b/i.test(m[1])) {
-      const a = adding(p.title, p, ctx);
-      if (a?.k === "add") return w.said ? a : { k: "start", title: a.title, cat: a.cat, dur: p.dur };
-      if (a) return a;
+    if (/^(?:well|good|great|fine|ok|okay|bad|badly|better|worse|nothing|feeling|getting|sick|from|with|over|at|the day)\b/i.test(m[1])) return null;
+    const body = m[1].replace(new RegExp(`(\\s+${LEN}\\s+ago)(\\s+for\\s+${LEN})$`, "i"), "$2$1");
+    const span = taskTime(body, /\bstarted\b/i.test(c) ? "started" : "start", ctx.now);
+    if (typeof span === "string") return { k: "tell", text: span };
+    const p = lineOf(span?.title ?? body, ctx), w = whenOf(p, ctx);
+    if (normal(p.title).length < 2) return { k: "tell", text: "Which task? Try “start reading”." };
+    if (/\bstarted\b/i.test(c) && !span && w.said && p.at !== "now") return { k: "tell", text: "Use a past time today, like “started reading at 09:00”." };
+    if (span && w.said) return { k: "tell", text: "Use one start time today." };
+    if (!span && typeof p.at === "number" && p.at <= ctx.nowMin && !p.dayOffset && /\bat\s+\d{1,2}(?::\d{2}|\s*[ap]m)/i.test(body)) {
+      const from = new Date(ctx.now);
+      from.setHours(0, p.at, 0, 0);
+      return taskCommand(p.title, ctx, p.dur, from.getTime());
     }
-    return null;
+    if (!w.said || (p.at === "now" && !p.dayOffset)) {
+      const command = taskCommand(p.title, ctx, p.dur, span?.from, span?.to);
+      return command.item || !logs(c, ctx) ? command : null;
+    }
+    const item = meant(p.title, ctx);
+    if (item && !w.gone) return { k: "move", item, day: w.day, at: w.at, ...(p.dur ? { dur: p.dur } : {}) };
+    return logs(c, ctx) ? null : adding(p.title, p, ctx);
   }
   if ((m = c.match(ADD))) {
     const p = lineOf(m[2], ctx), w = whenOf(p, ctx), verb = m[1].toLowerCase();
@@ -267,6 +309,14 @@ export function splitPlan(text: string, c: PlanCtx): { dos: PlanDo[]; rest: stri
       const again = verb && !LOGGED.test(said) ? readOne(`${verb} ${said}`, ctx) : null;
       if (again && again.k === prev!.k) { dos.push(again); continue; }
       rest.push(rest.length ? ps[k].sep + said : said); continue;
+    }
+    // A task can contain "and" too. Keep distinct health logs and new commands separate.
+    while (one.k === "start" && k + 1 < ps.length) {
+      const next = ps[k + 1];
+      if (!/^\s+and\s+$/i.test(next.sep) || LOGGED.test(next.text) || readOne(next.text, ctx) || logs(next.text, ctx)) break;
+      const longer = readOne(said + next.sep + next.text, ctx);
+      if (longer?.k !== "start") break;
+      said += next.sep + next.text; one = longer; k++;
     }
     // "remind me to call mom and dad at 6", "add buy milk, eggs and bread", "gym tomorrow at 7, 90 min": it runs on
     while ((one.k === "add" || one.k === "remind" || one.k === "move") && k + 1 < ps.length) {

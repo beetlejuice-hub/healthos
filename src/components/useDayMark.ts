@@ -2,7 +2,9 @@
 
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBand } from "../lib/band-client";
-import { dayFacts, isFree, mainOf, minOf, scoreDay, wakeOf, withRatings, type FactsIn } from "../lib/dayfacts";
+import { dayBlocks } from "../lib/dayline";
+import { dayGaps } from "../lib/gaps";
+import { FACTS, dayFacts, isFree, mainOf, minOf, scoreDay, wakeOf, withRatings, type FactsIn } from "../lib/dayfacts";
 import { gainOf, gapTo, markAt, planAt, usualAt, weekBars, type DayFacts } from "../lib/daymark";
 import { good, missing, type NotesIn } from "../lib/daynotes";
 import { add, macrosOf, ZERO } from "../lib/nutrition";
@@ -12,7 +14,7 @@ import { STEPS_GOAL } from "../lib/startnext";
 import { useStore } from "../lib/store";
 import { loadLookBack, useTempoDay } from "../lib/tempo-client";
 import type { TempoInterval, TempoItem } from "../lib/tempoday";
-import { addDays, localDay } from "../lib/time";
+import { addDays, atMinute, localDay } from "../lib/time";
 
 /** The 14 days before today: read once a day, and every 5 minutes after midnight, while last evening is still being lived. */
 type Look = { day: string; at: number; items: TempoItem[]; intervals: TempoInterval[] };
@@ -59,7 +61,8 @@ function useDayMark(tick: number) {
     const input: FactsIn = { items, intervals, entries: s.entries, workouts: s.workouts, linked, steps: band?.steps?.length ? band.steps : null, stepGoal: STEPS_GOAL, kcalGoal: s.goals.kcal, sleep, marks: s.settings.dayMarks };
     const facts = dayFacts(day, input, now), nowMin = minOf(day, now);
     const before: DayFacts[] = Array.from({ length: DAYS }, (_, k) => dayFacts(addDays(day, k - DAYS), input, now));
-    const wake = Math.min(wakeOf(day, band?.sleep) ?? 450, nowMin), bed = s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute, end = Math.max(bed, nowMin, wake + 60);
+    const measured = wakeOf(day, band?.sleep);
+    const wake = Math.min(measured ?? 450, nowMin), bed = s.settings.bedMinute < 360 ? s.settings.bedMinute + 1440 : s.settings.bedMinute, end = Math.max(bed, nowMin, wake + 60);
     const ready = !!past || t.status === "off"; // a plan that didn't load: the days before can't be scored either
     const scored = ready ? before : [];
 
@@ -74,6 +77,11 @@ function useDayMark(tick: number) {
       return out;
     };
     const todays = items.filter((i) => i.day === day);
+    const gaps = day === cal && (t.status === "ok" || t.status === "off")
+      ? dayGaps(dayBlocks(todays, s.entries, day, now), s.workouts,
+        (band?.sleep ?? []).map(({ start, end }) => ({ from: start, to: end })),
+        atMinute(day, FACTS.nightEnds), measured == null ? null : atMinute(day, measured), now, s.settings.dayMarks?.[day]?.skippedGaps)
+      : [];
     const main = mainOf(todays, s.settings.dayMarks?.[day]), due = s.settings.dayMarks?.[day]?.main?.due;
     const next = addDays(day, 1), tomorrows = [...items, ...(t.ahead ?? [])].filter((i) => i.day === next), tmMark = s.settings.dayMarks?.[next];
     const eats = s.entries.filter((e) => scoreDay(e.at) === day && e.at <= now), eaten = eats.reduce((a, e) => { const m = macrosOf(e); return m ? add(a, m) : a; }, ZERO);
@@ -83,12 +91,12 @@ function useDayMark(tick: number) {
       main: main && { title: main.item.title, due: main.starred ? due ?? null : null, state: main.item.state },
     };
     return {
-      day, nowMin, wake, bed, end, facts, before, mark, usual, plan, usualGap, planGap, /** The one the headline and the chart go by: the plan, when there is one (PLAN 265). */ gap: planGap ?? usualGap,
+      day, now, nowMin, wake, bed, end, facts, before, mark, usual, plan, usualGap, planGap, /** The one the headline and the chart go by: the plan, when there is one (PLAN 265). */ gap: planGap ?? usualGap,
       /** The plan's still loading: a score now would jump in a second. */ waiting: (t.status === "loading" && !t.items.length) || (day !== cal && t.status === "ok" && !past),
       /** Past midnight, still last evening: nothing new to start. */ over: day !== cal,
       /** The last two weeks are here: before that, an empty bar isn't "not opened". */ ready,
       /** What the score was read from: when this changes, a jump isn't something he just did. */ source: band,
-      linked, items: todays, intervals, status: t.status,
+      gaps, linked, items: todays, intervals, status: t.status,
       tomorrow: { day: next, items: tomorrows, main: mainOf(tomorrows, tmMark), due: tmMark?.main?.due ?? null },
       score: line((m) => markAt(facts, m)?.raw ?? null, nowMin), usualLine: sick ? [] : line((m) => usualAt(scored, m, facts.weekend), end), planLine: sick ? [] : line((m) => planAt(facts, m, wake, bed), end),
       bars: weekBars(Array.from({ length: 7 }, (_, k) => addDays(day, k - 6)), [...scored, facts], nowMin),

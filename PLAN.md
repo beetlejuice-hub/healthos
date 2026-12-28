@@ -5129,3 +5129,16 @@ both reads and the questions. Phases in that order; #152 RPE waits (owner).
    - Insights can schedule walks, lunch prep or wind-down, change the time, dismiss or undo. Insights > Weekly review is the first part of #260. The device keeps per-account event counts and scheduled suggestion types for up to 28 days. It shows up to three suggestions based on the seven days before Sunday, with a follow-up when a scheduled change is a week old. Pause and clear is in the review. No automatic code changes or external analytics.
    - Checks in dayfacts.test.ts, follow.test.ts, loop.test.ts and e2e/daymark.cjs (SCENES=follow covers the new flows). Live account and phone remain untested.
    - Release check. The availability check accounts for recurring tasks without creating them. A simulated update from 3d280a8 kept the full mock database, 28 local entries, one workout and settings unchanged. The browser test checks past plan rows and entries through saves, undo and clearing feedback. No migration or backfill. Previous days can display recalculated scores.
+
+268. [x] **Start a task or fill in time from one line** (28 Dec). Today and Plan's Quick add share a preview and the same actions.
+   - “Start reading” starts the matching block or creates a new open timer. An explicit length sets the timer. A second run keeps the prior work. Starting now leaves future days alone.
+   - “Started reading 20m ago” runs from then. “Log reading 20m” or “log reading 09:00–09:30” records finished work. The buttons offer earlier starts and editable start and end times. Tap Since on Today's running card to move the start earlier.
+   - Same-day backdating checks recorded work and uses one timestamp for the switch, local record and plan. Undo restores the previous timer and moved blocks. Unlinked accounts can track time and say “done”. No schema change.
+   - Checks in sayplan.test.ts, e2e/saybox.cjs and SCENES=tasks node e2e/sayplan.cjs. Mock accounts at 320, 390 and 1280 pixels. Also checked sayplan, blocks, planmoves and daymark. No live account or physical phone used.
+
+269. [x] **Tasks everywhere and automatic gaps** (28 Dec)
+   - Start, finish or backdate a task without leaving the current screen. Offer gaps in today's logged time with editable bounds, Skip and Undo.
+   - The yellow Tasks button and ⌘K or Ctrl K open a task panel on every signed-in route, including /now. Use a name, a timed command, a planned task or Done. A number on Tasks counts today's gaps.
+   - Show gaps between activities after 30 minutes and open gaps after an hour. Start counting at measured wake or the first tracked activity. Include workouts, timers and sleep. Keep the suggestions quiet while the plan loads, on a read error and during the previous evening after midnight.
+   - Today opens the latest gap directly when there's just one. Show the previous and next activity. A plan suggestion uses the part of its slot inside the gap. A partial fill leaves the rest available. Skip is saved in the day's marks. Nothing is written automatically.
+   - Checks in gaps.test.ts, sayplan.test.ts, e2e/quicktasks.cjs, e2e/taskstarts.cjs and e2e/now.cjs with fake accounts.

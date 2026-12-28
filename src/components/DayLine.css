@@ -136,3 +136,4 @@
 
 /* a sick day: one tap makes it smaller (PLAN 265) */
 .dl-lighter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; font-size: 14px; color: var(--dim); }
+.dl-since { border: 0; background: none; padding: 8px 0; margin: -8px 0; color: var(--i); font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dim); }

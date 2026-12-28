@@ -23,6 +23,9 @@ const nowHtml = () => fs.readFileSync(path.join(process.env.E2E_DIST || path.joi
   check('it is "How now?": title and its own manifest', (await pg.title()) === 'How now?' && await pg.locator('link[rel=manifest]').getAttribute('href') === '/now.webmanifest');
   check('just the check-in: four rows, no tab bar', await pg.locator('#feel .hn-sliders [role=slider]').count() === 4 && await pg.locator('nav.tabs').count() === 0);
   check('the full app is one tap away', await pg.getByRole('link', { name: 'Open HealthOS' }).getAttribute('href') === '/#today');
+  await pg.locator('.task-trigger').click();
+  check('quick tasks are available on the check-in screen', await pg.getByLabel('Quick task name').isVisible());
+  await pg.keyboard.press('Escape');
   await rate(pg, 'mood', 7);
   await rate(pg, 'energy', 5); await pg.waitForTimeout(200);
   await pg.screenshot({ path: OUT + 'now.png', fullPage: false });

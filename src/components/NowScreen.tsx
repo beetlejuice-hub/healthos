@@ -1,3 +1,5 @@
+import { TaskAccess } from "./TaskAccess";
+import { UndoToast } from "./UndoToast";
 /**
  * /now — just the check-in, for the "How now?" Home Screen icon and the How now? notifications:
  * open, tap or slide each feeling, done. The full app is one tap away.
@@ -15,8 +17,10 @@ export function NowScreen() {
       <main className="screen calm now-screen">
         <div className="head"><span>{dayLabel(now)} · {clock(now)}</span><a href="/#today">Open HealthOS</a></div>
         <HowNow now={now} always />
+        <TaskAccess />
         {!installed && <p className="note now-tip">Tip: Share → Add to Home Screen here makes this a one-tap “How now?” icon.</p>}
       </main>
+      <UndoToast />
     </div>
   );
 }

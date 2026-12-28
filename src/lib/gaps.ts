@@ -6,13 +6,34 @@
  * is running: asking "what were you doing?" about the last ten minutes is noise.
  */
 
+import type { Block } from "./dayline";
+import type { Workout } from "./types";
+import { MIN } from "./time";
+
 export const GAPS = { minMin: 30, openMin: 60, roundMin: 5 } as const;
 
 export type Span = { from: number; to: number };
-export type Gap = { id: string; from: number; to: number; open: boolean };
+export type Gap = { id: string; from: number; to: number; open: boolean; before?: string; after?: string };
 
-const MIN = 60_000;
-const round = (t: number) => Math.round(t / (GAPS.roundMin * MIN)) * GAPS.roundMin * MIN;
+/** Use the timeline's real activity, including local timers. A plan alone is not evidence of work. */
+export function dayGaps(blocks: Block[], workouts: Pick<Workout, "startedAt" | "endedAt">[], sleep: Span[], morning: number, wake: number | null, now: number, skipped?: string[]) {
+  const covered: (Span & { title: string })[] = [];
+  function add(from: number, end: number | null, title: string) {
+    const to = Math.min(end ?? now, now);
+    if (from >= Math.min(morning, wake ?? morning) && from < to) covered.push({ from, to, title });
+  }
+  for (const b of blocks) if (b.state === "done" || b.state === "running") add(b.from, b.to, b.title);
+  for (const w of workouts) add(w.startedAt, w.endedAt, "Workout");
+  // An overnight sleep must never start the clock at midnight.
+  const start = wake ?? (covered.length ? Math.min(...covered.map((b) => b.from)) : null);
+  if (start == null) return [];
+  const spans = [...covered, ...sleep.map((s) => ({ ...s, title: "Sleep" }))];
+  return gapsOf(spans, start, now, false, skipped).map((g) => ({
+    ...g,
+    before: spans.find((s) => Math.ceil(s.to / MIN) * MIN === g.from)?.title,
+    after: g.open ? undefined : spans.find((s) => Math.floor(s.from / MIN) * MIN === g.to)?.title,
+  }));
+}
 
 /**
  * @param covered what's accounted for (any order, may overlap); a running block's span ends at `now`.
@@ -28,8 +49,10 @@ export function gapsOf(covered: Span[], start: number | null, now: number, runni
   const out: Gap[] = [];
   let cur = from0;
   const push = (a: number, z: number, open: boolean) => {
-    const from = round(a), to = open ? Math.floor(z / (GAPS.roundMin * MIN)) * GAPS.roundMin * MIN : round(z);
-    if ((to - from) / MIN < (open ? GAPS.openMin : GAPS.minMin)) return;
+    if (z - a < (open ? GAPS.openMin : GAPS.minMin) * MIN) return;
+    // The editor uses whole minutes. Round inward so saving never clips a neighbour.
+    const from = Math.ceil(a / MIN) * MIN, step = open ? GAPS.roundMin * MIN : MIN;
+    const to = Math.floor(z / step) * step;
     const id = `gap:${from}`;
     if (!skipped.includes(id)) out.push({ id, from, to, open });
   };

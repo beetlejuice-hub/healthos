@@ -1,3 +1,4 @@
+import { GapPrompt } from "./TaskAccess";
 /**
  * The Day line (PLAN 263; owner, 25 Dec, picked B: "day line is awesome also u should have a note if im behind like what am
  * i missing, what should i do … and if something is very good subtly mention that too. but these are just subtle small
@@ -15,7 +16,9 @@ import { dayShort } from "../lib/daywhy";
 import { short } from "../lib/blocks";
 import { go, openCard } from "../lib/nav";
 import { oneThing, startNext } from "../lib/startnext";
-import { act } from "../lib/store";
+import { act, useStore } from "../lib/store";
+import { openDoing } from "../lib/dayline";
+import { clock, MIN } from "../lib/time";
 import { isStarter, timerOf } from "../lib/tasklog";
 import { hm, type TempoItem } from "../lib/tempoday";
 import { MainSheet, WhySheet } from "./DaySheets";
@@ -37,7 +40,9 @@ const EVENING = 20 * 60;
 /** The one note on the first screen. Not what the screen already has: the block that's right below it with its Start, the check-in that's a tile. */
 const topNote = (d: DayView) => (d.nowMin >= EVENING ? [] : d.missing.filter((n) => n.id !== "checkin" && (n.id !== "main" || !d.main || focusOf(d)?.id !== d.main.item.id)).slice(0, 1));
 
-export function DayLine({ say, tiles }: { say?: ReactNode; tiles?: ReactNode }) {
+type Earlier = (title: string, at: number) => void;
+
+export function DayLine({ say, tiles, onEarlier }: { say?: ReactNode; tiles?: ReactNode; onEarlier: Earlier }) {
   const d = useDay();
   const [rescue,setRescue] = useState<TempoItem|null>(null), [review,setReview] = useState(false);
   const [why, setWhy] = useState<string | null>(null), [pick, setPick] = useState<"today" | "tomorrow" | null>(null);
@@ -51,8 +56,9 @@ export function DayLine({ say, tiles }: { say?: ReactNode; tiles?: ReactNode }) 
       {!off && !d.waiting && <Notes d={d} list={top} good={!d.missing.length && d.nowMin < EVENING} />}
       {!off && !d.waiting && !d.over && d.facts.sick && <Lighter d={d} />}
       {!off && !d.waiting && <Chart d={d} />}
-      {!off && <Focus d={d} rescue={(it)=>{hit("rescue"); setRescue(it);}} onPick={() => setPick("today")} />}
+      {!off && <Focus d={d} onEarlier={onEarlier} rescue={(it)=>{hit("rescue"); setRescue(it);}} onPick={() => setPick("today")} />}
       {say}
+      <GapPrompt d={d} />
       {tiles}
       <Tomorrow d={d} review={()=>{hit("review");setReview(true);}} onPick={() => setPick("tomorrow")} />
       <Week d={d} onDay={setWhy} />
@@ -206,8 +212,16 @@ const focusOf = (d: DayView): TempoItem | null => {
   return c.k === "free" || (d.over && c.k !== "running") ? null : c.item;
 };
 
-function Focus({ d, onPick, rescue }: { d: DayView; rescue:(it:TempoItem)=>void; onPick: () => void }) {
+function Focus({ d, onPick, rescue, onEarlier }: { d: DayView; onEarlier: Earlier; rescue:(it:TempoItem)=>void; onPick: () => void }) {
   const { busy, err, run } = useRun(), it = focusOf(d);
+  const local = useStore((s) => openDoing(s.entries));
+  const since = (title: string, at: number) => <button type="button" className="dl-since" aria-label={`Started earlier than ${clock(at)}`} onClick={() => onEarlier(title, at)}>Since {clock(at)}</button>;
+  if (local && !local.tempoId && it?.state !== "running") return (
+    <div className="card dl-focus" id="dl-focus" data-on>
+      <h2>{local.what}</h2><p>{since(local.what, local.at)} · {short((d.now - local.at) / MIN)} elapsed</p>
+      <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => finishNow())}>Done</button>
+    </div>
+  );
   if (!d.linked) return d.status === "off"
     ? <div className="card dl-focus" id="dl-focus"><h2>Link your plan</h2><p>The score then counts what you get done.</p><button type="button" className="dl-go" onClick={() => go("settings", "tempo")}>Open Settings</button></div>
     : d.status === "error" ? <p className="dl-quiet">Your plan didn't load, so the score leaves it out for now.</p> : null;
@@ -223,13 +237,13 @@ function Focus({ d, onPick, rescue }: { d: DayView; rescue:(it:TempoItem)=>void;
   const lateSave = save && pastEnd;
   const isMain = d.main?.item.id === it.id, on = it.state === "running";
   const due = isMain && d.due != null ? `due ${hm(d.due)}` : "", late = isMain && d.due != null && d.nowMin > d.due;
-  const tm = on ? timerOf(it, d.intervals, Date.now(), !!it.openEnded) : null;
-  const sub = on ? ["On now", tm ? (tm.left >= 0 ? `${short(tm.left)} left` : `${short(-tm.left)} over`) : "", due]
+  const tm = on ? timerOf(it, d.intervals, d.now, !!it.openEnded) : null;
+  const sub = on ? ["On now", tm ? (tm.left >= 0 ? `${short(tm.left)} left` : `${short(-tm.left)} over`) : it.actualStart ? `${short((d.now - Date.parse(it.actualStart)) / MIN)} elapsed` : "", due]
     : [isMain ? (d.main!.starred ? "Main thing" : "") : "Next", short(it.dur), it.start != null && !due ? `${it.start < d.nowMin - 5 ? "was at" : "at"} ${hm(it.start)}` : "", due];
   return (
     <div className="card dl-focus" id="dl-focus" data-on={on || undefined}>
       <h2>{it.title}</h2>
-      <p data-late={late || undefined}>{sub.filter(Boolean).join(", ")}{!on && <> <button type="button" className="dl-swap" onClick={d.main && !isMain ? () => go("plan") : onPick}>
+      <p data-late={late || undefined}>{sub.filter(Boolean).join(", ")}{on && it.actualStart && !d.over && <> · {since(it.title, Date.parse(it.actualStart))}</>}{!on && <> <button type="button" className="dl-swap" onClick={d.main && !isMain ? () => go("plan") : onPick}>
         {isMain ? (d.main!.starred ? "Change" : "Pick another") : !d.main ? "Pick main thing" : "Open Plan"}</button></>}</p>
       {tm && <span className="dl-track" aria-hidden="true"><i style={{ width: `${tm.pct * 100}%` }} /></span>}
       {on ? <button type="button" className="dl-go" disabled={busy} onClick={() => run(() => finishNow(it))}>Done</button>

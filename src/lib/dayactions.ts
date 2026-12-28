@@ -38,13 +38,11 @@ function sayStarted(before: TempoItem[], id: string, title: string, left: Switch
 /** A planned one back where it stood before it was started. */
 export const unstart = (item: TempoItem) => async () => {
   for (const e of doingOf(item.id)) act.removeEntry(e.id);
-  await tempoUnstart(item);
-  await tempoArrange({ put: [{ id: item.id, start: item.start, dur: item.dur, plan: item.planStart ?? null, planDur: item.planDur ?? null, day: item.day ?? null }], moved: [], off: [] });
+  await tempoUnstart(item, true);
 };
 
 /** Start a planned Tempo block now. */
-export async function startBlock(item: TempoItem): Promise<string | null> {
-  const at = Date.now();
+export async function startBlock(item: TempoItem, at = Date.now()): Promise<string | null> {
   const closed = closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
   const before = tempoNow();
@@ -77,11 +75,10 @@ export async function finishNow(item?: TempoItem, at = Date.now()): Promise<stri
 
 /** "Now doing": a planned block by its name starts that block; anything else is logged, and goes into Tempo as it runs —
  *  for `dur` minutes (the timer; PLAN 238), or open-ended. */
-export async function logDoing(what: string, cat: string, planned: TempoItem[], durIn?: number, openEnded = false): Promise<string | null> {
+export async function logDoing(what: string, cat: string, planned: TempoItem[], durIn?: number, openEnded = false, at = Date.now()): Promise<string | null> {
   const match = planned.find((i) => i.state === "planned" && i.title.trim().toLowerCase() === what.trim().toLowerCase());
-  if (match) return startFor(match, durIn ?? match.dur, openEnded); // no length picked: its own
+  if (match) return startFor(match, durIn ?? match.dur, openEnded, at); // no length picked: its own
   const dur = durIn ?? 25;
-  const at = Date.now();
   const closed = closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: what.trim(), cat });
   if (!tempoConnected()) return null;
@@ -113,16 +110,14 @@ const doingOf = (tempoId: string) => getState().entries.filter((e) => e.kind ===
 const tryIt = async (f: () => Promise<unknown>) => { try { await f(); return null; } catch (e) { return msg(e); } };
 
 /** Start a planned block with a timer of `dur` minutes (or open-ended). */
-export async function startFor(item: TempoItem, dur: number | null, openEnded = false): Promise<string | null> {
-  const at = Date.now();
+export async function startFor(item: TempoItem, dur: number | null, openEnded = false, at = Date.now()): Promise<string | null> {
   const closed = closeOpen(at);
   act.addEntry({ kind: "doing", at, what: item.title, cat: item.category, tempoId: item.id });
   const before = tempoNow();
   return tryIt(async () => { const left = await tempoStartFor(item, dur, openEnded, new Date(at)); sayStarted(before, item.id, item.title, left, closed, unstart(item)); });
 }
 /** A 2nd run of a task, now, for `dur` minutes. */
-export async function continueRun(item: TempoItem, dur: number): Promise<string | null> {
-  const at = Date.now();
+export async function continueRun(item: TempoItem, dur: number, at = Date.now()): Promise<string | null> {
   const closed = closeOpen(at);
   const e = act.addEntry({ kind: "doing", at, what: item.title, cat: item.category });
   const before = tempoNow();

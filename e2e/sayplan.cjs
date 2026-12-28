@@ -10,6 +10,12 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const b = await chromium.launch({ args: ['--mute-audio'] }); const errs = [];
   const check = (label, ok) => { console.log((ok ? 'PASS ' : 'FAIL ') + label); if (!ok) process.exitCode = 1; };
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // A deployed-build check loads the published interface only, with the same fake accounts.
+  if (process.env.SCENES === "quick") await ctx.route('**/*', (r) => {
+    const url = new URL(r.request().url());
+    return url.origin === new URL(APP).origin && r.request().method()==='GET' && !url.pathname.startsWith('/api/')
+      ? r.continue() : r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
   await ctx.route('https://ubfvaewfdbmecowoeuni.supabase.co/**', handle);
   await ctx.route('**/api/ai/usage**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ usage: null, cap: 50, on: false }) }));
   await ctx.route('**/api/ai?**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not in this test"}' }));
@@ -69,6 +75,136 @@ const { chromium, APP, OUT, handle } = require('./harness.cjs');
   const tell = async (t) => { await box.fill(t); await box.press('Enter'); await pg.waitForSelector('.say-got li:not([data-busy]):not(.say-end)', { timeout: 6000 }).catch(() => {}); await pg.waitForFunction(() => !document.querySelector('.say-got [data-busy]'), null, { timeout: 6000 }).catch(() => {}); await pg.waitForTimeout(150); return lines(); };
   const undo = async () => { await pg.locator('.say-undo').click(); await pg.waitForTimeout(500); };
   const shut = async () => { await pg.locator('.say-x').click().catch(() => {}); await pg.waitForTimeout(100); };
+
+  if (process.env.SCENES === "quick") {
+    pg.setDefaultTimeout(7500);
+    const trigger = pg.locator('.task-trigger'), sheet = pg.locator('.task-sheet');
+    const name = sheet.getByLabel('Quick task name');
+    const back = async () => { await pg.locator('.toast button').click(); await pg.waitForTimeout(500); };
+    const shot = (n) => pg.screenshot({path:OUT+'quick-'+n+'.png', scale:'css'});
+    const fits = () => pg.evaluate(() => [document.documentElement, ...document.querySelectorAll('.tabs,.task-sheet')].every(el => el.scrollWidth <= el.clientWidth + 1));
+    await pg.waitForSelector('.task-prompt');
+    await shot('today');
+    check('automatic prompt starts after the last finished block', /08:10–10:40/.test(await pg.locator('.task-prompt').innerText()));
+    await pg.locator('.task-prompt').click();
+    check('the last activity gives the gap context', /After Call the bank/.test(await sheet.innerText()));
+    check('Today opens the gap directly', await sheet.getByLabel('Gap start').inputValue() === '08:10');
+    await pg.keyboard.press('Escape');
+    for (const route of ['plan','workout','insights','settings','journal','ai','log']) {
+      await pg.goto(APP + '#' + route);
+      await trigger.click();
+      await name.waitFor();
+      check('tasks open over ' + route, pg.url().endsWith('#'+route) && await name.evaluate(el=>document.activeElement===el));
+      await pg.keyboard.press('Escape');
+      await sheet.waitFor({state:'detached'});
+    }
+    await pg.keyboard.press('Control+k'); await name.waitFor(); await shot('menu');
+    await name.fill('start reading');
+    check('keyboard opens the matched task', /Read 20 pages/.test(await sheet.locator('.task-match').innerText()));
+    await name.press('Enter'); await sheet.waitFor({state:'detached'});
+    check('start from Log stays on Log and keeps the original task', pg.url().endsWith('#log') && it('read').state==='running');
+    await trigger.click();
+    check('running task can be finished from the same panel', /Read 20 pages/.test(await sheet.locator('.task-active').innerText()));
+    await sheet.locator('.task-active button').click(); await sheet.waitFor({state:'detached'});
+    check('Done finishes it', it('read').state==='done');
+    await pg.setViewportSize({width:320,height:680}); await shot('small');
+    check('six controls fit at 320px', await fits());
+    await trigger.click(); await sheet.locator('.task-gap .task-choice').first().click(); await shot('gap');
+    check('gap editor fits at 320px', await fits());
+    await name.fill('Pottery'); await sheet.getByLabel('Gap start').fill('07:40'); await name.press('Enter');
+    check('invalid times leave the editor open', /within/.test(await sheet.getByRole('alert').innerText()) && !items.some(i=>i.title==='Pottery'));
+    await sheet.getByLabel('Gap start').fill('08:10'); await sheet.getByLabel('Gap end').fill('08:50'); await name.press('Enter');
+    await sheet.waitFor({state:'detached'});
+    check('fills a portion without opening a timer', items.some(i=>i.title==='Pottery' && i.state==='done' && i.dur_min===40));
+    await trigger.click();
+    check('remaining gap recalculated', /08:50/.test(await sheet.locator('.task-gap').first().innerText()));
+    await pg.keyboard.press('Escape'); await back();
+    check('Undo removes only the backfill', !items.some(i=>i.title==='Pottery') && it('read').state==='done');
+    await pg.setViewportSize({width:1280,height:840});
+    await trigger.click(); await shot('desktop');
+    await sheet.locator('.task-gap .task-choice').first().click();
+    await sheet.getByText('Stretch',{exact:true}).click();
+    check('suggestion previews the matching plan item', /Completes Stretch/.test(await sheet.locator('.task-summary').innerText()));
+    check('suggestion fills just the planned time', await sheet.getByLabel('Gap start').inputValue()==='09:00' && await sheet.getByLabel('Gap end').inputValue()==='09:15');
+    await name.press('Enter');
+    await sheet.waitFor({state:'detached'});
+    check('planned match completes once', it('stretch').state==='done' && items.filter(i=>i.title==='Stretch').length===1);
+    await trigger.click(); const count = await sheet.locator('.task-gap').count();
+    await sheet.getByRole('button',{name:/^Skip /}).first().click(); await sheet.waitFor({state:'detached'});
+    await trigger.click(); check('Skip hides only one gap', count===2 && await sheet.locator('.task-gap').count()===1);
+    await pg.keyboard.press('Escape'); await back(); await trigger.click();
+    check('Undo restores a skipped gap', await sheet.locator('.task-gap').count()===2);
+    await name.fill('gardening'); await name.press('Enter'); await sheet.waitFor({state:'detached'});
+    check('bare new task starts immediately', items.some(i=>i.title==='Gardening' && i.state==='running'));
+    console.log('errors:', JSON.stringify(errs)); await b.close(); return;
+  }
+
+  if (process.env.SCENES === "tasks") {
+    // PLAN 268. Both inputs use the real start time. A match keeps its own id, plan, duration and steps.
+    const doing = () => pg.evaluate(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}').entries?.filter(e => e.kind === 'doing') || []);
+    const stamp = t => new Date(D + 'T' + t + ':00').getTime();
+    const running = () => items.filter(i => i.state === 'running');
+    await box.fill('start reading');
+    check('start preview finds Read 20 pages before writing', /Read 20 pages/.test(await pg.locator('.task-match').innerText()) && !running().length);
+    await pg.screenshot({path:OUT+'task-start.png'});
+    await pg.locator('.task-times').getByText('10m ago').click();
+    await pg.locator('.say-go').click();
+    await pg.waitForSelector('.say-undo');
+    await pg.waitForFunction(() => JSON.parse(localStorage.getItem('healthos.v1:u-test') || '{}').entries?.some(e => e.tempoId === 'read'));
+    const atRead = Date.parse(it('read').actual_start);
+    check('started earlier keeps its plan and work start, no duplicate', running().length===1 && it('read').state==='running' && atRead>=stamp('10:30') && atRead<stamp('10:31') && it('read').dur_min===30 && intervals.some(i=>i.item_id==='read' && Date.parse(i.started_at)===atRead) && (await doing()).some(e=>e.tempoId==='read' && e.at===atRead));
+    check('the morning list also shows it only once', await pg.locator('.brf-plan li:has-text("Read 20 pages")').count() <= 1);
+    await pg.clock.fastForward(3600); // let the score's short +points label clear
+    await pg.screenshot({path:OUT+'task-running.png'});
+    await undo();
+    check('undo restores the untimed task', it('read').start_min==null && it('read').state==='planned' && !(await doing()).some(e=>e.tempoId==='read'));
+    await box.fill('start reading');
+    await pg.locator('.task-times').getByText('Finished').click();
+    await pg.clock.fastForward(3600); // let the score's short +points label clear
+    await pg.screenshot({path:OUT+'task-finished.png'});
+    check('Finished previews two editable times', await pg.locator('.task-times input[type=time]').count()===2);
+    await tell('log reading 08:15-09:00');
+    check('earlier work uses the existing block and exact times', it('read').state==='done' && it('read').dur_min===45 && Date.parse(it('read').actual_start)===stamp('08:15') && (await doing()).some(e=>e.tempoId==='read' && e.end===stamp('09:00')));
+    await undo();
+    check('earlier Undo restores planned length', it('read').dur_min===30 && it('read').actual_start===null && it('read').start_min==null);
+    await tell('started pottery 20m ago');
+    const pot = running()[0];
+    check('new task runs open-ended and backdated', pot?.title==='Pottery' && pot.open_ended && pot.start_min===620 && (await doing()).some(e=>e.tempoId===pot.id && e.at===Date.parse(pot.actual_start)));
+    await tell('start pottery');
+    check('repeat command leaves one run', running().length===1 && running()[0].id===pot.id && (await doing()).filter(e=>!e.end).length===1);
+    await pg.locator('.dl-since').click();
+    await pg.getByLabel('Started at', {exact:true}).fill('09:55');
+    await pg.locator('.say-go').click();
+    await pg.waitForSelector('.say-undo');
+    check('correcting the same run moves the first interval', Date.parse(pot.actual_start)===stamp('09:55') && intervals.some(i=>i.item_id===pot.id && Date.parse(i.started_at)===stamp('09:55')));
+    await undo();
+    check('undo restores original start',pot.start_min===620);
+    const overlap = await tell('started reading 30m ago');
+    check('reject a switch before the current start', /overlap/.test(overlap[0]) && running()[0].id===pot.id);
+    await tell('started reading 5m ago');
+    check('previous task stops exactly when this starts',pot.actual_end===it('read').actual_start && pot.state==='done' && it('read').state==='running');
+    await undo();
+    check('undo switch restores previous run',running().length===1 && running()[0].id===pot.id && it('read').state==='planned');
+    await tell('done'); await shut();
+    await pg.goto(APP+'#plan'); await pg.locator('.pp-plus').click();
+    const qa = pg.locator('.qa-in');
+    await qa.fill('start reading'); await pg.screenshot({path:OUT+'task-plan.png'});
+    await qa.press('Enter'); await pg.waitForTimeout(700);
+    check('Plan also starts the existing task with Enter',it('read').state==='running' && !items.some(i=>/^start /i.test(i.title)));
+    await pg.goto(APP+'#today'); await pg.waitForSelector('.say-box');
+    await tell('done'); await shut();
+    await tell('start read 20 pages');
+    check('a second run points to the original',running().length===1 && running()[0].parent_id==='read');
+    await undo();
+    await pg.setViewportSize({width:320,height:680}); await box.fill('start archiving client projects');
+    await pg.screenshot({path:OUT+'task-small.png'});
+    check('Finished clears the bottom tabs',await pg.evaluate(()=>document.querySelector('.task-times').getBoundingClientRect().bottom<=document.querySelector('nav.tabs').getBoundingClientRect().top));
+    check('fits 320px',await pg.evaluate(()=>document.documentElement.scrollWidth<=320));
+    await pg.setViewportSize({width:1280,height:850}); await box.fill('started designing 20m ago');
+    await pg.screenshot({path:OUT+'task-wide.png'});
+    check('fits 1280px',await pg.evaluate(()=>document.documentElement.scrollWidth<=1280));
+    console.log("errors:", errs); await b.close(); return;
+  }
 
   // 1. move, and Undo
   let l = await tell('move email to 4pm');

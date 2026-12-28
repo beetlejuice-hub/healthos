@@ -1,3 +1,4 @@
+import { clock } from "../lib/time";
 import { hit } from "../lib/loop";
 /**
  * Say it (PLAN 262; owner, 17 Dec: "make it resistance free like I can just either talk to it … or I can just type in like
@@ -9,7 +10,7 @@ import { hit } from "../lib/loop";
  * "remind me at 5", "what now") is done on the plan (PLAN 265; lib/sayplan reads, lib/dosay does).
  */
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { act, clearUndo, getState, newId, undoThis } from "../lib/store";
 import { opsOf, partText, piecesSaid, readSaying, wantsAi, foodEntry, drinkEntry, lineText, type SayPart } from "../lib/say";
 import { fromDatabase } from "../lib/fillin";
@@ -20,11 +21,12 @@ import { askAi, useAiStatus } from "../lib/ai/client";
 import { aiDescribe } from "../screens/Log";
 import { pushSayCtx, takeSaid } from "../lib/health-client";
 import type { Found } from "../lib/said";
-import { tempoAddDone, tempoConnected, tempoDelete, tempoNow, tempoOther, tempoReady } from "../lib/tempo-client";
+import { tempoAddDone, tempoConnected, tempoDelete, tempoReady } from "../lib/tempo-client";
 import { aboutPlan, splitPlan, type PlanDo } from "../lib/sayplan";
 import { doPlan, type DidRow } from "../lib/dosay";
 import { startBlock } from "../lib/dayactions";
-import { knownTasks } from "../lib/taskadd";
+import { planContext, useTaskLine } from "./useTaskLine";
+import { TaskLine } from "./TaskLine";
 import { onSyncSettled, syncSettled } from "../lib/session";
 import type { Entry } from "../lib/types";
 import "./SayBox.css";
@@ -93,9 +95,17 @@ type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: 
 const Speech = (globalThis as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition
   ?? (globalThis as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
 
-export function SayBox() {
+export function SayBox({ earlier }: { earlier: React.Ref<(title: string, at: number) => void> }) {
   const draftAt=useRef(0);
   const [text, setText] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  useImperativeHandle(earlier, () => (title, at) => {
+    setText(`started ${title} at ${clock(at)}`);
+    field.current?.focus();
+  }, []);
+  const [focused, setFocused] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const { action, task, label, picks } = useTaskLine(text);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [listening, setListening] = useState(false);
   const rec = useRef<Rec | null>(null);
@@ -122,15 +132,14 @@ export function SayBox() {
     // What's about the plan goes to the plan; the rest of the sentence is logged as ever
     const plans: { dos: PlanDo[]; at: number }[] = [];
     const st0 = getState(), ctx = (at: number) => ({ now: at, foods: st0.foods, drinks: st0.drinks, supps: st0.supplements, entries: st0.entries });
-    if (tempoConnected() || (said.some((x) => aboutPlan(x.text, ctx(x.at)).length) && await tempoReady())) {
-      const known = knownTasks([...tempoNow(), ...tempoOther()], st0.entries);
-      said = said.flatMap((x) => {
-        const { dos, rest } = splitPlan(x.text, { now: x.at, today: tempoNow(), other: tempoOther(), known, say: ctx(x.at) });
-        if (!dos.length) return [x];
-        plans.push({ dos, at: x.at });
-        return rest ? [{ ...x, text: rest }] : [];
-      });
-    }
+    const linked = tempoConnected() || (said.some((x) => aboutPlan(x.text, ctx(x.at)).length) && await tempoReady());
+    said = said.flatMap((x) => {
+      const { dos, rest } = splitPlan(x.text, planContext(x.at));
+      // Basic tracking still works before the plan is connected. Keep other logs on the usual path.
+      if (!dos.length || (!linked && !dos.every((d) => d.k === "start" || d.k === "finishLocal" || d.k === "tell" && /^(?:start|i started|log )/i.test(x.text)))) return [x];
+      plans.push({ dos, at: x.at });
+      return rest ? [{ ...x, text: rest }] : [];
+    });
     // What it can only keep as a note goes to the AI first (on, and a few words at least), to be split into pieces it knows
     if (aiOn) {
       const st = getState();
@@ -211,8 +220,15 @@ export function SayBox() {
     const t = setTimeout(() => { setRows(null); setHead(null); setUndo(null); setMeal({ lines: [], name: null }); }, STAY_MS);
     return () => clearTimeout(t);
   }, [settled, rows]);
-  const sayTyped = (raw: string) => { if(raw.trim()){ if(!draftAt.current)hit("draft"); else if(Date.now()-draftAt.current>30000)hit("slow"); hit("sent"); }
-    draftAt.current=0;setText(""); void say([{ text: raw }]); };
+  const sayTyped = (raw: string) => {
+    if (!raw.trim() || submitting) return;
+    if (!draftAt.current) hit("draft");
+    else if (Date.now() - draftAt.current > 30000) hit("slow");
+    hit("sent");
+    draftAt.current = 0;
+    setText(""); setSubmitting(true); field.current?.blur();
+    void say([{ text: raw }]).finally(() => setSubmitting(false));
+  };
 
   // What was said to Siri while the app was closed: taken when Today opens and when the app comes back, once this phone
   // has synced (so "slept badly" updates last night's entry instead of making a second one).
@@ -250,16 +266,21 @@ export function SayBox() {
   useEffect(() => () => rec.current?.stop(), []);
 
   return (
-    <div className="say">
+    <div className="say" onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }}>
       <form className="say-box" data-listening={listening || undefined} onSubmit={(e) => { e.preventDefault(); sayTyped(text); }} aria-label="Say it">
-        <input className="say-in" value={text} onChange={(e) => {if(!draftAt.current && e.target.value.trim()){draftAt.current=Date.now();hit("draft");} setText(e.target.value);}} maxLength={400} enterKeyHint="send"
-          placeholder={listening ? "Listening…" : "Say it: 2 eggs, tired, move gym to 19:00"} aria-label="Say what you ate, how you feel, anything" />
-        {text.trim() ? <button type="submit" className="say-go" aria-label="Log it">Log</button>
+        <input className="say-in" ref={field} onKeyDown={(e) => { if (e.key === "Escape") { setText(""); e.currentTarget.blur(); } }} value={text} onChange={(e) => {if(!draftAt.current && e.target.value.trim()){draftAt.current=Date.now();hit("draft");} setText(e.target.value);}} maxLength={400} enterKeyHint="send"
+          placeholder={listening ? "Listening…" : "Start reading, 2 eggs, tired…"} aria-label="Say what you ate, how you feel, anything" />
+        {text.trim() ? <button type="submit" className="say-go" disabled={submitting} aria-label={label ?? "Log it"}>{label ?? "Log"}</button>
           : Speech ? <button type="button" className="say-mic" aria-pressed={listening} aria-label={listening ? "Stop listening" : "Talk"} onClick={listen}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
           </button> : null}
       </form>
-      {rows && rows.length > 0 && <ul className="say-got" aria-label="What it logged" aria-live="polite">
+      {action?.k === "tell" && <div className="task-hint" role="status">{action.text}</div>}
+      {task ? <TaskLine task={task} change={setText} />
+        : focused && !listening && !submitting && !rows && picks.length > 0 && <div className="task-picks" role="group" aria-label="Start a task">
+          {picks.map((p, index) => <button type="button" key={index} onMouseDown={(e) => e.preventDefault()} onClick={() => sayTyped(`start ${p.title}`)} aria-label={`Start ${p.title}`}>{p.title}</button>)}
+        </div>}
+      {!task && rows && rows.length > 0 && <ul className="say-got" aria-label="What it logged" aria-live="polite">
         {head && <li className="say-head">{head}</li>}
         {rows.map((r, i) => <li key={i} style={{ "--c": COLOR[r.kind] } as React.CSSProperties} data-busy={r.busy || undefined}>
           <b>{NAME[r.kind]}</b><span>{r.busy && r.kind === "plan" ? "Changing the plan…" : r.busy ? `${r.kind === "note" ? "Reading" : "Looking up"} “${r.text}”…` : r.text}</span>
